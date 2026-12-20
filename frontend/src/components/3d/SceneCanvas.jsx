@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useImperativeHandle, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { pickMouthSource } from '../../utils/lipsyncSources';
 import { createNarrationMouth } from '../../utils/narrationMouth';
@@ -193,6 +193,24 @@ function normalizeAvatarUrl(url) {
  *                       follow the decoded file when the analyser hears
  *                       nothing (iPhone — see utils/narrationMouth)
  */
+const COVER_WIDTH = 480;
+const COVER_ASPECT = 8 / 5;
+
+/** Opaque in the middle, gone by the rim (alphaMap reads the green channel). */
+function createFloorFade() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  const fade = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+  fade.addColorStop(0, "#fff");
+  fade.addColorStop(0.3, "#999");
+  fade.addColorStop(1, "#000");
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, 256, 256);
+  return new THREE.CanvasTexture(canvas);
+}
+
 export default function SceneCanvas({
   avatarUrl,
   transform,
@@ -220,6 +238,11 @@ export default function SceneCanvas({
   onJawApi,
   onLipsyncCapability,
   onAvatarStatus,
+  // The stage as a title card: the urucum disc behind the narrator, who steps
+  // aside to leave room for the words laid over the canvas.
+  opening = false,
+  // Receives a function that photographs the narrator for the scene's cover.
+  coverCaptureRef,
 }) {
   const { t } = useTranslation();
   const containerRef = useRef(null);
@@ -274,6 +297,11 @@ export default function SceneCanvas({
   // so this state is what the "jaw placement" button's visibility reacts to.
   const [hasSyntheticJaw, setHasSyntheticJaw] = useState(false);
   const jawDebugVisualsRef = useRef(null);
+  const jawGuideTimerRef = useRef(null);
+  const captureCoverRef = useRef(null);
+  useImperativeHandle(coverCaptureRef, () => () => captureCoverRef.current?.() ?? null, []);
+  const openingRef = useRef(opening);
+  useEffect(() => { openingRef.current = opening; }, [opening]);
   const [jawPlacementMode, setJawPlacementMode] = useState(false);
   const [jawOffset, setJawOffset] = useState({ x: 0, y: 0, z: 0 });
   const [jawRadius, setJawRadius] = useState(0.05);
@@ -474,6 +502,22 @@ export default function SceneCanvas({
     );
   }, [boneOverrides]);
 
+  // The jaw guide (a dot and a yellow wireframe) used to sit on the face of
+  // every avatar without a mouth of its own, for everyone, all the time. It is
+  // an aid for placing the jaw: it shows for a moment after each adjustment.
+  const rebuildJawGuide = useCallback((jawBone, radius, show = false) => {
+    clearTimeout(jawGuideTimerRef.current);
+    jawDebugVisualsRef.current?.dispose();
+    const guide = createJawDebugVisuals(sceneRef.current, jawBone, radius);
+    const setVisible = (visible) => {
+      guide.marker.visible = visible;
+      guide.radiusSphere.visible = visible;
+    };
+    setVisible(show);
+    if (show) jawGuideTimerRef.current = setTimeout(() => setVisible(false), 3000);
+    jawDebugVisualsRef.current = guide;
+  }, []);
+
   /* ── Scene initialisation (once) ─────────────────────────────────── */
   useEffect(() => {
     const container = containerRef.current;
@@ -492,7 +536,7 @@ export default function SceneCanvas({
 
     // Scene
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x1a1a2e);
+    scene.background = new THREE.Color(0x1b1a2e);
     sceneRef.current = scene;
 
     // Small debug marker used to indicate inferred mouth/jaw location.
@@ -543,14 +587,109 @@ export default function SceneCanvas({
     dir.shadow.camera.bottom = -10;
     scene.add(dir);
 
-    // Ground plane
+    // The floor fades out before its edge, so there is light under the feet and
+    // a shadow on it but no horizon line cutting across the background.
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(20, 20),
-      new THREE.MeshStandardMaterial({ color: 0x2a2a3e, roughness: 0.8 }),
+      new THREE.CircleGeometry(4, 64),
+      new THREE.MeshStandardMaterial({
+        color: 0x2a2a3e,
+        roughness: 0.8,
+        transparent: true,
+        alphaMap: createFloorFade(),
+      }),
     );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     scene.add(ground);
+
+    const disc = new THREE.Mesh(
+      new THREE.CircleGeometry(0.95, 96),
+      new THREE.MeshBasicMaterial({ color: 0xc8472b, toneMapped: false }),
+    );
+    disc.position.set(0, 1.12, -1.2);
+    disc.visible = false;
+    scene.add(disc);
+    // 0 = playing, 1 = title card. Starts already composed when the page opens
+    // on the title, and eases from there.
+    let openness = openingRef.current ? 1 : 0;
+    const stillness = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const composeStage = (delta) => {
+      const target = openingRef.current ? 1 : 0;
+      openness = stillness || Math.abs(target - openness) < 0.002
+        ? target
+        : THREE.MathUtils.damp(openness, target, 5, delta);
+      disc.visible = openness > 0;
+      if (!openness) {
+        if (camera.view?.enabled) camera.clearViewOffset();
+        return;
+      }
+      disc.scale.setScalar(openness);
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (!w || !h) return;
+      // Beside the words when there is width for both, above them when not.
+      // On a phone the stage also steps back, or the disc would run past both
+      // sides of the screen and under the logo.
+      const wide = w > h * 1.1;
+      const back = wide ? 0 : 0.35 * openness;
+      camera.setViewOffset(
+        w, h,
+        wide ? -0.2 * w * openness : (-back / 2) * w,
+        wide ? 0 : (0.2 * openness - back / 2) * h,
+        w * (1 + back), h * (1 + back),
+      );
+    };
+
+    // Photographs the narrator from the chest up for the story's cover. Drawn
+    // and copied in one go, before the browser clears the drawing buffer, and
+    // the next frame paints the normal view back.
+    const captureCover = () => {
+      const model = avatarRef.current;
+      const { width, height } = renderer.domElement;
+      if (!model || !width || !height) return null;
+      const head = new THREE.Vector3();
+      const headBone = boneMapperRef.current?.get("head");
+      if (headBone) headBone.getWorldPosition(head);
+      else {
+        const box = new THREE.Box3().setFromObject(model);
+        box.getCenter(head);
+        head.y = box.max.y - 0.15;
+      }
+      const cropW = Math.min(width, height * COVER_ASPECT);
+      const cropH = cropW / COVER_ASPECT;
+      const size = THREE.MathUtils.clamp(model.scale.y || 1, 0.2, 5);
+      const coverCamera = new THREE.PerspectiveCamera(30, width / height, 0.05, 50);
+      const distance = (0.86 * size * (height / cropH)) / 2 / Math.tan(Math.PI / 12);
+      coverCamera.position.set(head.x, head.y - 0.1 * size, head.z + distance);
+      const kept = {
+        ground: ground.visible,
+        disc: disc.visible,
+        position: disc.position.clone(),
+        scale: disc.scale.x,
+      };
+      ground.visible = false;
+      disc.visible = true;
+      disc.position.set(head.x, head.y + 0.02 * size, head.z - 0.7 * size);
+      disc.scale.setScalar(0.42 * size);
+      renderer.render(scene, coverCamera);
+      const still = document.createElement("canvas");
+      still.width = COVER_WIDTH;
+      still.height = Math.round(COVER_WIDTH / COVER_ASPECT);
+      still.getContext("2d").drawImage(
+        renderer.domElement,
+        (width - cropW) / 2, (height - cropH) / 2, cropW, cropH,
+        0, 0, still.width, still.height,
+      );
+      ground.visible = kept.ground;
+      disc.visible = kept.disc;
+      disc.position.copy(kept.position);
+      disc.scale.setScalar(kept.scale);
+      renderer.render(scene, camera);
+      const webp = still.toDataURL("image/webp", 0.82);
+      // Older Safari cannot write WebP and hands back a PNG several times the size.
+      return webp.startsWith("data:image/webp") ? webp : still.toDataURL("image/jpeg", 0.8);
+    };
+    captureCoverRef.current = captureCover;
 
     // HDR environment map
     new HDRLoader().load(
@@ -945,6 +1084,7 @@ export default function SceneCanvas({
       }
 
       controls.update();
+      composeStage(delta);
       renderer.render(scene, camera);
     };
     animate();
@@ -1131,9 +1271,7 @@ export default function SceneCanvas({
             lipSyncController._jawBone = result.jawBone;
             lipSyncController._jawRestQuat = result.jawBone.quaternion.clone();
             setJawRadius(result.radius);
-            jawDebugVisualsRef.current = createJawDebugVisuals(
-              sceneRef.current, result.jawBone, result.radius,
-            );
+            rebuildJawGuide(result.jawBone, result.radius);
             onJawApiRef.current?.({ hasSyntheticJaw: true, radius: result.radius });
           } else {
             onJawApiRef.current?.(null);
@@ -1529,12 +1667,11 @@ export default function SceneCanvas({
     const lipSync = lipSyncControllerRef.current;
     if (lipSync) lipSync._jawRestQuat = jawBone.quaternion.clone();
     jawBone.userData.__jawRestQuat = jawBone.quaternion.clone();
-    jawDebugVisualsRef.current?.dispose();
-    jawDebugVisualsRef.current = createJawDebugVisuals(sceneRef.current, jawBone, result.radius);
+    rebuildJawGuide(jawBone, result.radius, true);
     const jawBones = resolveJawBones(model, manualJawBoneName, boneMapper);
     jawBonesRef.current = jawBones;
     return result;
-  }, [jawBaseWorldPos, manualJawBoneName]);
+  }, [jawBaseWorldPos, manualJawBoneName, rebuildJawGuide]);
 
   useEffect(() => {
     if (!syntheticJawRef.current) { onJawApiRef.current?.(null); return; }
@@ -1603,11 +1740,7 @@ export default function SceneCanvas({
       // Update jawBones ref for SceneCanvas animation loop
       jawBone.userData.__jawRestQuat = jawBone.quaternion.clone();
 
-      // Rebuild debug visuals at new position
-      jawDebugVisualsRef.current?.dispose();
-      jawDebugVisualsRef.current = createJawDebugVisuals(
-        sceneRef.current, jawBone, radius,
-      );
+      rebuildJawGuide(jawBone, radius, true);
 
       // Re-resolve jaw bones so the animation loop uses the repositioned bone
       const jawBones = resolveJawBones(model, manualJawBoneName, boneMapper);
@@ -1621,7 +1754,7 @@ export default function SceneCanvas({
 
     container.addEventListener('click', handleClick, { once: true });
     return () => container.removeEventListener('click', handleClick);
-  }, [jawPlacementMode, manualJawBoneName]);
+  }, [jawPlacementMode, manualJawBoneName, rebuildJawGuide]);
 
   return (
     <div
@@ -1636,7 +1769,7 @@ export default function SceneCanvas({
           </div>
         </div>
       )}
-      {avatarLoading && (
+      {avatarLoading && !opening && (
         <div className="absolute inset-0 z-30 flex items-center justify-center bg-gray-900/75 pointer-events-none">
           <div className="flex flex-col items-center gap-4">
             <div className="relative">
@@ -1745,7 +1878,7 @@ export default function SceneCanvas({
             Copy rig report
           </button>
           {rigCopyState && (
-            <p className="mt-1 text-[11px] text-amber-300">{rigCopyState}</p>
+            <p className="mt-1 text-xs text-amber-300">{rigCopyState}</p>
           )}
 
           <button
@@ -1758,12 +1891,12 @@ export default function SceneCanvas({
               : "Mapear ossos com IA"}
           </button>
           {aiMapState.startsWith("ok") && (
-            <p className="mt-1 text-[11px] text-green-400">
+            <p className="mt-1 text-xs text-green-400">
               {aiMapState.split(":")[1]} ossos mapeados — pose reaplicada
             </p>
           )}
           {aiMapState === "error" && (
-            <p className="mt-1 text-[11px] text-red-400">
+            <p className="mt-1 text-xs text-red-400">
               Erro ao chamar a API
             </p>
           )}
@@ -1771,7 +1904,7 @@ export default function SceneCanvas({
           <p className="mt-3 font-semibold text-amber-200">
             Calibrar mapeamento de ossos
           </p>
-          <p className="text-[11px] text-amber-400 mb-1">
+          <p className="text-xs text-amber-400 mb-1">
             Selecione qual osso do avatar corresponde a cada parte do corpo.
             "Auto" usa a detecção automática.
           </p>
@@ -1837,7 +1970,7 @@ export default function SceneCanvas({
                 : "Posicionar mandíbula (clique no modelo)"}
             </button>
           )}
-          <p className="mt-2 text-[11px] text-amber-300">
+          <p className="mt-2 text-xs text-amber-300">
             Todos os ossos detectados
           </p>
           <ul className="max-h-20 overflow-y-auto rounded border border-amber-900/70 bg-amber-950/60 p-1">
@@ -1847,7 +1980,7 @@ export default function SceneCanvas({
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-[11px] text-amber-300">Detected meshes</p>
+          <p className="mt-2 text-xs text-amber-300">Detected meshes</p>
           <ul className="max-h-20 overflow-y-auto rounded border border-amber-900/70 bg-amber-950/60 p-1">
             {meshCatalogSnapshot.slice(0, 20).map((name) => (
               <li key={name} className="truncate" title={name}>
@@ -1864,7 +1997,7 @@ export default function SceneCanvas({
       {showRigTools && !showDevTools && showBoneMapperPanel && boneCatalogSnapshot.length > 0 && (
         <div className="absolute left-3 bottom-3 z-20 w-72 max-h-[calc(100%-1.5rem)] overflow-y-auto rounded-md border border-gray-700/70 bg-gray-950/95 px-3 py-2 text-xs text-gray-100 shadow-xl">
           <div className="flex items-center justify-between mb-2">
-            <p className="font-semibold text-gray-300 uppercase tracking-wide text-[11px]">
+            <p className="font-semibold text-gray-300 uppercase tracking-wide text-xs">
               🦴 Mapeamento de Ossos
             </p>
             <button
@@ -1875,12 +2008,12 @@ export default function SceneCanvas({
               ×
             </button>
           </div>
-          <p className="text-[11px] text-gray-400 mb-2">
+          <p className="text-xs text-gray-400 mb-2">
             Esqueleto detectado:{" "}
             <span className="text-cyan-300 font-medium">{boneMapperInfo.source}</span>
             {" "}({boneMapperInfo.resolvedCount} ossos mapeados automaticamente)
           </p>
-          <p className="text-[11px] text-gray-500 mb-2">
+          <p className="text-xs text-gray-500 mb-2">
             Se as poses estiverem incorretas, associe manualmente cada parte do corpo ao osso correto. "Auto" usa a detecção automática como fallback.
           </p>
           {STANDARD_BONES.map((standard) => (
@@ -1922,7 +2055,7 @@ export default function SceneCanvas({
       {showRigTools && !showDevTools && !showBoneMapperPanel && boneCatalogSnapshot.length > 0 && (
         <button
           onClick={() => setShowBoneMapperPanel(true)}
-          className="absolute bottom-3 left-3 z-20 rounded-md border border-gray-600/60 bg-gray-900/80 px-2 py-1 text-xs text-gray-400 hover:text-gray-200 hover:border-gray-500 transition-colors backdrop-blur-sm"
+          className="absolute left-3 top-3 z-20 rounded-md border border-gray-600/60 bg-gray-900/80 px-2 py-1 text-xs text-gray-400 hover:text-gray-200 hover:border-gray-500 transition-colors backdrop-blur-sm"
           title="Configurar mapeamento de ossos (corrige poses incorretas)"
         >
           🦴 Ossos
@@ -1933,7 +2066,7 @@ export default function SceneCanvas({
           <p className="mb-2 font-semibold uppercase tracking-wide text-slate-300">
             Blendshapes ({blendshapeSnapshot.length})
           </p>
-          <label className="mb-2 block text-[11px] text-slate-400">
+          <label className="mb-2 block text-xs text-slate-400">
             Mesh filter
           </label>
           <select

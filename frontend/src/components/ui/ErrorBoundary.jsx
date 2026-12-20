@@ -39,7 +39,7 @@ function Fallback({ compact, onRetry, error }) {
           out of the way rather than hidden, since "something went wrong" with
           no detail is the least useful thing an error screen can say. */}
       {error?.message && (
-        <code className="max-w-full overflow-x-auto rounded bg-gray-950 px-2 py-1 text-[11px] text-gray-500">
+        <code className="max-w-full overflow-x-auto rounded bg-gray-950 px-2 py-1 text-xs text-gray-500">
           {String(error.message).slice(0, 200)}
         </code>
       )}

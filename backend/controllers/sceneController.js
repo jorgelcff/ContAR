@@ -152,7 +152,7 @@ async function listScenes(req, res) {
   try {
     const ownerId = req.user?.userId || '';
     const scenes = await Scene.find({ ownerId })
-      .select('sceneId metadata content.avatar.modelUrl content.avatar.posePreset createdAt updatedAt')
+      .select('sceneId metadata content.avatar.modelUrl content.avatar.posePreset thumbnailAt createdAt updatedAt')
       .sort({ updatedAt: -1 })
       .limit(50);
 
@@ -162,6 +162,7 @@ async function listScenes(req, res) {
         metadata: s.metadata,
         avatarUrl: s.content?.avatar?.modelUrl || '',
         posePreset: s.content?.avatar?.posePreset || 'idle',
+        thumbnailAt: s.thumbnailAt || null,
         updatedAt: s.updatedAt,
         createdAt: s.createdAt,
       })),
@@ -189,6 +190,56 @@ async function getScene(req, res) {
   }
 }
 
+// About 60 KB of picture once decoded; the editor sends 480x300, around 10 KB.
+const MAX_THUMBNAIL_CHARS = 80000;
+const THUMBNAIL_RE = /^data:(image\/(?:webp|jpeg));base64,([A-Za-z0-9+/]+={0,2})$/;
+
+// PUT /api/scene/:id/thumbnail — the cover for the lists (owner only).
+// Deliberately leaves updatedAt alone: it is not an edit, and touching it would
+// reorder the list and trip the editor's own conflict check.
+async function setThumbnail(req, res) {
+  try {
+    const id = safeString(req.params.id);
+    const ownerId = req.user?.userId || '';
+    if (!id || !UUID_RE.test(id)) return res.status(400).json({ error: 'Invalid scene ID' });
+    const image = safeString(req.body?.image);
+    if (!image || image.length > MAX_THUMBNAIL_CHARS || !THUMBNAIL_RE.test(image)) {
+      return res.status(400).json({ error: 'Invalid thumbnail' });
+    }
+    const thumbnailAt = new Date();
+    const result = await Scene.updateOne({ sceneId: id, ownerId }, { $set: { thumbnail: image, thumbnailAt } });
+    if (!result.matchedCount) return res.status(404).json({ error: 'Scene not found or not yours' });
+    return res.json({ thumbnailAt });
+  } catch (err) {
+    console.error('setThumbnail error:', err);
+    return res.status(500).json({ error: 'Failed to save thumbnail' });
+  }
+}
+
+// GET /api/scene/:id/thumbnail — as an image, so the browser caches it and only
+// fetches the covers that scroll into view. As public as the scene itself.
+async function getThumbnail(req, res) {
+  try {
+    const id = safeString(req.params.id);
+    if (!id || !UUID_RE.test(id)) return res.status(400).json({ error: 'Invalid scene ID' });
+    const scene = await Scene.findOne({ sceneId: id }).select('+thumbnail').lean();
+    const match = THUMBNAIL_RE.exec(scene?.thumbnail || '');
+    if (!match) return res.status(404).json({ error: 'No thumbnail' });
+    res.set({
+      'Content-Type': match[1],
+      'X-Content-Type-Options': 'nosniff',
+      // The address carries ?v=<thumbnailAt>, so a new picture is a new address.
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      // The site and the API can live on different origins.
+      'Cross-Origin-Resource-Policy': 'cross-origin',
+    });
+    return res.send(Buffer.from(match[2], 'base64'));
+  } catch (err) {
+    console.error('getThumbnail error:', err);
+    return res.status(500).json({ error: 'Failed to load thumbnail' });
+  }
+}
+
 // DELETE /api/scene/:id — delete a scene (owner only)
 async function deleteScene(req, res) {
   try {
@@ -206,4 +257,4 @@ async function deleteScene(req, res) {
 }
 
 module.exports = {
-  NARRATION_LANGUAGES, saveScene, listScenes, getScene, deleteScene };
+  NARRATION_LANGUAGES, saveScene, listScenes, getScene, setThumbnail, getThumbnail, deleteScene };

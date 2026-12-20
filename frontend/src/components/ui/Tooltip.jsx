@@ -86,7 +86,7 @@ export function TooltipIcon({ text, position = 'top' }) {
         ref={anchorRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="w-4 h-4 rounded-full bg-gray-600 hover:bg-gray-500 text-gray-300 text-[10px] font-bold cursor-help transition-colors flex items-center justify-center"
+        className="w-4 h-4 rounded-full bg-gray-700 text-gray-300 hover:text-white text-xs font-bold cursor-help transition-colors flex items-center justify-center"
         aria-label="Ajuda"
       >
         ?
@@ -95,7 +95,7 @@ export function TooltipIcon({ text, position = 'top' }) {
         <div
           style={portalStyle}
           className={`w-max max-w-55 px-2.5 py-1.5
-            bg-gray-950 border border-cyan-800/60 text-xs text-gray-200 rounded-lg leading-snug text-center
+            bg-gray-950 border border-gray-600 text-xs text-gray-200 rounded-lg leading-snug text-center
             shadow-xl z-[9999]`}
         >
           {text}

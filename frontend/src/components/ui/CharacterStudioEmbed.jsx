@@ -50,7 +50,7 @@ export default function CharacterStudioEmbed({ onExport, onClose, fullHeight = f
         <div className="flex items-center justify-between">
           <div>
             <p className="text-xs font-semibold text-gray-200">CharacterStudio</p>
-            <p className="text-[10px] text-gray-500">{t('csOpenSource')}</p>
+            <p className="text-xs text-gray-500">{t('csOpenSource')}</p>
           </div>
           <button onClick={onClose} className="text-gray-500 hover:text-gray-300 transition-colors"><Icon name="close" className="w-4 h-4" /></button>
         </div>
@@ -125,7 +125,7 @@ export default function CharacterStudioEmbed({ onExport, onClose, fullHeight = f
             onChange={handleFileUpload}
             className="hidden"
           />
-          <p className="text-[10px] text-gray-600 text-center">
+          <p className="text-xs text-gray-600 text-center">
             O arquivo é carregado localmente — use "GLB / VRM" no painel principal para enviar ao servidor.
           </p>
         </div>

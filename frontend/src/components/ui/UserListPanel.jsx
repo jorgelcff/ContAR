@@ -107,7 +107,7 @@ export default function UserListPanel() {
               </div>
 
               <div className="flex items-center justify-between gap-3">
-                <span className="text-[11px] text-gray-500">{t('usersShowing', { count: shown.length })}</span>
+                <span className="text-xs text-gray-500">{t('usersShowing', { count: shown.length })}</span>
                 <div className="flex gap-2">
                   <button type="button" onClick={load} className="text-xs text-gray-300 hover:text-white underline-offset-4 hover:underline">
                     {t('usersRefresh')}
@@ -128,12 +128,12 @@ export default function UserListPanel() {
                   <li key={u.email} className="py-2.5 flex flex-col gap-0.5">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="text-sm font-medium text-white truncate">{u.name || '—'}</span>
-                      <span className="shrink-0 text-[11px] text-gray-500">
+                      <span className="shrink-0 text-xs text-gray-500">
                         {t('usersJoined', { when: relativeDay(u.createdAt, i18n.language) })}
                       </span>
                     </div>
                     <span className="text-xs text-gray-400 break-all">{u.email}</span>
-                    <span className="text-[11px] text-gray-400 tabular-nums">
+                    <span className="text-xs text-gray-400 tabular-nums">
                       {t('statsScenes', { count: u.scenes })} · {t('statsStories', { count: u.stories })}
                       {u.published > 0 && <> · {t('statsPublished', { count: u.published })} · {t('usersViews', { count: u.views })}</>}
                       {u.lastActiveAt && <> · {t('usersActive', { when: relativeDay(u.lastActiveAt, i18n.language) })}</>}

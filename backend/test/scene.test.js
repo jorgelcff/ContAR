@@ -389,3 +389,56 @@ describe('sentence timeline (narration gesture sync)', () => {
     expect(saved.body.content.narrative.sentenceTimeline).toEqual([]);
   });
 });
+
+describe('scene cover', () => {
+  const image = `data:image/webp;base64,${Buffer.from('picture').toString('base64')}`;
+  async function sceneOf(user) {
+    const res = await request(app).post('/api/scene').set('Authorization', user.authHeader).send(sampleScene);
+    return res.body;
+  }
+  const put = (user, id, body) => request(app)
+    .put(`/api/scene/${id}/thumbnail`).set('Authorization', user.authHeader).send(body);
+
+  it('is stored by the owner, served as an image and listed on scene and story', async () => {
+    const user = await createAuthedUser();
+    const { sceneId, updatedAt } = await sceneOf(user);
+    expect((await put(user, sceneId, { image })).status).toBe(200);
+
+    const served = await request(app).get(`/api/scene/${sceneId}/thumbnail`);
+    expect(served.status).toBe(200);
+    expect(served.headers['content-type']).toBe('image/webp');
+    expect(served.body.toString()).toBe('picture');
+
+    const { body: { scenes } } = await request(app).get('/api/scene').set('Authorization', user.authHeader);
+    expect(scenes[0].thumbnailAt).toBeTruthy();
+    // Not an edit: the list order and the editor's conflict check rely on it.
+    expect(scenes[0].updatedAt).toBe(updatedAt);
+
+    await request(app).post('/api/story').set('Authorization', user.authHeader)
+      .send({ metadata: { title: 'S' }, scenes: [{ sceneId, order: 0 }] });
+    const { body: { stories } } = await request(app).get('/api/story').set('Authorization', user.authHeader);
+    expect(stories[0].cover.sceneId).toBe(sceneId);
+  });
+
+  it('survives the next save and stays out of the public scene', async () => {
+    const user = await createAuthedUser();
+    const { sceneId } = await sceneOf(user);
+    await put(user, sceneId, { image });
+    await request(app).post('/api/scene').set('Authorization', user.authHeader).send({ ...sampleScene, sceneId });
+
+    expect((await request(app).get(`/api/scene/${sceneId}/thumbnail`)).status).toBe(200);
+    expect((await request(app).get(`/api/scene/${sceneId}`)).body.thumbnail).toBeUndefined();
+  });
+
+  it('is refused from anyone else, and when it is not a small picture', async () => {
+    const owner = await createAuthedUser();
+    const other = await createAuthedUser();
+    const { sceneId } = await sceneOf(owner);
+    expect((await put(other, sceneId, { image })).status).toBe(404);
+    expect((await put(owner, sceneId, { image: 'data:image/svg+xml;base64,AAAA' })).status).toBe(400);
+    expect((await put(owner, sceneId, { image: 'data:text/html;base64,AAAA' })).status).toBe(400);
+    expect((await put(owner, sceneId, { image: `data:image/webp;base64,${'A'.repeat(90000)}` })).status).toBe(400);
+    expect((await put(owner, sceneId, { image: { $gt: '' } })).status).toBe(400);
+    expect((await request(app).get(`/api/scene/${sceneId}/thumbnail`)).status).toBe(404);
+  });
+});

@@ -188,7 +188,7 @@ export default function WalkthroughTour({ isOpen, onClose }) {
               className={`h-1.5 rounded-full transition-all duration-300 ${i === step ? 'w-6 bg-cyan-400' : 'w-1.5 bg-gray-600'}`}
             />
           ))}
-          <span className="ml-auto text-[10px] text-gray-500">{t('tourProgress', { current: step + 1, total: STEPS.length })}</span>
+          <span className="ml-auto text-xs text-gray-500">{t('tourProgress', { current: step + 1, total: STEPS.length })}</span>
         </div>
 
         <div>

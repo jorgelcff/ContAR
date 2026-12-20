@@ -3,49 +3,21 @@ import { Link, useNavigate } from 'react-router-dom';
 import Header from '../components/ui/Header';
 import Icon from '../components/ui/Icon';
 import StoryQrModal from '../components/ui/StoryQrModal';
-import { listStories, saveStory, deleteStory } from '../api/sceneApi';
+import CoverCard, { CoverCardSkeleton } from '../components/ui/CoverCard';
+import { listStories, saveStory, deleteStory, sceneCoverUrl } from '../api/sceneApi';
+import { timeAgo } from '../utils/timeAgo';
 import { useSceneStore } from '../store/useSceneStore';
 import { useTranslation } from 'react-i18next';
 
-function timeAgo(dateStr) {
-  if (!dateStr) return '';
-  const diff = Date.now() - new Date(dateStr).getTime();
-  const min = Math.floor(diff / 60000);
-  if (min < 1)  return 'agora mesmo';
-  if (min < 60) return `há ${min} min`;
-  const h = Math.floor(min / 60);
-  if (h < 24)   return `há ${h}h`;
-  const d = Math.floor(h / 24);
-  if (d < 30)   return `há ${d} dia${d > 1 ? 's' : ''}`;
-  const m = Math.floor(d / 30);
-  return `há ${m} ${m > 1 ? 'meses' : 'mês'}`;
-}
-
-function SkeletonCard() {
-  return (
-    <div className="rounded-2xl border border-gray-700 bg-gray-800 p-5 flex flex-col gap-3 animate-pulse">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex-1 space-y-2">
-          <div className="h-4 w-3/4 rounded bg-gray-700" />
-          <div className="h-3 w-1/2 rounded bg-gray-700/60" />
-        </div>
-        <div className="h-5 w-14 rounded-full bg-gray-700/60" />
-      </div>
-      <div className="h-3 w-full rounded bg-gray-700/40" />
-      <div className="flex gap-2 mt-1">
-        <div className="h-8 w-16 rounded-lg bg-gray-700/60" />
-        <div className="h-8 w-12 rounded-lg bg-gray-700/60" />
-        <div className="h-8 w-8 rounded-lg bg-gray-700/40" />
-      </div>
-    </div>
-  );
-}
+const PRIMARY = 'inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg bg-cyan-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-cyan-600 disabled:opacity-50';
+const ACTION = 'inline-flex min-h-10 items-center gap-2 rounded-lg border border-gray-600 px-3.5 text-sm font-medium text-gray-200 transition-colors hover:bg-gray-800';
 
 function StoryCard({ story, onDelete, deleting }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
-  const shareUrl = `${window.location.origin}/story/${encodeURIComponent(story.storyId)}`;
+  const id = encodeURIComponent(story.storyId);
+  const shareUrl = `${window.location.origin}/story/${id}`;
 
   const handleCopy = async () => {
     try {
@@ -56,110 +28,54 @@ function StoryCard({ story, onDelete, deleting }) {
   };
 
   return (
-    <div className="group rounded-2xl border border-gray-700 bg-gray-800 p-5 flex flex-col gap-4 hover:border-gray-600 transition-colors">
-      {/* Title row */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex-1 min-w-0">
-          <h3 className="font-semibold text-white truncate" title={story.metadata?.title}>
-            {story.metadata?.title || t('storiesEmptyTitle')}
-          </h3>
-          {story.metadata?.description && (
-            <p className="text-xs text-gray-400 mt-1 line-clamp-2 leading-relaxed">
-              {story.metadata.description}
-            </p>
-          )}
-        </div>
-        <div className="shrink-0 flex flex-col items-end gap-1">
-          <div className="flex items-center gap-1 rounded-full bg-gray-700/60 px-2.5 py-1 text-[11px] text-gray-300">
-            <Icon name="scene" className="w-3.5 h-3.5" />
-            <span>{t('storiesCardScenes', { count: story.sceneCount ?? 0 })}</span>
-          </div>
-          <div className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] ${
-            story.isPublic ? 'bg-emerald-900/40 text-emerald-300' : 'bg-gray-700/60 text-gray-400'
-          }`}>
-            <Icon name={story.isPublic ? 'unlock' : 'lock'} className="w-3.5 h-3.5" />
-            <span>{story.isPublic ? t('storiesCardPublished') : t('storiesCardDraft')}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Date */}
-      <p className="text-[11px] text-gray-500">
-        {t('storiesCardEdited', { time: timeAgo(story.updatedAt) })}
-        {/* Only once published — a draft nobody can open has no reach to
-            report, and a zero there reads like failure rather than "not yet". */}
-        {story.isPublic && (
+    <>
+      <CoverCard
+        id={story.storyId}
+        title={story.metadata?.title || t('storiesEmptyTitle')}
+        cover={sceneCoverUrl(story.cover?.sceneId, story.cover?.thumbnailAt)}
+        to={`/editor?storyId=${id}`}
+        badge={story.isPublic ? '' : t('storiesCardDraft')}
+        menu={[
+          ...(story.isPublic ? [{ label: t('lpCopyLink'), icon: 'link', onSelect: handleCopy }] : []),
+          {
+            label: t('delete'), icon: 'trash', danger: true,
+            disabled: deleting === story.storyId,
+            onSelect: () => onDelete(story.storyId, story.metadata?.title),
+          },
+        ]}
+        actions={(
           <>
-            {' · '}
-            {t('storiesCardViews', { count: story.views ?? 0 })}
-            {story.views > 0 && (
-              <>{' · '}{t('storiesCardCompleted', { count: story.completions ?? 0 })}</>
+            <Link to={`/story/${id}`} target="_blank" rel="noopener noreferrer" className={ACTION}>
+              <Icon name="play" className="h-4 w-4" /> {t('storiesCardView')}
+            </Link>
+            {/* Only once published: before that the link opens for nobody else. */}
+            {story.isPublic && (
+              <button onClick={() => setShowQr(true)} className={ACTION}>
+                <Icon name="qrcode" className="h-4 w-4" /> {t('qrButton')}
+              </button>
             )}
+            {copied && <span role="status" className="self-center text-sm text-emerald-400">{t('storiesCardCopied')}</span>}
           </>
         )}
-      </p>
-
-      {/* Share link — only meaningful once the story is actually published */}
-      {story.isPublic ? (
-        <div className="flex items-center gap-2 rounded-xl border border-gray-700 bg-gray-900/60 px-3 py-2">
-          <span className="text-[10px] text-gray-500 truncate flex-1 font-mono">{shareUrl}</span>
-          <button
-            onClick={() => setShowQr(true)}
-            title={t('qrButton')}
-            className="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-gray-700 hover:bg-gray-600 text-gray-300 transition-colors flex items-center gap-1"
-          >
-            <Icon name="qrcode" className="w-3.5 h-3.5" /> {t('qrButton')}
-          </button>
-          <button
-            onClick={handleCopy}
-            className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${
-              copied
-                ? 'bg-emerald-700/60 text-emerald-300'
-                : 'bg-gray-700 hover:bg-gray-600 text-gray-300'
-            }`}
-          >
-            {copied ? t('storiesCardCopied') : t('storiesCardCopy')}
-          </button>
-        </div>
-      ) : (
-        <p className="text-[11px] text-gray-500 italic">{t('storiesCardNotPublishedHint')}</p>
-      )}
-
-      {showQr && (
-        <StoryQrModal
-          url={shareUrl}
-          title={story.metadata?.title}
-          onClose={() => setShowQr(false)}
-        />
-      )}
-
-      {/* Actions */}
-      <div className="flex items-center gap-2">
-        <Link
-          to={`/editor?storyId=${encodeURIComponent(story.storyId)}`}
-          className="flex-1 text-center py-2 rounded-xl bg-cyan-700 hover:bg-cyan-600 text-white text-xs font-medium transition-colors"
-        >
-          {t('storiesCardEdit')}
-        </Link>
-        <Link
-          to={`/story/${encodeURIComponent(story.storyId)}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-gray-700 hover:bg-gray-600 text-white text-xs transition-colors"
-        >
-          <Icon name="play" className="w-3.5 h-3.5" />
-          {t('storiesCardView')}
-        </Link>
-        <button
-          onClick={() => onDelete(story.storyId, story.metadata?.title)}
-          disabled={deleting === story.storyId}
-          title={t('delete')}
-          className="px-3 py-2 rounded-xl bg-red-900/40 hover:bg-red-900/70 disabled:opacity-40 text-red-300 text-xs transition-colors"
-        >
-          {deleting === story.storyId ? '…' : <Icon name="trash" className="w-4 h-4" />}
-        </button>
-      </div>
-    </div>
+      >
+        <p>
+          {t('storiesCardScenes', { count: story.sceneCount ?? 0 })}
+          {' · '}
+          {t('storiesCardEdited', { time: timeAgo(story.updatedAt, i18n.language) })}
+        </p>
+        {/* A draft nobody can open has no reach to report, and a zero there
+            reads like failure rather than "not yet". */}
+        {story.isPublic ? (
+          <p>
+            {t('storiesCardViews', { count: story.views ?? 0 })}
+            {story.views > 0 && <>{' · '}{t('storiesCardCompleted', { count: story.completions ?? 0 })}</>}
+          </p>
+        ) : (
+          <p>{t('storiesCardNotPublishedHint')}</p>
+        )}
+      </CoverCard>
+      {showQr && <StoryQrModal url={shareUrl} title={story.metadata?.title} onClose={() => setShowQr(false)} />}
+    </>
   );
 }
 
@@ -237,66 +153,57 @@ export default function StoriesPage() {
       <Header />
 
       <div className="flex-1 overflow-y-auto">
-        <div className="max-w-4xl mx-auto px-4 md:px-6 py-6 flex flex-col gap-6">
+        <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-8 md:px-8">
 
-          {/* Page header */}
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex items-end justify-between gap-3">
             <div>
-              <h1 className="text-xl font-bold">{t('storiesPageTitle')}</h1>
-              <p className="text-sm text-gray-400 mt-0.5">
-                {loading ? '...' : t('storiesCount', { count: stories.length })}
+              <h1 className="text-3xl font-bold md:text-4xl">{t('storiesPageTitle')}</h1>
+              <p className="mt-1 text-gray-400">
+                {loading ? '…' : t('storiesCount', { count: stories.length })}
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              <Link
-                to="/scenes"
-                className="px-3 py-2 rounded-xl border border-gray-700 hover:border-gray-500 text-gray-400 hover:text-white text-xs transition-colors hidden sm:inline-flex"
-              >
-                {t('storiesMyScenes')}
-              </Link>
-              <button
-                onClick={() => { setShowCreate((v) => !v); setNewTitle(''); setNewDesc(''); }}
-                className="px-4 py-2 rounded-xl bg-cyan-700 hover:bg-cyan-600 text-white text-sm font-semibold transition-colors"
-              >
-                {showCreate ? t('storiesCancelBtn') : t('storiesNewBtn')}
-              </button>
-            </div>
+            <button
+              onClick={() => { setShowCreate((v) => !v); setNewTitle(''); setNewDesc(''); }}
+              className={showCreate ? ACTION : PRIMARY}
+            >
+              {showCreate ? t('storiesCancelBtn') : t('storiesNewBtn')}
+            </button>
           </div>
 
           {/* Create form */}
           {showCreate && (
             <form
               onSubmit={handleCreate}
-              className="rounded-2xl border border-cyan-700/40 bg-cyan-950/20 p-5 flex flex-col gap-3"
+              className="flex max-w-2xl flex-col gap-3 border-l-4 border-cyan-700 pl-5"
             >
-              <p className="text-sm font-semibold text-cyan-300">{t('storiesCreateSectionTitle')}</p>
+              <p className="text-lg font-semibold">{t('storiesCreateSectionTitle')}</p>
               <input
                 ref={titleRef}
                 type="text"
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
                 placeholder={t('storiesCreateTitlePlaceholder')}
-                className="w-full rounded-xl bg-gray-900 border border-gray-700 text-white text-sm px-3 py-2.5 placeholder-gray-500 focus:outline-none focus:border-cyan-500"
+                className="w-full rounded-lg bg-gray-800 border border-gray-600 text-white px-3 py-2.5 placeholder-gray-400 focus:outline-none focus:border-cyan-500"
               />
               <textarea
                 rows={2}
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}
                 placeholder={t('storiesCreateDescPlaceholder')}
-                className="w-full rounded-xl bg-gray-900 border border-gray-700 text-white text-sm px-3 py-2 placeholder-gray-500 focus:outline-none focus:border-cyan-500 resize-none"
+                className="w-full rounded-lg bg-gray-800 border border-gray-600 text-white px-3 py-2.5 placeholder-gray-400 focus:outline-none focus:border-cyan-500 resize-none"
               />
               <div className="flex gap-2">
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-5 py-2.5 rounded-xl bg-cyan-700 hover:bg-cyan-600 disabled:opacity-50 text-white text-sm font-medium transition-colors"
+                  className={PRIMARY}
                 >
                   {saving ? t('storiesCreateSubmitting') : t('storiesCreateSubmit')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowCreate(false)}
-                  className="px-4 py-2 rounded-xl border border-gray-700 hover:bg-gray-800 text-gray-400 text-sm transition-colors"
+                  className={ACTION}
                 >
                   {t('cancel')}
                 </button>
@@ -314,33 +221,17 @@ export default function StoriesPage() {
 
           {/* Stories list */}
           {loading ? (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {[1, 2, 3, 4].map((i) => <SkeletonCard key={i} />)}
+            <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+              {[1, 2, 3].map((i) => <CoverCardSkeleton key={i} />)}
             </div>
           ) : stories.length === 0 ? (
-            <div className="rounded-2xl border border-gray-700 bg-gray-800/50 p-12 flex flex-col items-center gap-5 text-center">
-              <Icon name="story" className="w-14 h-14 text-cyan-400" />
-              <div>
-                <p className="font-semibold text-gray-200 text-lg">{t('storiesEmptyTitle')}</p>
-                <p className="text-sm text-gray-400 mt-1.5 max-w-sm">
-                  {t('storiesEmptyDesc')}
-                </p>
-              </div>
-              <button
-                onClick={() => setShowCreate(true)}
-                className="px-6 py-3 rounded-xl bg-cyan-700 hover:bg-cyan-600 text-white text-sm font-semibold transition-colors"
-              >
-                {t('storiesEmptyBtn')}
-              </button>
-              <p className="text-xs text-gray-400">
-                Ou comece criando cenas em{' '}
-                <Link to="/scenes" className="text-cyan-500 hover:text-cyan-400 underline underline-offset-2">
-                  {t('storiesEmptySceneLink')}
-                </Link>
-              </p>
+            <div className="flex flex-col items-start gap-4 border-t border-gray-700 pt-10">
+              <h2 className="text-2xl font-bold">{t('storiesEmptyTitle')}</h2>
+              <p className="max-w-md text-gray-400">{t('storiesEmptyDesc')}</p>
+              <button onClick={() => setShowCreate(true)} className={PRIMARY}>{t('storiesEmptyBtn')}</button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
               {stories.map((story) => (
                 <StoryCard
                   key={story.storyId}

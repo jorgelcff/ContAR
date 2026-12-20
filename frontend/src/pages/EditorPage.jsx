@@ -14,13 +14,14 @@ import Header from '../components/ui/Header';
 import LeftPanel from '../components/ui/LeftPanel';
 import BottomNav from '../components/ui/BottomNav';
 import Icon from '../components/ui/Icon';
+import PlayGlyph from '../components/ui/PlayGlyph';
 import OnboardingOverlay, { shouldShowOnboarding } from '../components/ui/OnboardingOverlay';
 import WalkthroughTour, { shouldShowTour } from '../components/ui/WalkthroughTour';
 import StoryBuilderPanel from '../components/ui/StoryBuilderPanel';
 import { useSceneStore, hadLocalAvatarOnInit } from '../store/useSceneStore';
 import useAudio from '../hooks/useAudio';
 import { useToast } from '../context/ToastContext';
-import { getScene, getStory, saveScene, saveStory, publishStory, uploadAudio } from '../api/sceneApi';
+import { getScene, getStory, saveScene, saveStory, publishStory, uploadAudio, saveSceneCover } from '../api/sceneApi';
 
 const SceneCanvas = lazy(() => import('../components/3d/SceneCanvas'));
 
@@ -182,6 +183,27 @@ export default function EditorPage() {
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [isAddingScene, setIsAddingScene] = useState(false);
+
+  // ── Cover for the scene and story lists ─────────────────────
+  // Photographed here because this is the one place the character is already
+  // loaded, by the person who owns it. Once per look (avatar + pose), and never
+  // on the way of anything: a cover that fails to save is simply not there.
+  const coverCaptureRef = useRef(null);
+  const coverTakenRef = useRef('');
+  const [readyAvatarUrl, setReadyAvatarUrl] = useState('');
+  useEffect(() => {
+    if (isGuest || !currentSceneId || !avatarUrl || avatarUrl.startsWith('blob:') || readyAvatarUrl !== avatarUrl) return undefined;
+    const look = `${currentSceneId}|${avatarUrl}|${posePreset}`;
+    if (coverTakenRef.current === look) return undefined;
+    // Time for the pose's clip to arrive and the body to settle into it.
+    const timer = setTimeout(() => {
+      const image = coverCaptureRef.current?.();
+      if (!image) return;
+      coverTakenRef.current = look;
+      saveSceneCover(currentSceneId, image).catch(() => {});
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [isGuest, currentSceneId, avatarUrl, posePreset, readyAvatarUrl]);
   const [isStorySaving, setIsStorySaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -829,7 +851,7 @@ export default function EditorPage() {
         }} />
       )}
       <WalkthroughTour isOpen={showTour && !isGuest} onClose={() => setShowTour(false)} />
-      <Header />
+      <Header onTour={isGuest ? undefined : () => setShowTour(true)} />
       {error && (
         <div className="shrink-0 bg-red-900/80 text-red-200 text-sm px-4 py-2 border-b border-red-700 flex items-center justify-between gap-2">
           <span>{error}</span>
@@ -838,24 +860,19 @@ export default function EditorPage() {
       )}
       <div className="shrink-0 border-b border-gray-800 bg-gray-950 px-4 py-2 flex items-center justify-between gap-2 md:hidden">
         <div className="flex items-center gap-1.5 min-w-0">
-          <Icon name="scene" className="w-4 h-4 text-cyan-500/70 shrink-0" />
           <span className="truncate text-sm font-medium text-gray-200">{sceneTitle?.trim() || t('epUntitledScene')}</span>
           {saveStatusCompactEl}
         </div>
         <div className="flex items-center gap-2 shrink-0">
-        <button
-          onClick={() => setShowTour(true)}
-          className="rounded-full border border-gray-600 px-3 py-1.5 text-xs font-medium text-gray-400 hover:text-white transition-colors"
-        >
-          ? Tour
-        </button>
-        <Link to={arHref} className="rounded-full bg-cyan-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-cyan-600 flex items-center gap-1">
-          <Icon name="cube" className="w-3.5 h-3.5" />
+        <Link to={arHref} className="flex min-h-9 items-center gap-1.5 rounded-lg border border-gray-600 px-3 text-sm font-medium text-gray-200 hover:bg-gray-800">
+          <Icon name="cube" className="h-4 w-4" />
           {t('viewerOpenAr')}
         </Link>
         </div>
       </div>
-      <div className="flex flex-1 overflow-hidden">
+      {/* The bottom bar is fixed over the page; without this room it covered the
+          caption under the narrator. */}
+      <div className="flex flex-1 overflow-hidden pb-[calc(3.75rem+env(safe-area-inset-bottom,0px))] md:pb-0">
         <LeftPanel
           onAddCurrentSceneToStory={guard('save', handleAddCurrentSceneToStory)}
           onDuplicateScene={guard('save', handleDuplicateScene)}
@@ -880,23 +897,15 @@ export default function EditorPage() {
         <div className="flex-1 flex flex-col overflow-hidden">
           <div className="hidden md:flex shrink-0 items-center gap-3 px-4 py-2 border-b border-gray-800 bg-gray-950">
             <div className="flex flex-1 items-center gap-2 min-w-0">
-              <Icon name="scene" className="w-4 h-4 text-cyan-500/70 shrink-0" />
               <span className="truncate text-sm font-medium text-gray-200" title={sceneTitle?.trim() || undefined}>
                 {sceneTitle?.trim() || t('epUntitledScene')}
               </span>
             </div>
             {saveStatusEl}
             <div className="flex flex-1 items-center justify-end gap-2 shrink-0">
-              <button
-                onClick={() => setShowTour(true)}
-                className="rounded-full border border-gray-600 px-3 py-1.5 text-xs font-medium text-gray-400 hover:text-white hover:border-gray-400 transition-colors"
-                title="Iniciar tour guiado"
-              >
-                ? Tour
-              </button>
-              <Link data-tour="ar-btn" to={arHref} className="rounded-full bg-cyan-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-cyan-600 flex items-center gap-1">
-                <Icon name="cube" className="w-3.5 h-3.5" />
-                {t('openSurfaceAr')}
+              <Link data-tour="ar-btn" to={arHref} className="flex min-h-9 items-center gap-1.5 rounded-lg border border-gray-600 px-3 text-sm font-medium text-gray-200 hover:bg-gray-800">
+                <Icon name="cube" className="h-4 w-4" />
+                {t('viewerOpenAr')}
               </Link>
             </div>
           </div>
@@ -941,6 +950,8 @@ export default function EditorPage() {
                   onAvatarClips={setAvatarClips}
                   onJawApi={setJawApi}
                   onLipsyncCapability={setLipsyncCapability}
+                  onAvatarStatus={(status, url) => setReadyAvatarUrl(status === 'ready' ? url : '')}
+                  coverCaptureRef={coverCaptureRef}
                 />
               </ErrorBoundary>
             </Suspense>
@@ -960,9 +971,9 @@ export default function EditorPage() {
                   ? t('editorRunSceneEmpty')
                   : (isPreviewing ? t('editorRunSceneStop') : t('editorRunScene'))}
                 aria-label={isPreviewing ? t('editorRunSceneStop') : t('editorRunScene')}
-                className="pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full bg-cyan-700 text-white shadow-lg transition-colors hover:bg-cyan-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-cyan-700"
+                className="pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-[var(--contar-marfim)] text-[var(--contar-nanquim)] shadow-lg transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <Icon name={isPreviewing ? 'stop' : 'play'} className="h-5 w-5" />
+                <PlayGlyph shape={isPreviewing ? 'stop' : 'play'} />
               </button>
             </div>
           </div>

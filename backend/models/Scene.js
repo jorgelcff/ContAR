@@ -69,6 +69,11 @@ const SceneSchema = new mongoose.Schema({
       blocks:   { type: mongoose.Schema.Types.Mixed, default: [] },
     },
   },
+  // The narrator photographed on stage, shown on the scene and story lists: a
+  // small data URL, and when it was taken (which is what busts the cache).
+  // Never part of the scene the viewer downloads.
+  thumbnail:   { type: String, default: '', select: false },
+  thumbnailAt: { type: Date },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now },
 });

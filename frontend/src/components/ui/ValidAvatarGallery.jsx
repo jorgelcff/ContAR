@@ -67,7 +67,7 @@ export default function ValidAvatarGallery({ onSelect, onClose, fullHeight = fal
         <div className="flex items-center justify-between">
           <div>
             <p className="text-xs font-semibold text-gray-200">{t('validGalleryTitle')}</p>
-            <p className="text-[10px] text-gray-500">{t('validGallerySubtitle')}</p>
+            <p className="text-xs text-gray-500">{t('validGallerySubtitle')}</p>
           </div>
           <button onClick={onClose} className="text-gray-500 hover:text-gray-300 transition-colors"><Icon name="close" className="w-4 h-4" /></button>
         </div>

@@ -654,7 +654,7 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
                   </button>
                 )}
                 {!storyId && narrativeAudioUrl && narrativeIsFallback && (
-                  <p className="col-span-2 text-[11px] text-amber-300">{t('viewerNarrationFallback')}</p>
+                  <p className="col-span-2 text-xs text-amber-300">{t('viewerNarrationFallback')}</p>
                 )}
               </div>
 
@@ -777,7 +777,7 @@ function MarkerFrame({ modelUrl, markerUrl, useHiro, initialScale = 1, storyId, 
             {t(speechPlaying ? 'pauseNarration' : 'playNarration')}
           </button>
           {narrativeIsFallback && (
-            <p className="mt-1.5 text-center text-[11px] text-amber-300">{t('viewerNarrationFallback')}</p>
+            <p className="mt-1.5 text-center text-xs text-amber-300">{t('viewerNarrationFallback')}</p>
           )}
         </div>
       )}
@@ -998,10 +998,10 @@ export default function ARPage() {
   });
 
   return (
-    <div className="flex flex-col h-dvh bg-linear-to-b from-gray-950 via-slate-950 to-gray-950 text-white overflow-hidden">
+    <div className="flex h-dvh flex-col overflow-hidden bg-gray-900 text-white">
       <Header />
-      <div className="flex-1 overflow-y-auto p-4 md:p-8">
-        <div className="mx-auto max-w-3xl flex flex-col gap-5">
+      <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto flex max-w-5xl flex-col gap-8 px-4 py-8 md:px-8 md:py-12">
 
           {/* HTTPS warning */}
           {isHttp && (
@@ -1016,10 +1016,7 @@ export default function ARPage() {
             </div>
           )}
 
-          <div>
-            <p className="text-xs uppercase tracking-[0.3em] text-cyan-300">{t('arTitle')}</p>
-            <h1 className="mt-2 text-2xl font-bold md:text-3xl">{t('arMenuHeading')}</h1>
-          </div>
+          <h1 className="max-w-2xl text-3xl font-bold leading-tight md:text-5xl">{t('arMenuHeading')}</h1>
 
           {/* Avatar source banner — only for someone authoring on this device.
               A visitor arriving from a story's QR code has nothing in this
@@ -1027,61 +1024,24 @@ export default function ARPage() {
               default demo avatar" — false, since the story loads each scene's
               own narrator — and offered a link into the editor. */}
           {fromStory ? null : isUsingStoredAvatar ? (
-            <div className="rounded-2xl border border-emerald-600/30 bg-emerald-950/30 px-4 py-3 flex items-center gap-3">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5 shrink-0 text-emerald-400"><path d="M20 6 9 17l-5-5"/></svg>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-emerald-300">{t('arUsingSavedAvatar')}</p>
-                <p className="text-xs text-emerald-200/60 mt-0.5 truncate">{storedAvatarUrl}</p>
-              </div>
-              <Link to="/editor" className="shrink-0 text-xs text-emerald-400 hover:text-emerald-300 underline">
-                {t('arChangeAvatar')}
-              </Link>
-            </div>
+            <p className="text-gray-300">
+              {t('arUsingSavedAvatar')}. <Link to="/editor" className="font-semibold underline underline-offset-4">{t('arChangeAvatar')}</Link>
+            </p>
           ) : isBlobOnly ? (
-            <div className="rounded-2xl border border-amber-600/40 bg-amber-950/30 px-4 py-3 flex items-center gap-3">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5 shrink-0 text-amber-400"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg>
-              <div className="flex-1">
-                <p className="text-sm font-semibold text-amber-300">{t('arLocalAvatarTitle')}</p>
-                <p className="text-xs text-amber-200/60 mt-0.5">
-                  {t('arLocalAvatarDesc')}
-                </p>
-              </div>
-              <Link to="/editor" className="shrink-0 text-xs text-amber-400 hover:text-amber-300 underline">
-                {t('arOpenEditor')}
-              </Link>
-            </div>
+            <p className="max-w-2xl text-amber-300">
+              {t('arLocalAvatarDesc')} <Link to="/editor" className="font-semibold underline underline-offset-4">{t('arOpenEditor')}</Link>
+            </p>
           ) : isDefaultModel ? (
-            <div className="rounded-2xl border border-white/8 bg-white/3 px-4 py-3 flex items-center gap-3">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5 shrink-0 text-blue-400"><circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/></svg>
-              <div className="flex-1">
-                <p className="text-sm text-gray-300">{t('arDefaultAvatarTitle')}</p>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  {t('arDefaultAvatarDesc')}
-                </p>
-              </div>
-              <Link to="/editor" className="shrink-0 text-xs text-cyan-400 hover:text-cyan-300 underline">
-                {t('arOpenEditor')}
-              </Link>
-            </div>
+            <p className="max-w-2xl text-gray-300">
+              {t('arDefaultAvatarTitle')}. <Link to="/editor" className="font-semibold underline underline-offset-4">{t('arOpenEditor')}</Link>
+            </p>
           ) : null}
 
           {/* Share with smartphone — pointless on the phone itself, which is
               where anyone who scanned a QR code already is. */}
           {!onPhone && (
-          <div className="rounded-2xl border border-white/10 bg-white/3 p-5 flex flex-col sm:flex-row items-center gap-5">
-            <div className="flex-1 min-w-0">
-              <h2 className="text-base font-bold text-white mb-1">{t('arSmartphoneTitle')}</h2>
-              <p className="text-sm text-gray-300 mb-3">{t('arSmartphoneDesc')}</p>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => { navigator.clipboard.writeText(window.location.href).catch(() => {}); }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-gray-700 hover:bg-gray-600 px-4 py-2 text-sm font-medium text-white transition-colors"
-                >
-                  <Icon name="link" className="w-4 h-4" /> {t('arCopyLink')}
-                </button>
-              </div>
-            </div>
-            <div className="shrink-0 rounded-xl bg-white p-3">
+          <div className="flex flex-col items-start gap-8 rounded-xl bg-[var(--contar-urucum)] p-6 text-[#fff] sm:flex-row sm:items-center md:p-10">
+            <div className="shrink-0 rounded-lg bg-[#fff] p-3">
               <QRCodeCanvas
                 // A canvas carrying role="img" with no name is unreadable to a
                 // screen reader: it announces "image" and stops. The link is
@@ -1091,62 +1051,59 @@ export default function ARPage() {
                 size={512}
                 level="M"
                 marginSize={1}
-                style={{ width: 120, height: 120 }}
+                style={{ width: 176, height: 176 }}
               />
+            </div>
+            <div className="flex flex-col items-start gap-4">
+              <h2 className="text-2xl font-bold md:text-3xl">{t('arSmartphoneTitle')}</h2>
+              <p className="max-w-md">{t('arSmartphoneDesc')}</p>
+              <button
+                onClick={() => { navigator.clipboard.writeText(window.location.href).catch(() => {}); }}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border-2 border-current px-4 text-sm font-semibold"
+              >
+                <Icon name="link" className="h-4 w-4" /> {t('arCopyLink')}
+              </button>
             </div>
           </div>
           )}
 
-          {/* Mode cards */}
-          <div className={`grid gap-4 md:grid-cols-2 ${MARKER_AR_ENABLED ? 'lg:grid-cols-3' : ''}`}>
+          <section className="flex flex-col">
+            {!onPhone && <h2 className="pb-4 text-lg font-semibold text-gray-300">{t('arOnThisDevice')}</h2>}
 
-            {/* Pseudo AR (markerless, camera + gyroscope) — primary recommendation */}
-            <div className="rounded-2xl border border-gray-700/40 bg-gray-800/40 p-5 flex flex-col gap-4">
-              <div>
-                <h2 className="text-lg font-bold text-white">{t('arImmersiveTitle')}</h2>
-                <p className="mt-1 text-sm text-gray-300">
-                  {t('pseudoArDescription')}
+            {/* Camera + gyroscope: works on iPhone and Android, so it comes first. */}
+            <div className="grid items-center gap-4 border-t border-gray-700 py-6 md:grid-cols-[1fr_auto] md:gap-10">
+              <div className="flex flex-col gap-1.5">
+                <h3 className="text-xl font-bold">{t('arImmersiveTitle')}</h3>
+                <p className="max-w-2xl text-gray-300">{t('pseudoArDescription')}</p>
+                <p className="text-sm text-gray-400">
+                  <span>{t('arImmersiveReqDevice')}</span>
                 </p>
               </div>
-              <div className="rounded-xl bg-gray-800/40 px-3 py-2 text-xs text-gray-400 space-y-1">
-                <p className="font-semibold text-gray-300 mb-1">{t('arRequirements')}</p>
-                <p>{t('arImmersiveReqDevice')}</p>
-                <p>{t('arImmersiveReqMotion')}</p>
-                <p>{t('arReqHttps')}</p>
-              </div>
               <Link to={pseudoHref}
-                className="mt-auto inline-flex items-center justify-center rounded-xl bg-cyan-700 hover:bg-cyan-600 px-4 py-3 text-sm font-semibold text-white transition-colors">
-                {t('openPseudoAr')} →
+                // On a computer the way in is the code above, so only a phone
+                // gets this as the main button.
+                className={`inline-flex min-h-12 items-center justify-center rounded-lg px-5 text-sm font-semibold transition-colors ${onPhone ? 'bg-cyan-700 text-white hover:bg-cyan-600' : 'border border-gray-500 text-gray-100 hover:bg-gray-800'}`}>
+                {t('openPseudoAr')}
               </Link>
             </div>
 
             {/* Surface AR — hidden on a phone that cannot run it. Every iPhone,
                 and Android without ARCore, got a card saying "not supported":
                 a dead end for a visitor who scanned a QR code, with the one
-                mode that does work sitting beside it. On a computer the card
-                stays, since there it tells an author what their phone needs. */}
+                mode that does work sitting beside it. On a computer it stays,
+                since there it tells an author what their phone needs. */}
             {!(onPhone && surfaceArSupported === false) && (
-            <div className="rounded-2xl border border-gray-700/40 bg-gray-800/40 p-5 flex flex-col gap-4">
-              <div>
-                <h2 className="text-lg font-bold text-white">{t('arSurfaceTitle')}</h2>
-                <p className="mt-1 text-sm text-gray-300">
-                  {t('arSurfaceDesc')}
+            <div className="grid items-center gap-4 border-t border-gray-700 py-6 md:grid-cols-[1fr_auto] md:gap-10">
+              <div className="flex flex-col gap-1.5">
+                <h3 className="text-xl font-bold">{t('arSurfaceTitle')}</h3>
+                <p className="max-w-2xl text-gray-300">{t('arSurfaceDesc')}</p>
+                <p className="text-sm text-gray-400">
+                  {t('arSurfaceReqDevice')}
                 </p>
               </div>
-              <div className="rounded-xl bg-gray-800/40 px-3 py-2 text-xs text-gray-400 space-y-1">
-                <p className="font-semibold text-gray-300 mb-1">{t('arRequirements')}</p>
-                <p>{t('arSurfaceReqDevice')}</p>
-                <p>{t('arReqHttps')}</p>
-                <p className="text-amber-400">{t('arSurfaceReqIos')}</p>
-              </div>
-              {surfaceArSupported === false ? (
-                <div className="mt-auto rounded-xl border border-amber-600/30 bg-amber-950/20 px-4 py-3 text-center text-sm font-medium text-amber-300">
-                  {t('iosRecommendPseudoAr')}
-                </div>
-              ) : (
-                <Link to={surfaceHref}
-                  className="mt-auto inline-flex items-center justify-center rounded-xl bg-cyan-700 hover:bg-cyan-600 px-4 py-3 text-sm font-semibold text-white transition-colors">
-                  {t('openSurfaceAr')} →
+              {surfaceArSupported !== false && (
+                <Link to={surfaceHref} className="inline-flex min-h-12 items-center justify-center rounded-lg px-5 text-sm font-semibold transition-colors border border-gray-500 text-gray-100 hover:bg-gray-800">
+                  {t('openSurfaceAr')}
                 </Link>
               )}
             </div>
@@ -1186,7 +1143,7 @@ export default function ARPage() {
               </div>
             </div>
             )}
-          </div>
+          </section>
 
           {/* Hiro marker instructions — off along with marker AR */}
           {MARKER_AR_ENABLED && (
@@ -1208,11 +1165,11 @@ export default function ARPage() {
           )}
 
           {/* Scale pre-config + URL inputs */}
-          <details className="rounded-2xl border border-white/5 bg-white/3">
-            <summary className="px-5 py-4 text-sm font-medium text-gray-300 cursor-pointer hover:text-white">
+          <details className="border-t border-gray-700">
+            <summary className="cursor-pointer py-5 font-medium text-gray-300 hover:text-white">
               {t('arAdvancedSettings')}
             </summary>
-            <div className="px-5 pb-5 pt-2 flex flex-col gap-4">
+            <div className="flex max-w-xl flex-col gap-4 pb-5">
 
               {/* Scale slider */}
               <div>
@@ -1242,7 +1199,7 @@ export default function ARPage() {
               </div>
 
               {/* Story selector */}
-              <div className="border-t border-white/5 pt-4">
+              <div className="border-t border-gray-700 pt-4">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-sm font-medium text-gray-200">{t('arStoryForAr')}</span>
                   <Link to="/stories" className="text-xs text-cyan-400 hover:text-cyan-300">
@@ -1266,7 +1223,7 @@ export default function ARPage() {
                 </p>
               </div>
 
-              <div className={`border-t border-white/5 pt-4 grid gap-4 ${MARKER_AR_ENABLED ? 'md:grid-cols-2' : ''}`}>
+              <div className={`border-t border-gray-700 pt-4 grid gap-4 ${MARKER_AR_ENABLED ? 'md:grid-cols-2' : ''}`}>
                 <label className="flex flex-col gap-2">
                   <span className="text-xs font-medium text-gray-400">{t('modelUrl')}</span>
                   <input type="text" value={modelUrl} onChange={(e) => setModelUrl(e.target.value)}
@@ -1494,7 +1451,7 @@ function ThreeJsFallbackScene({ modelUrl, storyId, narrativeAudioUrl, narrativeT
             {t(audio.isPlaying ? 'pauseNarration' : 'playNarration')}
           </button>
           {narrativeIsFallback && (
-            <p className="mt-1.5 text-center text-[11px] text-amber-300">{t('viewerNarrationFallback')}</p>
+            <p className="mt-1.5 text-center text-xs text-amber-300">{t('viewerNarrationFallback')}</p>
           )}
         </div>
       )}

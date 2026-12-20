@@ -45,9 +45,9 @@ export default function StoryBuilderPanel({ onAddScene, onDuplicateScene, isAddi
   const handleDeleteCancel = () => setConfirmDeleteIndex(null);
 
   return (
-    <section className="shrink-0 border-t border-gray-700 bg-gray-900/80 p-4 hidden md:block">
-      <div className="rounded-xl border border-gray-700 bg-gray-800/70 p-4 flex flex-col gap-3">
-        <p className="text-xs font-semibold text-gray-300 uppercase tracking-wider">{t('storyScenesTitle')}</p>
+    <section className="shrink-0 border-t border-gray-700 bg-gray-900 px-4 pt-3 pb-2 hidden md:block">
+      <div className="flex flex-col gap-2.5">
+        <p className="text-sm font-semibold text-gray-200">{t('storyScenesTitle')}</p>
 
         {storyScenes.length === 0 && (
           <p className="text-xs text-gray-400">{t('noStoryScenes')}</p>
@@ -57,7 +57,7 @@ export default function StoryBuilderPanel({ onAddScene, onDuplicateScene, isAddi
             cards overflow; cards keep their full width so they never get
             cramped, and a scroll-snap makes the swipe feel intentional. */}
         <div className="relative">
-          <div className="flex gap-4 overflow-x-auto pb-2 pr-6 snap-x snap-mandatory">
+          <div className="flex gap-3 overflow-x-auto pb-2 pr-6">
           {storyScenes.map((item, index) => {
             const isPendingDelete = confirmDeleteIndex === index;
             const isActive = item.sceneId === currentSceneId;
@@ -68,12 +68,12 @@ export default function StoryBuilderPanel({ onAddScene, onDuplicateScene, isAddi
                 // in here has to be measured against this box, not the
                 // viewport. The hook is so a test can find it exactly.
                 data-scene-card
-                className={`w-72 min-w-72 snap-start rounded-lg border p-2 flex flex-col gap-2 transition-colors ${
+                className={`w-72 min-w-72  rounded-lg border p-2.5 flex flex-col gap-2 transition-colors ${
                   isPendingDelete
                     ? 'border-red-600 bg-red-950/40'
                     : isActive
-                      ? 'border-cyan-500 bg-cyan-950/30 ring-1 ring-cyan-500/30'
-                      : 'border-gray-700 bg-gray-900/50'
+                      ? 'border-cyan-500 bg-gray-800'
+                      : 'border-gray-700 bg-gray-800'
                 }`}
                 draggable={!isPendingDelete}
                 onDragStart={() => { dragIndexRef.current = index; }}
@@ -87,12 +87,43 @@ export default function StoryBuilderPanel({ onAddScene, onDuplicateScene, isAddi
                   dragIndexRef.current = -1;
                 }}
               >
-                <div className="text-xs text-gray-200 font-medium truncate flex items-center gap-1.5">
-                  <span>#{index + 1} {resolveSceneTitle(sceneTitlesById, item.sceneId)}</span>
-                  {isActive && (
-                    <span className="shrink-0 rounded bg-cyan-600/80 px-1.5 py-0.5 text-[10px] font-semibold text-white uppercase">
-                      {t('storySceneEditing')}
-                    </span>
+                <div className="flex items-center gap-1">
+                  <span
+                    className="min-w-0 flex-1 truncate text-sm font-medium text-gray-100"
+                    aria-current={isActive ? 'true' : undefined}
+                    title={isActive ? t('storySceneEditing') : undefined}
+                  >
+                    {index + 1}. {resolveSceneTitle(sceneTitlesById, item.sceneId)}
+                  </span>
+                  {!isPendingDelete && (
+                    <>
+                      <button
+                        onClick={() => handleEditScene(item.sceneId)}
+                        className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-gray-300 transition-colors hover:bg-gray-700 hover:text-white disabled:opacity-40"
+                        title={t('editSceneTitle')}
+                      >
+                        <Icon name="edit" className="h-4 w-4" />
+                      </button>
+                      {/* Eleven scenes that differ only in their line used to
+                          mean rebuilding the avatar, pose and pacing eleven
+                          times. The copy lands right after its original. */}
+                      <button
+                        onClick={() => onDuplicateScene?.(index)}
+                        disabled={isAddingScene}
+                        className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-gray-300 transition-colors hover:bg-gray-700 hover:text-white disabled:opacity-40"
+                        title={t('duplicateSceneTitle')}
+                        aria-label={t('duplicateSceneTitle')}
+                      >
+                        <Icon name="copy" className="h-4 w-4" />
+                      </button>
+                      <button
+                        onClick={() => handleDeleteClick(index)}
+                        className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-gray-300 transition-colors hover:bg-gray-700 hover:text-white disabled:opacity-40"
+                        title={t('removeFromStoryTitle')}
+                      >
+                        <Icon name="close" className="h-4 w-4" />
+                      </button>
+                    </>
                   )}
                 </div>
 
@@ -121,7 +152,7 @@ export default function StoryBuilderPanel({ onAddScene, onDuplicateScene, isAddi
                       value={item.transitionText}
                       onChange={(e) => updateStoryScene(index, 'transitionText', e.target.value)}
                       placeholder={t('transitionText')}
-                      className="w-full rounded bg-gray-700 border border-gray-600 text-white text-xs px-2 py-1 placeholder-gray-400 focus:outline-none focus:border-cyan-500"
+                      className="w-full rounded-md border border-gray-600 bg-gray-900 text-white text-xs px-2 py-1.5 placeholder-gray-400 focus:outline-none focus:border-cyan-500"
                     />
                     {/* Marker AR is switched off — see utils/features.js. */}
                     {MARKER_AR_ENABLED && (
@@ -130,29 +161,23 @@ export default function StoryBuilderPanel({ onAddScene, onDuplicateScene, isAddi
                         value={item.markerUrl || ''}
                         onChange={(e) => updateStoryScene(index, 'markerUrl', e.target.value)}
                         placeholder={t('markerUrlPlaceholder')}
-                        className="w-full rounded bg-gray-700 border border-gray-600 text-white text-xs px-2 py-1 placeholder-gray-400 focus:outline-none focus:border-cyan-500"
+                        className="w-full rounded-md border border-gray-600 bg-gray-900 text-white text-xs px-2 py-1.5 placeholder-gray-400 focus:outline-none focus:border-cyan-500"
                       />
                     )}
-                    {/* What ends the scene, on its own line. Four controls
-                        shared one row when this was added and the card is a
-                        fixed width in a horizontal strip — the row did not
-                        fit, and the overflow pushed the card's own text out
-                        past its left edge. */}
-                    <label className="flex items-center gap-2">
-                      <span className="shrink-0 text-[10px] uppercase tracking-wider text-gray-400">
-                        {t('advanceOnLabel')}
-                      </span>
-                      <select
-                        value={normalizeAdvanceOn(item.advanceOn)}
-                        onChange={(e) => updateStoryScene(index, 'advanceOn', e.target.value)}
-                        className="min-w-0 flex-1 rounded bg-gray-700 border border-gray-600 text-white text-xs px-2 py-1 focus:outline-none focus:border-cyan-500"
-                      >
-                        <option value="time">{t('advanceOnTime')}</option>
-                        <option value="narration">{t('advanceOnNarration')}</option>
-                      </select>
-                    </label>
-
-                    <div className="flex gap-2 items-center">
+                    {/* The fixed 288px of the card has to hold this row: the
+                        select gives way, the seconds do not. */}
+                    <div className="flex items-center gap-2">
+                      <label className="flex min-w-0 flex-1 items-center gap-2">
+                        <span className="shrink-0 text-xs text-gray-400">{t('advanceOnLabel')}</span>
+                        <select
+                          value={normalizeAdvanceOn(item.advanceOn)}
+                          onChange={(e) => updateStoryScene(index, 'advanceOn', e.target.value)}
+                          className="min-w-0 flex-1 rounded-md border border-gray-600 bg-gray-900 px-2 py-1.5 text-xs text-white focus:border-cyan-500 focus:outline-none"
+                        >
+                          <option value="time">{t('advanceOnTime')}</option>
+                          <option value="narration">{t('advanceOnNarration')}</option>
+                        </select>
+                      </label>
                       {/* Shown in both modes, because it governs the scene in
                           both. "Lasts as long as the narration" was hidden
                           next to a hidden seconds box, and a scene with no
@@ -170,34 +195,8 @@ export default function StoryBuilderPanel({ onAddScene, onDuplicateScene, isAddi
                         title={normalizeAdvanceOn(item.advanceOn) === ADVANCE_ON_NARRATION
                           ? t('durationSecondsFallback')
                           : t('durationSeconds')}
-                        className="w-20 shrink-0 rounded bg-gray-700 border border-gray-600 text-white text-xs px-2 py-1 placeholder-gray-400 focus:outline-none focus:border-cyan-500"
+                        className="w-14 shrink-0 rounded-md border border-gray-600 bg-gray-900 text-white text-xs px-2 py-1.5 placeholder-gray-400 focus:outline-none focus:border-cyan-500"
                       />
-                      {/* Eleven scenes that differ only in their line used to
-                          mean rebuilding the avatar, pose and pacing eleven
-                          times. The copy lands right after its original. */}
-                      <button
-                        onClick={() => onDuplicateScene?.(index)}
-                        disabled={isAddingScene}
-                        className="ml-auto shrink-0 px-2 py-1 rounded bg-gray-700 hover:bg-gray-600 disabled:opacity-40 text-xs text-white"
-                        title={t('duplicateSceneTitle')}
-                        aria-label={t('duplicateSceneTitle')}
-                      >
-                        <Icon name="copy" className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={() => handleEditScene(item.sceneId)}
-                        className="shrink-0 px-2 py-1 rounded bg-cyan-700 hover:bg-cyan-600 text-xs text-white"
-                        title={t('editSceneTitle')}
-                      >
-                        <Icon name="edit" className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={() => handleDeleteClick(index)}
-                        className="shrink-0 px-2 py-1 rounded bg-red-900 hover:bg-red-700 text-xs text-white"
-                        title={t('removeFromStoryTitle')}
-                      >
-                        <Icon name="close" className="w-3.5 h-3.5" />
-                      </button>
                     </div>
                   </>
                 )}
@@ -210,19 +209,19 @@ export default function StoryBuilderPanel({ onAddScene, onDuplicateScene, isAddi
             <button
               onClick={onAddScene}
               disabled={isAddingScene}
-              className={`w-72 min-w-72 snap-start rounded-lg border-2 border-dashed flex flex-col items-center justify-center gap-2 transition-colors min-h-22 ${
+              className={`w-40 min-w-40 rounded-lg border border-dashed flex flex-col items-center justify-center gap-2 transition-colors min-h-22 ${
                 isAddingScene
                   ? 'border-gray-700 bg-transparent cursor-wait opacity-50'
                   : 'border-gray-600 hover:border-cyan-500 bg-transparent hover:bg-cyan-950/20 cursor-pointer'
               }`}
             >
               <Icon name="plus" className={`w-6 h-6 ${isAddingScene ? 'animate-spin' : 'text-gray-500'}`} />
-              <span className="text-xs text-gray-400">{isAddingScene ? '…' : t('storyAddScene')}</span>
+              <span className="px-2 text-sm text-gray-300">{isAddingScene ? '…' : t('storyAddScene')}</span>
             </button>
           )}
           </div>
           {storyScenes.length > 1 && (
-            <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-linear-to-l from-gray-800/80 to-transparent rounded-r-lg" />
+            <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-linear-to-l from-gray-900 to-transparent rounded-r-lg" />
           )}
         </div>
       </div>

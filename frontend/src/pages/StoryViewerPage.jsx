@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { useTranslation } from 'react-i18next';
 import Header from '../components/ui/Header';
 import Icon from '../components/ui/Icon';
+import PlayGlyph from '../components/ui/PlayGlyph';
 import { getPublicStory, getScene, markStoryFinished } from '../api/sceneApi';
 import { sceneAdvanceMs } from '../utils/sceneAdvance';
 import { preloadPresets } from '../utils/animationLibrary';
@@ -17,6 +18,7 @@ import { classifyViewerError } from '../utils/viewerError';
 const NARRATION_WAIT_LIMIT_MS = 12000;
 import useAudio from '../hooks/useAudio';
 import { stripEmojis, linkifyText } from '../utils/text';
+import './viewer.css';
 
 const SceneCanvas = lazy(() => import('../components/3d/SceneCanvas'));
 
@@ -395,6 +397,32 @@ export default function StoryViewerPage() {
     };
   }, [sceneData]);
 
+  // Before the first play and after the last scene the canvas is a title card:
+  // the narrator on stage with the words beside them, and none of the player.
+  const opening = !hasStarted || hasFinished;
+  const title = stripEmojis(story?.metadata?.title) || t('appTitle');
+  const privateBadge = story && story.isPublic === false && (
+    // The author can open an unpublished story, so say so — otherwise this URL
+    // looks shareable and 404s for whoever receives it.
+    <span title={t('viewerPrivatePreviewHint')} className="selo-privado">
+      {t('viewerPrivatePreview')}
+    </span>
+  );
+  // Only when there is something to switch to. The visitor's own browser
+  // already chose; this is for when it chose wrong.
+  const languagePicker = offeredLanguages.length > 1 && (
+    <select
+      data-testid="narration-language"
+      aria-label={t('viewerNarrationLanguage')}
+      value={narration.language || offeredLanguages[0]}
+      onChange={(e) => setNarrationLang(e.target.value)}
+      className="min-h-10 rounded-full border border-gray-600 bg-gray-800 px-3 text-sm text-gray-100"
+    >
+      {offeredLanguages.map((lang) => (
+        <option key={lang} value={lang}>{lang.toUpperCase()}</option>
+      ))}
+    </select>
+  );
   const scaleLabel = `${Math.round(scale * 100)}%`;
   // Sends the user to the /ar mode menu (Surface AR, Quick/markerless AR,
   // Marker AR) instead of a single hardcoded mode — not every device
@@ -409,7 +437,7 @@ export default function StoryViewerPage() {
   // ── Render ────────────────────────────────────────────────────
   return (
     <div className="flex flex-col h-dvh bg-gray-900 text-white overflow-hidden">
-      {!fullscreen && (
+      {!fullscreen && (loading || error || !opening) && (
         <div className="hidden md:block shrink-0">
           <Header />
         </div>
@@ -441,268 +469,188 @@ export default function StoryViewerPage() {
       ) : (
         <>
           {/* Top bar */}
-          {!fullscreen && (
+          {!fullscreen && !opening && (
           <div className="shrink-0 border-b border-gray-700 bg-gray-800 px-4 py-3 flex items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="font-semibold">{stripEmojis(story?.metadata?.title) || t('appTitle')}</h2>
-                {/* The author can now open an unpublished story, so say so —
-                    otherwise this URL looks shareable and 404s for whoever
-                    receives it. */}
-                {story && story.isPublic === false && (
-                  <span
-                    title={t('viewerPrivatePreviewHint')}
-                    className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-300"
-                  >
-                    {t('viewerPrivatePreview')}
-                  </span>
-                )}
-                {/* Only when there is something to switch to. The visitor's own
-                    browser already chose; this is for when it chose wrong. */}
-                {offeredLanguages.length > 1 && (
-                  <label className="flex items-center gap-1 text-[11px] text-gray-400">
-                    <select
-                      data-testid="narration-language"
-                      aria-label={t('viewerNarrationLanguage')}
-                      value={narration.language || offeredLanguages[0]}
-                      onChange={(e) => setNarrationLang(e.target.value)}
-                      className="rounded border border-gray-600 bg-gray-700 px-1.5 py-0.5 text-[11px] text-white focus:border-cyan-500 focus:outline-none"
-                    >
-                      {offeredLanguages.map((lang) => (
-                        <option key={lang} value={lang}>{lang.toUpperCase()}</option>
-                      ))}
-                    </select>
-                  </label>
-                )}
+                <h2 className="text-lg font-semibold">{title}</h2>
+                {privateBadge}
+                {languagePicker}
               </div>
               {story?.metadata?.description && (
-                <p className="text-xs text-gray-400">{linkifyText(story.metadata.description)}</p>
+                <p className="text-sm text-gray-400">{linkifyText(story.metadata.description)}</p>
               )}
               {/* Said plainly rather than silently substituted: someone who
                   scanned a code expecting their own language should know why
                   they are hearing another. */}
-              {/* Not before starting: the splash is asking which language to
-                  play, and nothing is playing yet. */}
-              {hasStarted && narration.isFallback && (
-                <p className="text-[11px] text-amber-300">{t('viewerNarrationFallback')}</p>
+              {narration.isFallback && (
+                <p className="text-xs text-amber-300">{t('viewerNarrationFallback')}</p>
               )}
             </div>
-            <div className="hidden md:flex items-center gap-2">
-              <Link to={arHref}
-                className="px-3 py-2 min-h-12 rounded bg-cyan-700 hover:bg-cyan-600 text-xs font-semibold flex items-center gap-1.5">
-                <Icon name="cube" className="w-4 h-4" />
-                {t('viewerOpenAr')}
-              </Link>
-              <button onClick={() => setIsPlaying((p) => !p)} disabled={!hasStarted}
-                className="px-3 py-2 min-h-12 rounded bg-gray-700 hover:bg-gray-600 disabled:opacity-40 text-xs flex items-center">
-                {isPlaying ? t('pause') : t('play')}
+            <div className="hidden md:flex shrink-0 items-center gap-2 text-sm">
+              <button onClick={() => setIndex((p) => Math.max(0, p - 1))} disabled={index <= 0}
+                aria-label={t('viewerPrev')} title={t('viewerPrev')}
+                className="grid h-11 w-11 place-items-center rounded-full text-gray-200 hover:bg-gray-700 disabled:opacity-40">
+                <Icon name="skip-back" className="h-5 w-5" />
               </button>
-              <button onClick={() => setIndex((p) => Math.max(0, p - 1))} disabled={index <= 0 || !hasStarted}
-                className="px-3 py-2 min-h-12 rounded bg-gray-700 hover:bg-gray-600 disabled:opacity-50 text-xs flex items-center">
-                {t('viewerPrev')}
+              <button onClick={() => setIsPlaying((p) => !p)}
+                aria-label={isPlaying ? t('pause') : t('play')} title={isPlaying ? t('pause') : t('play')}
+                className="grid h-11 w-11 place-items-center rounded-full bg-cyan-700 text-white hover:bg-cyan-600">
+                <PlayGlyph shape={isPlaying ? 'pause' : 'play'} />
               </button>
-              <span className="text-xs text-gray-300">
+              <button onClick={() => setIndex((p) => Math.min(storyScenes.length - 1, p + 1))}
+                disabled={index >= storyScenes.length - 1}
+                aria-label={t('viewerNext')} title={t('viewerNext')}
+                className="grid h-11 w-11 place-items-center rounded-full text-gray-200 hover:bg-gray-700 disabled:opacity-40">
+                <Icon name="skip-forward" className="h-5 w-5" />
+              </button>
+              <span className="min-w-10 text-center tabular-nums text-gray-300">
                 {storyScenes.length ? `${index + 1}/${storyScenes.length}` : '0/0'}
               </span>
-              <button onClick={() => setIndex((p) => Math.min(storyScenes.length - 1, p + 1))}
-                disabled={index >= storyScenes.length - 1 || !hasStarted}
-                className="px-3 py-2 min-h-12 rounded bg-gray-700 hover:bg-gray-600 disabled:opacity-50 text-xs flex items-center">
-                {t('viewerNext')}
-              </button>
-              <label className="flex items-center gap-2 rounded bg-gray-900/60 px-3 py-1.5 text-xs">
-                <span className="text-gray-300">{t('scale')}</span>
+              <label className="ml-2 flex items-center gap-2 text-gray-300">
+                {t('scale')}
                 <input type="range" min="0.6" max="1.4" step="0.01" value={scale}
                   onChange={(e) => setScale(Number(e.target.value))}
-                  className="w-28 accent-cyan-400" />
-                <span className="w-11 text-right text-gray-200">{scaleLabel}</span>
+                  className="w-24 accent-cyan-400" />
+                <span className="w-11 text-right tabular-nums">{scaleLabel}</span>
               </label>
+              <Link to={arHref}
+                className="ml-2 flex min-h-11 items-center gap-2 rounded-full border border-gray-500 px-4 font-semibold text-gray-100 hover:bg-gray-700">
+                <Icon name="cube" className="h-4 w-4" />
+                {t('viewerOpenAr')}
+              </Link>
             </div>
           </div>
           )}
 
           {/* Canvas area */}
           <div
-            className={`flex-1 overflow-hidden relative ${fullscreen ? '' : 'pb-24 md:pb-0'}`}
+            className={`flex-1 overflow-hidden relative ${fullscreen || opening ? '' : 'pb-24 md:pb-0'}`}
             onClick={() => { if (hasStarted) setIndex((p) => Math.min(p + 1, storyScenes.length - 1)); }}
           >
 
-            {/* ── Splash screen (shown until user clicks ▶) ── */}
-            {hasStarted && hasFinished && (
-              // The canvas behind this advances the story when tapped, and the
-              // click went straight through: "watch again" reset to the first
-              // scene and the tap handler underneath immediately moved it back
-              // to the last one.
-              <div
-                onClick={(e) => e.stopPropagation()}
-                className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-gray-950/95 px-6 backdrop-blur-sm"
-              >
-                <div className="flex w-full max-w-sm flex-col items-center gap-5 text-center">
-                  <div>
-                    <p className="text-xs uppercase tracking-[0.2em] text-cyan-300">{t('viewerTheEnd')}</p>
-                    <h2 className="mt-2 text-xl font-bold leading-snug text-white">
-                      {stripEmojis(story?.metadata?.title) || t('appTitle')}
-                    </h2>
-                  </div>
-
-                  <div className="flex w-full flex-col gap-2">
-                    <button
-                      onClick={restart}
-                      className="w-full rounded-xl bg-cyan-700 py-3 text-sm font-semibold text-white transition-colors hover:bg-cyan-600"
-                    >
-                      {t('viewerWatchAgain')}
-                    </button>
-                    <Link
-                      to={arHref}
-                      className="w-full rounded-xl border border-gray-600 py-3 text-sm text-gray-200 transition-colors hover:bg-gray-800"
-                    >
-                      {t('viewerOpenAr')}
-                    </Link>
-                  </div>
-
-                  {/* The moment someone has just watched a whole story is the
-                      one moment they might want to make one. Before this there
-                      was nothing here at all. */}
-                  <div className="w-full border-t border-gray-800 pt-4">
-                    <p className="text-xs text-gray-400">{t('viewerMakeYourOwnHint')}</p>
-                    {/* Into the editor, not a sign-up form: they can change
-                        the words and hear it before being asked for anything. */}
-                    <Link
-                      to="/experimentar"
-                      className="mt-2 inline-block text-sm font-semibold text-cyan-300 underline-offset-4 hover:underline"
-                    >
-                      {t('viewerMakeYourOwn')}
-                    </Link>
+            {opening && (
+              // The canvas behind this advances the story when tapped, so the
+              // title card has to keep its own taps to itself.
+              <div className="abertura ar-dark" onClick={(e) => e.stopPropagation()}>
+                <div className="abertura-topo">
+                  <Link to="/" aria-label="ContAR">
+                    <img src={`${import.meta.env.BASE_URL}logo/contar-logo-negativo.svg`} alt="ContAR" />
+                  </Link>
+                  <div className="flex items-center gap-2">
+                    {privateBadge}
+                    {!needsLanguageChoice && languagePicker}
                   </div>
                 </div>
-              </div>
-            )}
 
-            {!hasStarted && (
-              <div className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-gray-950/95 backdrop-blur-sm px-6">
-                <div className="flex flex-col items-center gap-6 text-center max-w-sm w-full">
-                  <div>
-                    <h1 className="text-2xl font-bold text-white leading-snug">
-                      {stripEmojis(story?.metadata?.title) || t('appTitle')}
-                    </h1>
-                    {story?.metadata?.description && (
-                      <p className="text-sm text-gray-400 mt-2 leading-relaxed">
-                        {linkifyText(story.metadata.description)}
-                      </p>
-                    )}
+                {hasFinished ? (
+                  <div className="abertura-texto">
+                    <p className="abertura-fim">{t('viewerTheEnd')}</p>
+                    <h2>{title}</h2>
+                    <div className="abertura-acoes">
+                      <button onClick={restart} className="abertura-botao">
+                        {t('viewerWatchAgain')}
+                      </button>
+                      <Link to={arHref} className="abertura-botao-linha">{t('viewerOpenAr')}</Link>
+                    </div>
+                    {/* The moment someone has just watched a whole story is the
+                        one moment they might want to make one. Into the editor,
+                        not a sign-up form: they can change the words and hear it
+                        before being asked for anything. */}
+                    <p className="abertura-nota">
+                      {t('viewerMakeYourOwnHint')}{' '}
+                      <Link to="/experimentar">{t('viewerMakeYourOwn')}</Link>
+                    </p>
                   </div>
-
-                  {needsLanguageChoice ? (
-                    <div className="flex w-full flex-col items-center gap-3">
-                      <p className="text-sm text-gray-300">{t('viewerNotInYourLanguage')}</p>
-                      {offeredLanguages.map((lang) => (
-                        <button
-                          key={lang}
-                          lang={lang}
-                          onClick={() => startIn(lang)}
-                          className="w-full min-h-12 rounded-xl bg-cyan-700 hover:bg-cyan-600 active:scale-[0.98] px-4 py-3 text-base font-semibold text-white flex items-center justify-center gap-2 transition-all duration-150"
-                        >
-                          <Icon name="play" className="w-4 h-4" />
+                ) : (
+                  <div className="abertura-texto">
+                    <h1>{title}</h1>
+                    {story?.metadata?.description && (
+                      <p className="abertura-descricao">{linkifyText(story.metadata.description)}</p>
+                    )}
+                    {needsLanguageChoice && <p>{t('viewerNotInYourLanguage')}</p>}
+                    <div className="abertura-acoes">
+                      {needsLanguageChoice ? offeredLanguages.map((lang) => (
+                        <button key={lang} lang={lang} onClick={() => startIn(lang)} className="abertura-botao">
+                          <PlayGlyph className="h-5 w-5" />
                           {t('viewerListenIn', { language: languageName(lang) })}
                         </button>
-                      ))}
+                      )) : (
+                        <button onClick={handleStart} className="abertura-botao">
+                          <PlayGlyph className="h-5 w-5" />
+                          {t('viewerStart')}
+                        </button>
+                      )}
+                      <Link to={arHref} className="abertura-botao-linha">{t('viewerOpenAr')}</Link>
                     </div>
-                  ) : (
-                  <button
-                    onClick={handleStart}
-                    className="w-24 h-24 rounded-full bg-cyan-700 hover:bg-cyan-600 active:scale-95 flex items-center justify-center transition-all duration-150 shadow-2xl shadow-cyan-900/60 hover:shadow-cyan-600/40 hover:scale-105"
-                    aria-label={t('viewerStart')}
-                  >
-                    <svg viewBox="0 0 24 24" fill="currentColor" className="w-10 h-10 ml-1 text-white">
-                      <path d="M8 5v14l11-7z" />
-                    </svg>
-                  </button>
-                  )}
-
-                  <p className="text-xs text-gray-400">
-                    {t('viewerSceneCount', { count: storyScenes.length })}
-                    {' · '}
-                    {t('viewerAudioNote')}
-                  </p>
-                </div>
+                    <p className="abertura-nota" role="status">
+                      {avatarSettled
+                        ? `${t('viewerSceneCount', { count: storyScenes.length })} · ${t('viewerAudioNote')}`
+                        : t('viewerLoadingAvatar')}
+                    </p>
+                  </div>
+                )}
               </div>
             )}
 
-            {/* Desktop progress bar */}
-            <div className="hidden md:flex absolute right-4 top-4 bottom-4 z-20 w-4 flex-col items-center justify-start">
-              <div className="relative h-full w-1 rounded-full bg-white/15 overflow-hidden shadow-lg shadow-black/30">
-                <div className="absolute left-0 top-0 w-full origin-top rounded-full bg-cyan-400 transition-transform duration-75"
-                  style={{ transform: `scaleY(${sceneProgress / 100})` }} />
+            {/* One mark per scene: how far along the story is, and how much is
+                left, without a percentage nobody asked for. */}
+            {!opening && (
+              <div className="andamento" aria-hidden="true">
+                {storyScenes.map((scene, i) => (
+                  <i key={`${scene.sceneId}-${i}`}>
+                    <b style={{ transform: `scaleX(${i < index ? 1 : i === index ? sceneProgress / 100 : 0})` }} />
+                  </i>
+                ))}
               </div>
-              <div className="mt-2 rounded-full border border-cyan-300/70 bg-gray-950/80 px-2 py-0.5 text-[10px] font-semibold text-cyan-200 shadow-lg shadow-black/30">
-                {Math.round(sceneProgress)}%
-              </div>
-            </div>
+            )}
 
             {/* Fullscreen toggle */}
-            <button
-              onClick={() => setFullscreen((v) => !v)}
-              className="md:hidden absolute top-3 right-3 z-30 rounded-full bg-gray-900/60 border border-white/20 w-10 h-10 flex items-center justify-center text-white text-lg backdrop-blur-sm active:bg-gray-900/80"
+            {!opening && <button
+              onClick={(e) => { e.stopPropagation(); setFullscreen((v) => !v); }}
+              className="md:hidden absolute top-5 right-3 z-30 rounded-full bg-gray-900/60 border border-white/20 w-10 h-10 flex items-center justify-center text-white text-lg backdrop-blur-sm active:bg-gray-900/80"
               aria-label={fullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
             >
               {fullscreen
                 ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5"><path d="M18 6 6 18M6 6l12 12"/></svg>
                 : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
               }
-            </button>
+            </button>}
 
             {/* Mobile controls */}
-            {!fullscreen && (
-            <div className="md:hidden fixed inset-x-0 bottom-0 z-30 border-t border-gray-700 bg-gray-950/95 px-4 py-3 backdrop-blur-sm">
-              <div className="flex items-center gap-2">
-                <Link to={arHref}
-                  className="px-3 py-2 min-h-12 rounded bg-cyan-700 hover:bg-cyan-600 text-xs font-semibold flex items-center gap-1.5">
-                  <Icon name="cube" className="w-4 h-4" />
-                  {t('viewerOpenAr')}
+            {!fullscreen && !opening && (
+            <div className="md:hidden fixed inset-x-0 bottom-0 z-30 border-t border-gray-700 bg-gray-950 px-4 py-3"
+              onClick={(e) => e.stopPropagation()}>
+              {/* No scene counter here: the marks over the canvas already say it. */}
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm">
+                <div className="col-start-2 flex items-center gap-3">
+                  <button onClick={() => setIndex((p) => Math.max(0, p - 1))} disabled={index <= 0}
+                    aria-label={t('viewerPrev')}
+                    className="grid h-12 w-12 place-items-center rounded-full text-gray-200 active:bg-gray-700 disabled:opacity-40">
+                    <Icon name="skip-back" className="h-5 w-5" />
+                  </button>
+                  <button onClick={() => setIsPlaying((p) => !p)} aria-label={isPlaying ? t('pause') : t('play')}
+                    className="grid h-14 w-14 place-items-center rounded-full bg-cyan-700 text-white active:bg-cyan-600">
+                    <PlayGlyph shape={isPlaying ? 'pause' : 'play'} className="h-7 w-7" />
+                  </button>
+                  <button onClick={() => setIndex((p) => Math.min(storyScenes.length - 1, p + 1))}
+                    disabled={index >= storyScenes.length - 1} aria-label={t('viewerNext')}
+                    className="grid h-12 w-12 place-items-center rounded-full text-gray-200 active:bg-gray-700 disabled:opacity-40">
+                    <Icon name="skip-forward" className="h-5 w-5" />
+                  </button>
+                </div>
+                <Link to={arHref} aria-label={t('viewerOpenAr')}
+                  className="flex min-h-12 items-center gap-1.5 justify-self-end rounded-full border border-gray-500 px-3 font-semibold text-gray-100">
+                  <Icon name="cube" className="h-4 w-4" />
+                  AR
                 </Link>
-                {!hasStarted ? (
-                  <button onClick={handleStart}
-                    className="flex-1 px-4 py-2 min-h-12 rounded bg-cyan-700 hover:bg-cyan-600 text-sm font-bold flex items-center justify-center gap-2">
-                    <Icon name="play" className="w-4 h-4" />
-                    {t('viewerStart')}
-                  </button>
-                ) : (
-                  <button onClick={() => setIsPlaying((p) => !p)}
-                    className="px-4 py-2 min-h-12 flex-1 rounded bg-gray-700 hover:bg-gray-600 text-sm font-medium flex items-center justify-center">
-                    {isPlaying ? t('pause') : t('play')}
-                  </button>
-                )}
-                <button onClick={() => setIndex((p) => Math.max(0, p - 1))} disabled={index <= 0 || !hasStarted}
-                  className="px-3 py-2 min-h-12 rounded bg-gray-700 hover:bg-gray-600 disabled:opacity-50 text-xs flex items-center">
-                  {t('viewerPrev')}
-                </button>
-                <button onClick={() => setIndex((p) => Math.min(storyScenes.length - 1, p + 1))}
-                  disabled={index >= storyScenes.length - 1 || !hasStarted}
-                  className="px-3 py-2 min-h-12 rounded bg-gray-700 hover:bg-gray-600 disabled:opacity-50 text-xs flex items-center">
-                  {t('viewerNext')}
-                </button>
-              </div>
-              <div className="mt-3 flex items-center gap-2">
-                <span className="text-[10px] font-semibold text-gray-300">{t('scale')}</span>
-                <input type="range" min="0.6" max="1.4" step="0.01" value={scale}
-                  onChange={(e) => setScale(Number(e.target.value))}
-                  className="min-w-0 flex-1 accent-cyan-400" />
-                <span className="w-11 text-right text-[10px] font-semibold text-gray-200">{scaleLabel}</span>
-              </div>
-              <div className="mt-3">
-                <div className="h-1.5 w-full rounded-full bg-white/15 overflow-hidden shadow-inner shadow-black/30">
-                  <div className="h-full origin-left rounded-full bg-cyan-400 transition-transform duration-75"
-                    style={{ transform: `scaleX(${sceneProgress / 100})` }} />
-                </div>
-                <div className="mt-1 text-[10px] font-semibold text-cyan-200 text-right">
-                  {Math.round(sceneProgress)}%
-                </div>
               </div>
             </div>
             )}
 
             {/* Scene canvas */}
             <div className="h-full w-full origin-center transition-transform duration-300"
-              style={{ transform: `scale(${scale})` }}>
+              style={{ transform: opening ? undefined : `scale(${scale})` }}>
               {sceneData ? (
                 sceneData?.content?.avatar?.modelUrl ? (
                   <Suspense fallback={
@@ -722,7 +670,9 @@ export default function StoryViewerPage() {
                         avatarUrl={sceneData.content.avatar.modelUrl}
                         transform={transform}
                         posePreset={sceneData?.content?.avatar?.posePreset || 'idle'}
-                        speechText={narration.text}
+                        // Nobody is speaking over the title card.
+                        speechText={opening ? '' : narration.text}
+                        opening={opening}
                         sentenceTimeline={narration.sentenceTimeline}
                         textDisplayMode={sceneData?.content?.narrative?.displayMode || 'bubble'}
                         vrmaUrl={sceneData?.content?.avatar?.vrmaUrl || ''}

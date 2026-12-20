@@ -69,10 +69,10 @@ function Field({ type, value, onChange, placeholder, autoComplete, required, min
         autoComplete={autoComplete}
         required={required}
         minLength={minLength}
-        className={`w-full rounded-xl bg-gray-800/80 border text-white text-sm px-4 py-3 pr-${isPw ? '10' : '4'} placeholder-gray-500 focus:outline-none transition-colors ${
+        className={`w-full rounded-lg bg-gray-800 border text-white px-4 py-3 ${isPw ? 'pr-10' : 'pr-4'} placeholder-gray-400 focus:outline-none transition-colors ${
           hasError
             ? 'border-red-500/70 focus:border-red-400'
-            : 'border-gray-700 focus:border-cyan-500'
+            : 'border-gray-600 focus:border-cyan-500'
         }`}
       />
       {isPw && (
@@ -177,30 +177,24 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-dvh bg-gray-950 text-white flex flex-col items-center justify-center p-4">
-      {/* Background glow */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-96 h-96 rounded-full bg-cyan-600/10 blur-3xl" />
-        <div className="absolute bottom-1/4 left-1/3 w-64 h-64 rounded-full bg-purple-600/8 blur-3xl" />
+    <div className="grid min-h-dvh grid-rows-[auto_1fr] bg-gray-900 text-white lg:grid-cols-2 lg:grid-rows-1">
+      {/* The narrator from the landing page, so signing in is still the same
+          place. A strip of it on a phone, where the form is what matters. */}
+      <div className="relative h-60 overflow-hidden bg-[var(--contar-nanquim)] lg:h-auto">
+        <img
+          src={`${import.meta.env.BASE_URL}landing/palco-alto.webp`}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover object-top"
+        />
+        <Link to="/" aria-label="ContAR" className="absolute left-5 top-5 lg:left-10 lg:top-8">
+          <img src={`${import.meta.env.BASE_URL}logo/contar-logo-negativo.svg`} alt="ContAR" className="h-8 w-auto" />
+        </Link>
       </div>
 
-      {/* Card */}
       <div
-        className={`relative w-full max-w-md rounded-2xl border border-white/8 bg-gray-900/95 backdrop-blur-sm shadow-2xl shadow-black/50 p-8 flex flex-col gap-5 transition-transform ${
-          shake ? 'animate-[shake_0.4s_ease-in-out]' : ''
-        }`}
+        className="mx-auto flex w-full max-w-md flex-col gap-5 px-5 py-8 lg:justify-center lg:px-8"
         style={{ animation: shake ? 'shake 0.4s ease-in-out' : undefined }}
       >
-        {/* Brand */}
-        <div className="flex flex-col items-center gap-1 pb-2">
-          <Link to="/" className="flex items-center gap-2 group">
-            <Icon name="scene" className="w-7 h-7 text-cyan-400" />
-            <span className="text-2xl font-extrabold tracking-tight text-white group-hover:text-cyan-300 transition-colors">
-              ContAR
-            </span>
-          </Link>
-        </div>
-
         {expiredNotice && (
           <div className="flex items-start gap-2 rounded-xl border border-amber-700/50 bg-amber-950/40 px-3 py-2.5 text-xs text-amber-100">
             <Icon name="info" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -217,8 +211,8 @@ export default function LoginPage() {
 
         {/* Title + subtitle */}
         <div>
-          <h1 className="text-xl font-bold text-white">{viewTitles[view]}</h1>
-          <p className="text-sm text-gray-400 mt-1 leading-relaxed">{viewSubtitles[view]}</p>
+          <h1 className="text-3xl font-bold text-white">{viewTitles[view]}</h1>
+          <p className="mt-2 leading-relaxed text-gray-400">{viewSubtitles[view]}</p>
         </div>
 
         {/* Error banner */}
@@ -257,7 +251,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="mt-1 w-full py-3 rounded-xl bg-cyan-700 hover:bg-cyan-600 disabled:opacity-60 text-white text-sm font-semibold transition-all active:scale-[0.98] shadow-lg shadow-cyan-900/30"
+              className="mt-1 w-full min-h-12 rounded-lg bg-cyan-700 hover:bg-cyan-600 disabled:opacity-60 text-white font-semibold transition-colors"
             >
               {submitting ? <Spinner /> : view === 'register' ? t('registerSubmit') : t('loginSubmit')}
             </button>
@@ -276,7 +270,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-3 rounded-xl bg-cyan-700 hover:bg-cyan-600 disabled:opacity-60 text-white text-sm font-semibold transition-all active:scale-[0.98]"
+              className="w-full min-h-12 rounded-lg bg-cyan-700 hover:bg-cyan-600 disabled:opacity-60 text-white font-semibold transition-colors"
             >
               {submitting ? <Spinner /> : t('forgotSubmit')}
             </button>
@@ -292,7 +286,7 @@ export default function LoginPage() {
         )}
 
         {/* ── Footer links ─────────────────────────── */}
-        <div className="flex flex-col gap-2 pt-1 border-t border-white/5">
+        <div className="flex flex-col gap-2 border-t border-gray-700 pt-4">
           {view === 'login' && (
             <>
               <button onClick={() => switchView('register')}

@@ -1,0 +1,59 @@
+/* The story's title card. Art-directed like the landing page — a dark stage in
+ * both app themes, the narrator on it, the words beside them — so it takes the
+ * brand colours directly instead of the themed ramps. */
+.abertura {
+  --margem: clamp(1.25rem, 5vw, 5.5rem);
+  position: absolute; inset: 0; z-index: 40; overflow-y: auto;
+  display: flex; flex-direction: column; color: #fff;
+  background: linear-gradient(to right, rgb(27 26 46 / 0.85) 25%, transparent 60%);
+}
+.abertura-topo {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: 1.25rem var(--margem);
+}
+.abertura-topo img { height: 2rem; width: auto; }
+.abertura-texto {
+  margin-block: auto; padding: 1rem var(--margem) 5rem;
+  display: flex; flex-direction: column; gap: 1.5rem; max-width: min(46rem, 58vw);
+}
+.abertura h1, .abertura h2 {
+  font-size: clamp(2.25rem, 5.2vw, 4.75rem); font-weight: 800; line-height: 1.02;
+  letter-spacing: -0.03em; text-wrap: balance; overflow-wrap: anywhere;
+}
+.abertura-descricao { font-size: 1.2rem; line-height: 1.5; max-width: 34rem; }
+.abertura-fim { font-size: 1.25rem; font-weight: 700; }
+.abertura-acoes { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.abertura-botao, .abertura-botao-linha {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.65rem;
+  min-height: 3.5rem; padding: 0 1.75rem; border-radius: 999px;
+  font-size: 1.125rem; font-weight: 700; cursor: pointer;
+}
+.abertura-botao { background: var(--contar-marfim); color: var(--contar-nanquim); }
+.abertura-botao:hover { background: #fff; }
+.abertura-botao-linha { border: 2px solid #fff; background: rgb(27 26 46 / 0.35); }
+.abertura-botao-linha:hover { background: rgb(27 26 46 / 0.75); }
+.abertura-nota { color: rgb(255 255 255 / 0.8); }
+.abertura-nota a { white-space: nowrap; color: #fff; font-weight: 700; text-decoration: underline; text-underline-offset: 0.25em; }
+.abertura :is(a, button, select):focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+.selo-privado {
+  border: 1px solid currentColor; border-radius: 999px; padding: 0.2rem 0.7rem;
+  font-size: 0.8125rem; font-weight: 600; white-space: nowrap; color: var(--color-amber-300);
+}
+
+.andamento {
+  position: absolute; inset: 0.75rem 0.75rem auto; z-index: 20;
+  display: flex; gap: 0.3rem; pointer-events: none;
+}
+.andamento i { flex: 1; height: 3px; border-radius: 3px; overflow: hidden; background: rgb(255 255 255 / 0.28); }
+.andamento b { display: block; height: 100%; background: #fff; transform-origin: left; }
+
+@media (max-width: 899px), (orientation: portrait) {
+  /* The narrator stands above; the words sit on ink so they never fight. */
+  .abertura { background: linear-gradient(to top, var(--contar-nanquim) 34%, transparent 58%); }
+  .abertura-texto { max-width: none; margin-block: auto 0; padding-bottom: 2rem; gap: 1rem; }
+  .abertura-descricao { font-size: 1.0625rem; }
+}
+@media (max-width: 480px) {
+  .abertura-acoes > * { width: 100%; }
+}

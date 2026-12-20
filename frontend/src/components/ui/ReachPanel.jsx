@@ -83,7 +83,7 @@ function SignupTrend({ days, language }) {
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="text-xs text-gray-300">{t('statsTrendTitle')}</h3>
         {/* One direct label, on the peak — not a number on every bar. */}
-        <span className="text-[11px] tabular-nums text-gray-500">
+        <span className="text-xs tabular-nums text-gray-500">
           {active
             ? `${active.count} · ${dayLabel(active.date, language)}`
             : t('statsTrendPeak', { count: peak.count, day: dayLabel(peak.date, language) })}
@@ -120,7 +120,7 @@ function SignupTrend({ days, language }) {
         ))}
       </div>
 
-      <div className="flex justify-between text-[10px] text-gray-500">
+      <div className="flex justify-between text-xs text-gray-500">
         <span>{dayLabel(days[0].date, language)}</span>
         <span>{dayLabel(days[days.length - 1].date, language)}</span>
       </div>
@@ -186,7 +186,7 @@ export default function ReachPanel({ stats, onRefresh }) {
     <section className="rounded-2xl border border-gray-700 bg-gray-800 p-5 flex flex-col gap-5">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-sm font-semibold text-cyan-300 uppercase tracking-wide">{t('statsTitle')}</h2>
-        <span className="text-[11px] text-gray-500">{t('statsNewThisWeek', { count: stats.newUsersLast7Days || 0 })}</span>
+        <span className="text-xs text-gray-500">{t('statsNewThisWeek', { count: stats.newUsersLast7Days || 0 })}</span>
       </div>
 
       {/* Two headlines, because sign-ups were only ever half the reach: the
@@ -225,13 +225,13 @@ export default function ReachPanel({ stats, onRefresh }) {
           />
           {t('statsKeepAwake')}
         </label>
-        <span className="text-[11px] tabular-nums text-gray-500">
+        <span className="text-xs tabular-nums text-gray-500">
           {keepAwake
             ? (secondsAgo === null ? t('statsKeepAwakeStarting') : t('statsKeepAwakeAgo', { count: secondsAgo }))
             : t('statsKeepAwakeOff')}
         </span>
       </div>
-      <p className="-mt-2 text-[11px] leading-snug text-gray-500">{t('statsKeepAwakeHint')}</p>
+      <p className="-mt-2 text-xs leading-snug text-gray-500">{t('statsKeepAwakeHint')}</p>
 
       <div className="flex flex-wrap gap-x-5 gap-y-1 border-t border-gray-700 pt-3 text-xs text-gray-400">
         <span>{t('statsScenes', { count: stats.scenes })}</span>

@@ -1,11 +1,12 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
 
 const TABS = [
-  { id: 'avatar',   label: 'Avatar',   icon: 'avatar' },
-  { id: 'fala',     label: 'Fala',     icon: 'speech' },
-  { id: 'cena',     label: 'Cena',     icon: 'scene' },
-  { id: 'historia', label: 'História', icon: 'story' },
+  { id: 'avatar',   labelKey: 'tabAvatar',   icon: 'avatar' },
+  { id: 'fala',     labelKey: 'tabFala',     icon: 'speech' },
+  { id: 'cena',     labelKey: 'tabCena',     icon: 'scene' },
+  { id: 'historia', labelKey: 'tabHistoria', icon: 'story' },
 ];
 
 /**
@@ -13,6 +14,7 @@ const TABS = [
  * Tapping an active tab closes the drawer (passes null); tapping another opens it.
  */
 export default function BottomNav({ activeTab, onTabChange }) {
+  const { t } = useTranslation();
   return (
     <nav
       className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-gray-900 border-t border-gray-700 flex"
@@ -35,7 +37,7 @@ export default function BottomNav({ activeTab, onTabChange }) {
               name={tab.icon}
               className={`w-5 h-5 transition-transform duration-150 ${isActive ? 'scale-110' : ''}`}
             />
-            <span className="text-[10px] font-medium">{tab.label}</span>
+            <span className="text-xs font-medium">{t(tab.labelKey)}</span>
           </button>
         );
       })}

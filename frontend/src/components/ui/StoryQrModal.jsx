@@ -95,7 +95,7 @@ export default function StoryQrModal({ url, title, onClose }) {
         </div>
 
         <label className="flex w-full flex-col gap-1">
-          <span className="text-[11px] text-gray-400">{t('qrSourceLabel')}</span>
+          <span className="text-xs text-gray-400">{t('qrSourceLabel')}</span>
           <input
             type="text"
             value={source}
@@ -103,7 +103,7 @@ export default function StoryQrModal({ url, title, onClose }) {
             placeholder={t('qrSourcePlaceholder')}
             className="w-full rounded-lg border border-gray-600 bg-gray-700 px-2.5 py-1.5 text-xs text-white placeholder-gray-400 focus:border-cyan-500 focus:outline-none"
           />
-          <span className="text-[11px] text-gray-500">{t('qrSourceHint')}</span>
+          <span className="text-xs text-gray-500">{t('qrSourceHint')}</span>
         </label>
         {/* One tap for the usual places a code goes at an event, so the tags
             come out spelled the same every time and add up in the dashboard. */}
@@ -114,7 +114,7 @@ export default function StoryQrModal({ url, title, onClose }) {
               type="button"
               onClick={() => setSource(cleanSource === key ? '' : key)}
               aria-pressed={cleanSource === key}
-              className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+              className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
                 cleanSource === key ? 'bg-cyan-700 text-white' : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
               }`}
             >
@@ -134,7 +134,7 @@ export default function StoryQrModal({ url, title, onClose }) {
           />
         </div>
 
-        <p className="text-[10px] font-mono text-gray-500 break-all text-center">{qrUrl}</p>
+        <p className="text-xs font-mono text-gray-500 break-all text-center">{qrUrl}</p>
 
         <div className="grid w-full grid-cols-2 gap-2">
           <button

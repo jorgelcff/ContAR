@@ -1,5 +1,6 @@
 const { v4: uuidv4 } = require('uuid');
 const Story = require('../models/Story');
+const Scene = require('../models/Scene');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -124,9 +125,24 @@ async function listStories(_req, res) {
       .sort({ updatedAt: -1 })
       .limit(100);
 
+    // A story's cover is its first scene that has one.
+    const sceneIds = stories.flatMap((s) => (s.scenes || []).map((scene) => scene.sceneId));
+    const photographed = new Map(
+      (await Scene.find({ ownerId, sceneId: { $in: sceneIds }, thumbnailAt: { $ne: null } })
+        .select('sceneId thumbnailAt').lean())
+        .map((scene) => [scene.sceneId, scene.thumbnailAt]),
+    );
+    const coverOf = (story) => {
+      const first = [...(story.scenes || [])]
+        .sort((a, b) => a.order - b.order)
+        .find((scene) => photographed.has(scene.sceneId));
+      return first ? { sceneId: first.sceneId, thumbnailAt: photographed.get(first.sceneId) } : null;
+    };
+
     return res.json({
       stories: stories.map((s) => ({
         storyId:    s.storyId,
+        cover:      coverOf(s),
         metadata:   s.metadata,
         sceneCount: Array.isArray(s.scenes) ? s.scenes.length : 0,
         isPublic:   Boolean(s.isPublic),

@@ -56,7 +56,7 @@ export default function GuestInvitation() {
           </button>
         </div>
 
-        <p className="flex items-center justify-center gap-1.5 text-[11px] text-gray-500">
+        <p className="flex items-center justify-center gap-1.5 text-xs text-gray-500">
           <Icon name="info" className="h-3.5 w-3.5 shrink-0" />
           {t('guestInviteNothingLost')}
         </p>

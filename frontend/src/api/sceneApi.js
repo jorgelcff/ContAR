@@ -191,6 +191,17 @@ export async function uploadModel(file) {
   return data.url;
 }
 
+/** Where a scene's cover lives; the date makes each new picture a new address. */
+export function sceneCoverUrl(sceneId, thumbnailAt) {
+  if (!sceneId || !thumbnailAt) return '';
+  return `${apiBaseUrl}/scene/${encodeURIComponent(sceneId)}/thumbnail?v=${new Date(thumbnailAt).getTime()}`;
+}
+
+export async function saveSceneCover(sceneId, image) {
+  const { data } = await api.put(`/scene/${encodeURIComponent(sceneId)}/thumbnail`, { image });
+  return data;
+}
+
 export async function listScenes() {
   const { data } = await api.get('/scene');
   return data;

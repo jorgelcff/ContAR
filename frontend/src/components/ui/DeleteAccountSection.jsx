@@ -43,16 +43,17 @@ export default function DeleteAccountSection() {
   };
 
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border border-red-900/60 bg-red-950/20 p-5">
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-red-300">
+    <section className="grid gap-4 border-t border-gray-700 pt-6 md:grid-cols-[14rem_1fr] md:gap-8">
+      <h2 className="text-lg font-semibold text-red-300">
         {t('accountDangerTitle')}
       </h2>
-      <p className="text-xs leading-relaxed text-gray-400">{t('accountDangerBody')}</p>
+      <div className="flex flex-col gap-3">
+      <p className="text-sm leading-relaxed text-gray-400">{t('accountDangerBody')}</p>
 
       {!confirming ? (
         <button
           onClick={() => setConfirming(true)}
-          className="self-start rounded-lg border border-red-700/70 px-3 py-2 text-xs font-medium text-red-300 transition-colors hover:bg-red-900/40"
+          className="self-start rounded-lg border border-red-700/70 min-h-11 px-4 text-sm font-semibold text-red-300 transition-colors hover:bg-red-900/40"
         >
           {t('accountDangerButton')}
         </button>
@@ -96,6 +97,7 @@ export default function DeleteAccountSection() {
           </div>
         </form>
       )}
+      </div>
     </section>
   );
 }

@@ -5,9 +5,13 @@ import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
 import { TooltipIcon } from './Tooltip';
 
+const SECONDARY = 'flex min-h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-gray-600 px-2 text-sm font-medium text-gray-200 transition-colors hover:bg-gray-700 disabled:opacity-50';
+const PRIMARY = 'flex w-full min-h-12 items-center justify-center gap-2 rounded-lg bg-cyan-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-cyan-600 disabled:cursor-not-allowed disabled:opacity-50';
+const FIELD = 'w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2.5 text-sm text-gray-100 placeholder-gray-400 focus:border-cyan-500 focus:outline-none';
+
 const PROVIDERS = [
-  { id: 'azure',      labelKey: 'apProviderAzureLabel',     descKey: 'apProviderAzureDesc',     icon: 'sparkles' },
-  { id: 'webspeech',  labelKey: 'apProviderWebspeechLabel', descKey: 'apProviderWebspeechDesc', icon: 'volume' },
+  { id: 'azure',      labelKey: 'apProviderAzureLabel',     descKey: 'apProviderAzureDesc' },
+  { id: 'webspeech',  labelKey: 'apProviderWebspeechLabel', descKey: 'apProviderWebspeechDesc' },
 ];
 
 const WEB_LANGS = [
@@ -44,6 +48,8 @@ export default function AudioPanel({
   onStartRec,
   onStopRec,
   onLipSyncConfigChange,
+  // Extra tuning the caller wants under "more options".
+  children,
 }) {
   const { t } = useTranslation();
   const fileInputRef   = useRef(null);
@@ -99,55 +105,35 @@ export default function AudioPanel({
 
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex items-center gap-1.5">
-        <Icon name="audio" className="w-4 h-4 text-gray-300" />
-        <p className="text-xs font-semibold text-gray-300 uppercase tracking-wider">
-          {t('audio')}
-        </p>
+      <div className="flex items-center gap-1.5 border-t border-gray-700 pt-4">
+        <p className="text-sm font-semibold text-gray-200">{t('apVoice')}</p>
         <TooltipIcon text={t('apOverviewHelp')} />
       </div>
 
-      {/* ── Provider selector ─────────────────────────────────── */}
-      <div className="grid grid-cols-2 gap-1.5">
+      <div className="grid grid-cols-2 gap-1 rounded-lg bg-gray-900 p-1">
         {PROVIDERS.map((p) => (
           <button
             key={p.id}
             onClick={() => setProvider(p.id)}
-            className={`flex flex-col items-center gap-1 rounded-xl border py-2 px-2 text-center transition-all ${
-              provider === p.id
-                ? 'border-cyan-500/60 bg-cyan-500/15 text-white'
-                : 'border-white/8 bg-gray-800 text-gray-400 hover:text-gray-200 hover:border-white/15'
+            aria-pressed={provider === p.id}
+            title={t(p.descKey)}
+            className={`min-h-9 rounded-md px-2 text-sm font-medium transition-colors ${
+              provider === p.id ? 'bg-gray-200 text-gray-900' : 'text-gray-300 hover:text-white'
             }`}
           >
-            <span className="flex items-center gap-1.5 text-xs font-semibold">
-              <Icon name={p.icon} className="w-3.5 h-3.5" /> {t(p.labelKey)}
-            </span>
-            <span className={`text-[10px] leading-tight ${provider === p.id ? 'text-gray-200' : 'text-gray-400'}`}>{t(p.descKey)}</span>
+            {t(p.labelKey)}
           </button>
         ))}
       </div>
 
-      {/* ── Generation area ───────────────────────────────────── */}
-      <div className="rounded-xl border border-white/8 bg-gray-800/60 p-3 flex flex-col gap-2.5">
-
-        {/* Text preview */}
-        {hasSpeechText ? (
-          <p className="text-xs text-gray-400 bg-black/30 rounded-lg px-3 py-2 line-clamp-2 italic">
-            "{speechText}"
-          </p>
-        ) : (
-          <p className="text-xs text-amber-400 flex items-center gap-1.5">
-            <Icon name="warning" className="w-3.5 h-3.5" /> {t('apWriteTextFirst')}
-          </p>
-        )}
-
+      <div className="flex flex-col gap-3">
         {/* Azure: voice selector */}
         {provider === 'azure' && (
           <select
             aria-label={t('apVoice')}
             value={selectedVoice}
             onChange={(e) => setSelectedVoice(e.target.value)}
-            className="w-full rounded-lg bg-gray-700 border border-gray-600 px-3 py-2 text-xs text-gray-200 focus:outline-none focus:ring-1 focus:ring-cyan-400"
+            className={FIELD}
           >
             {['f', 'm'].map((gender) => {
               const group = voices.filter((v) => v.gender === gender);
@@ -169,7 +155,7 @@ export default function AudioPanel({
             aria-label={t('apLanguage')}
             value={selectedLang}
             onChange={(e) => setSelectedLang(e.target.value)}
-            className="w-full rounded-lg bg-gray-700 border border-gray-600 px-3 py-2 text-xs text-gray-200 focus:outline-none focus:ring-1 focus:ring-cyan-400"
+            className={FIELD}
           >
             {WEB_LANGS.map((l) => (
               <option key={l.code} value={l.code}>{l.label}</option>
@@ -182,14 +168,14 @@ export default function AudioPanel({
           <button
             onClick={() => onGenerateTTS(speechText, selectedVoice)}
             disabled={isTTSLoading || !hasSpeechText}
-            className="w-full py-2.5 rounded-lg bg-cyan-700 hover:bg-cyan-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors flex items-center justify-center gap-2"
+            className={PRIMARY}
           >
             {isTTSLoading ? (
               <>
                 <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                 {t('apGenerating')}
               </>
-            ) : <span className="flex items-center gap-1.5"><Icon name="sparkles" className="w-4 h-4" /> {t('apGenerateSpeech')}</span>}
+            ) : t('apGenerateSpeech')}
           </button>
         )}
 
@@ -205,9 +191,9 @@ export default function AudioPanel({
             <button
               onClick={() => onSpeakWebSpeech(speechText, selectedLang)}
               disabled={!hasSpeechText}
-              className="w-full py-3 min-h-12 rounded-lg bg-cyan-700 hover:bg-cyan-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors"
+              className={PRIMARY}
             >
-              <span className="flex items-center justify-center gap-1.5"><Icon name="volume" className="w-4 h-4" /> {t('apSpeakNow')}</span>
+              {t('apSpeakNow')}
             </button>
           )
         )}
@@ -222,7 +208,7 @@ export default function AudioPanel({
           </p>
         )}
         {provider === 'webspeech' && !isSpeaking && (
-          <p className="text-xs text-gray-500 flex items-center gap-1.5">
+          <p className="text-xs text-gray-400 flex items-center gap-1.5">
             <Icon name="info" className="w-3.5 h-3.5" /> {t('apLipsyncApprox')}
           </p>
         )}
@@ -234,7 +220,7 @@ export default function AudioPanel({
           <button
             onClick={isPlaying ? onPause : onPlay}
             disabled={isRecording}
-            className="flex-1 py-2.5 min-h-12 rounded-lg bg-gray-700 hover:bg-gray-600 disabled:opacity-50 text-white text-sm font-medium transition-colors flex items-center justify-center gap-1.5"
+            className={SECONDARY}
           >
             <Icon name={isPlaying ? 'pause' : 'play'} className="w-4 h-4" />
             {isPlaying ? t('audioPause') : t('audioPlay')}
@@ -242,7 +228,7 @@ export default function AudioPanel({
           <button
             onClick={onStop}
             disabled={isRecording}
-            className="px-3 py-2.5 min-h-12 rounded-lg bg-gray-600 hover:bg-gray-500 disabled:opacity-50 text-white text-sm transition-colors flex items-center justify-center gap-1.5"
+            className={SECONDARY}
           >
             <Icon name="stop" className="w-4 h-4" />
             {t('audioStop')}
@@ -257,22 +243,22 @@ export default function AudioPanel({
       )}
 
       {/* ── Upload / Record ───────────────────────────────────── */}
-      <div className="rounded-xl border border-white/8 bg-gray-800/60 p-3 flex flex-col gap-2.5">
-        <p className="text-xs font-semibold text-gray-300 flex items-center gap-1.5">
-          <Icon name="upload" className="w-3.5 h-3.5" /> {t('apUseOwnAudio')}
+      <div className="flex flex-col gap-2.5">
+        <p className="text-sm text-gray-300">
+          {t('apUseOwnAudio')}
         </p>
         <div className="flex gap-2">
           <button
             onClick={() => fileInputRef.current?.click()}
-            className="flex-1 py-2 rounded-lg bg-gray-700 hover:bg-gray-600 text-white text-xs font-medium transition-colors flex items-center justify-center gap-1.5"
+            className={SECONDARY}
           >
             <Icon name="upload" className="w-3.5 h-3.5" /> {t('audioUpload')}
           </button>
           <button
             onClick={isRecording ? onStopRec : onStartRec}
-            className={`flex-1 py-2 rounded-lg text-white text-xs font-medium transition-colors flex items-center justify-center gap-1.5 ${
-              isRecording ? 'bg-red-600 hover:bg-red-500 animate-pulse' : 'bg-gray-700 hover:bg-gray-600'
-            }`}
+            className={isRecording
+              ? 'flex min-h-10 flex-1 animate-pulse items-center justify-center gap-2 rounded-lg bg-red-600 px-3 text-sm font-medium text-white'
+              : SECONDARY}
           >
             <Icon name="microphone" className="w-3.5 h-3.5" /> {isRecording ? t('audioStopRec') : t('audioStartRec')}
           </button>
@@ -294,14 +280,28 @@ export default function AudioPanel({
             )}
           </p>
         ) : (
-          <p className="text-xs text-gray-500 flex items-center gap-1.5" role="status">
+          <p className="text-xs text-gray-400 flex items-center gap-1.5" role="status">
             <Icon name="info" className="w-3.5 h-3.5 shrink-0" /> {t('apNoAudioYet')}
           </p>
         )}
+      </div>
 
+      {/* ── Advanced (collapsible) ────────────────────────────── */}
+      <button
+        onClick={() => setShowAdvanced((v) => !v)}
+        aria-expanded={showAdvanced}
+        className="flex items-center gap-1.5 border-t border-gray-700 pt-3 text-sm font-medium text-gray-300 transition-colors hover:text-gray-100"
+      >
+        <Icon name="chevron-right" className={`h-4 w-4 transition-transform ${showAdvanced ? 'rotate-90' : ''}`} />
+        {t('moreOptions')}
+      </button>
+
+      {showAdvanced && (
+        <div className="flex flex-col gap-5">
+          {children}
         {/* Lip sync for uploaded/recorded audio: estimate visemes from text */}
         {hasAudio && (
-          <div className="rounded-lg border border-gray-700/40 bg-gray-800/40 p-2.5 flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <div className="flex items-center gap-1.5">
               <Icon name="waveform" className="w-3.5 h-3.5 text-gray-300" />
               <p className="text-xs font-semibold text-gray-200">{t('apVisemeByText')}</p>
@@ -318,9 +318,9 @@ export default function AudioPanel({
               <button
                 onClick={() => onGenerateVisemeFromText(visemeTextInput)}
                 disabled={!visemeTextInput.trim()}
-                className="flex-1 rounded-lg bg-cyan-700 px-2 py-1.5 text-xs font-medium text-white hover:bg-cyan-600 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
+                className="flex-1 rounded-lg border border-gray-600 px-2 py-2 text-sm font-medium text-gray-200 hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <Icon name="sparkles" className="w-3.5 h-3.5" /> {t('apGenLocalTimeline')}
+                {t('apGenLocalTimeline')}
               </button>
               {hasVisemes && (
                 <button onClick={onClearVisemeTimeline} className="px-2.5 py-1.5 rounded-lg bg-gray-600 hover:bg-gray-500 text-white text-xs transition-colors">
@@ -338,29 +338,15 @@ export default function AudioPanel({
             )}
           </div>
         )}
-      </div>
-
-      {/* ── Advanced (collapsible) ────────────────────────────── */}
-      <button
-        onClick={() => setShowAdvanced((v) => !v)}
-        className="flex items-center gap-2 text-xs text-gray-500 hover:text-gray-300 transition-colors py-1"
-      >
-        <Icon name="chevron-right" className={`w-3 h-3 transition-transform ${showAdvanced ? 'rotate-90' : ''}`} />
-        <Icon name="settings" className="w-3.5 h-3.5" />
-        {t('arAdvancedSettings')}
-      </button>
-
-      {showAdvanced && (
-        <div className="flex flex-col gap-3">
           {/* Audio monitor */}
-          <div className="rounded-md border border-cyan-700/50 bg-cyan-950/30 p-2 text-xs text-cyan-100">
-            <p className="mb-1 font-semibold uppercase tracking-wide flex items-center gap-1.5">
+          <div className="text-xs text-gray-300">
+            <p className="mb-1.5 text-sm font-semibold text-gray-200 flex items-center gap-1.5">
               <Icon name="monitor" className="w-3.5 h-3.5" /> {t('apMonitor')}
             </p>
-            <div className="h-2 rounded bg-cyan-950/80 overflow-hidden">
+            <div className="h-2 rounded bg-gray-900 overflow-hidden">
               <div className="h-full bg-cyan-400 transition-all" style={{ width: `${Math.min(100, Math.round((audioMetrics?.level || 0) * 100))}%` }} />
             </div>
-            <div className="mt-1 grid grid-cols-2 gap-x-2 text-[11px]">
+            <div className="mt-1 grid grid-cols-2 gap-x-2 text-xs">
               <span>RMS: {(audioMetrics?.rms || 0).toFixed(3)}</span>
               <span>{audioMetrics?.clipping ? t('apClipping') : 'OK'}</span>
             </div>
@@ -375,8 +361,8 @@ export default function AudioPanel({
           <input ref={visemeInputRef} type="file" accept=".json" onChange={(e) => { const f = e.target.files?.[0]; if (f) onLoadVisemeFile(f); e.target.value = ''; }} className="hidden" />
 
           {/* Lip sync tuning */}
-          <div className="rounded-md border border-gray-700 bg-gray-900/60 p-2 text-xs text-gray-200">
-            <p className="mb-2 font-semibold uppercase tracking-wide text-gray-300 flex items-center gap-1.5">
+          <div className="text-xs text-gray-300">
+            <p className="mb-2 text-sm font-semibold text-gray-200 flex items-center gap-1.5">
               <Icon name="settings" className="w-3.5 h-3.5" /> {t('apLipSync')}
             </p>
             <label className="block mb-1">Crossfade: {Math.round(Number(lipSyncConfig?.timelineCrossfadeSec || 0.08) * 1000)} ms</label>
@@ -390,10 +376,6 @@ export default function AudioPanel({
           </div>
         </div>
       )}
-
-      <p className="text-xs text-gray-500 flex items-center gap-1.5">
-        <Icon name="info" className="w-3.5 h-3.5 shrink-0" /> {t('audioLipSyncHint')}
-      </p>
     </section>
   );
 }

@@ -172,7 +172,10 @@ export default function NarratorStage({ progressRef, audioRef, speaking, speech,
     io.observe(host);
     document.addEventListener('visibilitychange', wake);
 
-    createAvatarGLTFLoader().load(`${base}landing/narrador.glb`, (gltf) => {
+    // Models are cached for a week (nginx.conf) while the photo is checked on
+    // every visit, so a returning visitor saw the new photo turn into the old
+    // avatar. Raise the number whenever the file changes.
+    createAvatarGLTFLoader().load(`${base}landing/narrador.glb?v=2`, (gltf) => {
       if (disposed) { disposeObject3D(gltf.scene); return; }
       const loaded = gltf.scene;
       loaded.traverse((n) => { if (n.isMesh) n.frustumCulled = false; });

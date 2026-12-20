@@ -40,7 +40,7 @@ export default function MobileStoryScenes() {
 
   return (
     <div data-testid="mobile-story-scenes" className="md:hidden flex flex-col gap-2">
-      <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">{t('storyScenesTitle')}</p>
+      <p className="text-sm font-semibold text-gray-200">{t('storyScenesTitle')}</p>
       <div className="flex flex-col gap-2">
         {storyScenes.map((item, index) => {
           const isPendingDelete = confirmDeleteIndex === index;
@@ -48,21 +48,16 @@ export default function MobileStoryScenes() {
           return (
             <div
               key={`${item.sceneId}-${index}`}
-              className={`rounded-xl border p-2.5 flex flex-col gap-2 transition-colors ${
+              className={`rounded-lg border p-3 flex flex-col gap-2 transition-colors ${
                 isPendingDelete
                   ? 'border-red-600 bg-red-950/40'
                   : isActive
-                    ? 'border-cyan-500 bg-cyan-950/30 ring-1 ring-cyan-500/30'
-                    : 'border-gray-700 bg-gray-900/50'
+                    ? 'border-cyan-500 bg-gray-900'
+                    : 'border-gray-700 bg-gray-900'
               }`}
             >
-              <div className="text-xs text-gray-200 font-medium truncate flex items-center gap-1.5">
+              <div className="text-sm text-gray-100 font-medium truncate flex items-center gap-1.5">
                 <span>#{index + 1} {resolveSceneTitle(sceneTitlesById, item.sceneId)}</span>
-                {isActive && (
-                  <span className="shrink-0 rounded bg-cyan-600/80 px-1.5 py-0.5 text-[10px] font-semibold text-white uppercase">
-                    {t('storySceneEditing')}
-                  </span>
-                )}
               </div>
 
               {isPendingDelete ? (
@@ -89,7 +84,7 @@ export default function MobileStoryScenes() {
                     onClick={() => reorderStoryScenes(index, index - 1)}
                     disabled={index === 0}
                     title={t('moveSceneUp')}
-                    className="p-1.5 rounded bg-gray-700 hover:bg-gray-600 disabled:opacity-30 disabled:pointer-events-none text-gray-200"
+                    className="grid h-10 w-10 place-items-center rounded-md border border-gray-600 hover:bg-gray-700 disabled:opacity-30 disabled:pointer-events-none text-gray-200"
                   >
                     <Icon name="chevron-up" className="w-3.5 h-3.5" />
                   </button>
@@ -97,21 +92,21 @@ export default function MobileStoryScenes() {
                     onClick={() => reorderStoryScenes(index, index + 1)}
                     disabled={index === storyScenes.length - 1}
                     title={t('moveSceneDown')}
-                    className="p-1.5 rounded bg-gray-700 hover:bg-gray-600 disabled:opacity-30 disabled:pointer-events-none text-gray-200"
+                    className="grid h-10 w-10 place-items-center rounded-md border border-gray-600 hover:bg-gray-700 disabled:opacity-30 disabled:pointer-events-none text-gray-200"
                   >
                     <Icon name="chevron-down" className="w-3.5 h-3.5" />
                   </button>
                   <button
                     onClick={() => handleEditScene(item.sceneId)}
                     title={t('editSceneTitle')}
-                    className="ml-auto px-3 py-1.5 rounded bg-cyan-700 hover:bg-cyan-600 text-xs text-white flex items-center gap-1"
+                    className="ml-auto min-h-10 px-3 rounded-md border border-gray-600 hover:bg-gray-700 text-sm text-gray-200 flex items-center gap-1.5"
                   >
                     <Icon name="edit" className="w-3.5 h-3.5" /> {t('editSceneTitle')}
                   </button>
                   <button
                     onClick={() => setConfirmDeleteIndex(index)}
                     title={t('removeFromStoryTitle')}
-                    className="px-2 py-1.5 rounded bg-red-900 hover:bg-red-700 text-xs text-white"
+                    className="grid h-10 w-10 place-items-center rounded-md border border-gray-600 text-red-300 hover:bg-gray-700"
                   >
                     <Icon name="close" className="w-3.5 h-3.5" />
                   </button>

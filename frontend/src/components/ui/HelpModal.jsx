@@ -155,7 +155,7 @@ function GuideCard({ guide }) {
       <ol className="flex flex-col gap-2">
         {guide.steps.map((step, i) => (
           <li key={i} className="flex gap-3 text-xs text-gray-300 leading-snug">
-            <span className="shrink-0 w-5 h-5 rounded-full bg-cyan-700/60 text-cyan-300 text-[10px] font-bold flex items-center justify-center">{i + 1}</span>
+            <span className="shrink-0 w-5 h-5 rounded-full bg-cyan-700/60 text-cyan-300 text-xs font-bold flex items-center justify-center">{i + 1}</span>
             <span>{step}</span>
           </li>
         ))}

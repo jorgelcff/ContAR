@@ -49,7 +49,7 @@ test.describe('design-system primary-accent contrast', () => {
     await page.goto('/ar');
     await page.waitForLoadState('networkidle');
 
-    const openImmersive = page.getByRole('link', { name: /Abrir AR Imersiva/i });
+    const openImmersive = page.getByRole('link', { name: /Abrir AR Rápida/i });
     await expect(openImmersive).toBeVisible();
     const ratio = await contrastRatioOf(openImmersive);
     expect(ratio, 'contrast ratio of the AR mode card primary button').toBeGreaterThanOrEqual(WCAG_AA_NORMAL_TEXT);
@@ -60,9 +60,9 @@ test.describe('design-system primary-accent contrast', () => {
     await authedPage.locator('[data-tour="tab-fala"]').waitFor();
     await authedPage.locator('[data-tour="tab-fala"]').click();
 
-    const addSpeech = authedPage.getByRole('button', { name: 'Definir texto da fala' });
-    await expect(addSpeech).toBeVisible();
-    const ratio = await contrastRatioOf(addSpeech);
+    const generate = authedPage.getByRole('button', { name: 'Gerar fala' });
+    await expect(generate).toBeVisible();
+    const ratio = await contrastRatioOf(generate);
     expect(ratio, 'contrast ratio of the Fala tab primary button').toBeGreaterThanOrEqual(WCAG_AA_NORMAL_TEXT);
   });
 });

@@ -25,7 +25,7 @@ export default function TransformControls({ transform, onUpdate, onReset }) {
             const v = parseFloat(e.target.value);
             if (!isNaN(v)) onUpdate(key, Math.min(max, Math.max(min, v)));
           }}
-          className="w-20 rounded bg-gray-800 border border-gray-600 text-white font-mono text-xs px-1.5 py-0.5 text-right focus:outline-none focus:border-blue-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+          className="w-20 rounded bg-gray-800 border border-gray-600 text-white font-mono text-xs px-1.5 py-0.5 text-right focus:outline-none focus:border-cyan-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
         />
       </div>
       <input
@@ -35,7 +35,7 @@ export default function TransformControls({ transform, onUpdate, onReset }) {
         step={step}
         value={transform[key]}
         onChange={(e) => onUpdate(key, parseFloat(e.target.value))}
-        className="w-full accent-blue-500 cursor-pointer"
+        className="w-full accent-cyan-400 cursor-pointer"
       />
     </div>
   );
@@ -43,13 +43,13 @@ export default function TransformControls({ transform, onUpdate, onReset }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <p className="text-xs font-semibold text-gray-300 uppercase tracking-wider">
+        <p className="text-sm font-semibold text-gray-200">
           {t('transform')}
         </p>
         {onReset && (
           <button
             onClick={onReset}
-            className="text-[10px] text-gray-500 hover:text-red-400 transition-colors px-1.5 py-0.5 rounded hover:bg-gray-800"
+            className="text-xs text-gray-400 hover:text-red-400 transition-colors px-1.5 py-0.5 rounded hover:bg-gray-800"
           >
             {t('resetTransform')}
           </button>

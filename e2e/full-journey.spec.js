@@ -37,6 +37,7 @@ test('full journey: register, build a scene, save a story, view it in AR', async
   // Load an avatar via direct URL (bypasses the live Avaturn SDK, which needs
   // a real external session — this exercises the same setAvatarUrl → GLTFLoader
   // path any creator source funnels through).
+  await page.getByText('Mais opções').first().click();
   await page.getByPlaceholder(/url do avatar glb/i).fill(`${page.url().split('/editor')[0]}/default_model.glb`);
   await page.getByRole('button', { name: 'Carregar Avatar' }).click();
 

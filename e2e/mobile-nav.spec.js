@@ -12,7 +12,7 @@ test.describe('Editor — mobile bottom nav', () => {
     const bottomNav = authedPage.locator('nav');
     await bottomNav.waitFor({ timeout: 15000 });
     await bottomNav.getByText('Avatar').click();
-    await expect(authedPage.getByPlaceholder(/url do avatar glb/i).last()).toBeVisible();
+    await expect(authedPage.getByRole('button', { name: /criar avatar/i }).last()).toBeVisible();
 
     // One tap on "Fala" must open the Fala drawer directly, not just close Avatar's.
     await bottomNav.getByText('Fala').click();

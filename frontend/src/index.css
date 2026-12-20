@@ -80,8 +80,11 @@ h1, h2, h3, h4, h5, h6 {
   --color-cyan-300: oklch(86.5% 0.070 33.7);
   --color-cyan-400: oklch(78.9% 0.124 33.7);
   --color-cyan-500: oklch(71.5% 0.180 33.7);
-  --color-cyan-600: oklch(60.9% 0.221 33.7);
-  --color-cyan-700: oklch(52% 0.189 33.7);
+  /* 600/700 only ever paint solid buttons under white text, so they are the
+   * urucum itself (white on it: 4.78:1) and a darker hover, rather than the
+   * hue-rotated Tailwind steps — those came out redder than the logo. */
+  --color-cyan-600: #B03C22;
+  --color-cyan-700: var(--contar-urucum);
   --color-cyan-800: oklch(45% 0.163 33.7);
   --color-cyan-900: oklch(39.8% 0.131 33.7);
   --color-cyan-950: oklch(30.2% 0.102 33.7);
@@ -229,8 +232,6 @@ html[data-theme='light'] {
    * text-white on these is overridden to near-black, so the bg must   *
    * be light enough for dark text to pass 4.5:1 contrast.             *
    * 600 is made slightly darker than 700 so hover darkens correctly.  */
-  --color-cyan-700:    oklch(89%  0.042 33.7);
-  --color-cyan-600:    oklch(83%  0.056 33.7);
   --color-blue-700:    oklch(89%  0.050 263);
   --color-blue-600:    oklch(83%  0.072 263);
   --color-emerald-700: oklch(91%  0.040 160.7);
@@ -247,6 +248,11 @@ html[data-theme='light'] {
 html[data-theme='light'] .text-white {
   color: oklch(20.8% 0.036 285.2);
 }
+
+/* The urucum button is the same solid colour in both themes: turned into a
+ * pale tint it stopped reading as the main action of the screen. It therefore
+ * keeps white text, against the rule above. */
+html[data-theme='light'] .bg-cyan-700 { color: #fff; }
 
 /* ── Always-dark surfaces (AR camera overlays) ─────────────────────── *
  * The AR scenes render dark panels over a live camera feed, so they must

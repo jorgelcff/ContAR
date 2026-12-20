@@ -462,7 +462,7 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
                 </button>
               )}
               {!storyId && narrativeAudioUrl && narrativeIsFallback && (
-                <p className="col-span-2 text-[11px] text-amber-300">{t('viewerNarrationFallback')}</p>
+                <p className="col-span-2 text-xs text-amber-300">{t('viewerNarrationFallback')}</p>
               )}
             </div>
 

@@ -1,0 +1,154 @@
+/* The landing page is art-directed: a dark stage, then paper, then urucum, the
+ * same in both app themes. So it declares its own semantic colours from the
+ * brand palette (brand.md) instead of the Tailwind ramps, whose light-theme
+ * remaps would flip half of it. */
+.landing {
+  --fundo: var(--contar-nanquim);
+  --texto: #fff;
+  --marca: var(--contar-urucum);
+  --papel: var(--contar-marfim);
+  --tinta: var(--contar-nanquim);
+  --tinta-suave: #5e584c;
+  --margem: clamp(1.25rem, 5vw, 5.5rem);
+  background: var(--fundo);
+  color: var(--texto);
+  font-size: 1.125rem;
+  line-height: 1.55;
+}
+.landing h1, .landing h2 { font-weight: 800; letter-spacing: -0.03em; line-height: 1; text-wrap: balance; }
+.landing h1 { font-size: clamp(2.6rem, 6.4vw, 6rem); }
+.landing h2 { font-size: clamp(2.2rem, 5vw, 4.5rem); }
+.landing p { text-wrap: pretty; }
+.landing a:focus-visible, .landing button:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
+
+.landing-topo {
+  position: absolute; inset: 0 0 auto; z-index: 5;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 1.25rem var(--margem);
+}
+.landing-topo img { height: 2rem; width: auto; }
+.landing-topo > a { padding: 0.5rem 0; font-weight: 700; }
+.landing-topo > a:last-child:hover { text-decoration: underline; text-underline-offset: 0.3em; }
+
+.botao, .botao-voz {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.75rem;
+  min-height: 3.5rem; padding: 0 1.75rem; border-radius: 999px;
+  font-weight: 700; cursor: pointer;
+}
+.botao { background: var(--papel); color: var(--tinta); }
+.botao:hover { background: #fff; }
+.botao-voz { border: 2px solid #fff; color: #fff; background: rgb(27 26 46 / 0.35); }
+.botao-voz:hover { background: rgb(27 26 46 / 0.7); }
+.onda { display: inline-flex; align-items: center; gap: 3px; height: 1.1rem; }
+.onda i { width: 3px; height: 35%; background: currentColor; border-radius: 2px; }
+.onda i:nth-child(2) { height: 90%; }
+.onda i:nth-child(3) { height: 60%; }
+[aria-pressed='true'] .onda i { animation: onda 0.7s ease-in-out infinite alternate; }
+[aria-pressed='true'] .onda i:nth-child(2) { animation-delay: -0.35s; }
+[aria-pressed='true'] .onda i:nth-child(3) { animation-delay: -0.15s; }
+@keyframes onda { from { height: 25%; } to { height: 100%; } }
+
+/* ── Stage ── */
+.palco { position: relative; }
+.palco-fixo { position: sticky; top: 0; height: 100svh; overflow: hidden; }
+.palco-canvas, .palco-foto { position: absolute; inset: 0; width: 100%; height: 100%; }
+.palco-canvas { opacity: 0; transition: opacity 0.6s; }
+.palco-canvas canvas { display: block; width: 100%; height: 100%; }
+.palco-foto { object-fit: cover; transition: opacity 0.6s; }
+[data-live='ready'] .palco-canvas { opacity: 1; }
+[data-live='ready'] .palco-foto { opacity: 0; }
+
+.palco-textos { position: relative; z-index: 2; margin-top: -100svh; pointer-events: none; }
+.palco-ato {
+  min-height: 100svh; max-width: min(46rem, 52vw); padding: 6rem 0 6rem var(--margem);
+  display: flex; flex-direction: column; justify-content: center; gap: 1.5rem;
+}
+.palco-ato + .palco-ato { min-height: 130svh; }
+.palco-ato > p { max-width: 32rem; font-size: clamp(1.125rem, 1.5vw, 1.35rem); }
+.palco-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; pointer-events: auto; }
+
+.palco-legenda {
+  position: absolute; z-index: 3; bottom: 2.5rem; left: 50%; translate: -50% 0;
+  width: max-content; max-width: min(44rem, 90vw); padding: 0.6rem 1.1rem;
+  background: var(--tinta); color: #fff; font-weight: 500; text-align: center; border-radius: 0.5rem;
+}
+
+/* The phone's viewfinder, closing in on the avatar for the AR shot. */
+.palco-visor {
+  position: absolute; top: 50%; left: 70%; width: min(44svh, 24rem); aspect-ratio: 9 / 17;
+  translate: -50% -50%; scale: calc(1.5 - 0.5 * var(--ar, 0)); opacity: var(--ar, 0);
+  border-radius: 2rem; box-shadow: 0 0 0 200vmax rgb(27 26 46 / 0.72);
+}
+.palco-visor i { position: absolute; width: 2.25rem; height: 2.25rem; border: 3px solid #fff; }
+.palco-visor i:nth-child(1) { top: 0; left: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 2rem; }
+.palco-visor i:nth-child(2) { top: 0; right: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 2rem; }
+.palco-visor i:nth-child(3) { bottom: 0; left: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 2rem; }
+.palco-visor i:nth-child(4) { bottom: 0; right: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 2rem; }
+
+[data-live='still'] .palco-visor { display: none; }
+
+/* ── Use case ── */
+.caso {
+  display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: end;
+  background: var(--marca); color: #fff;
+}
+.caso img { width: 100%; height: 100%; max-height: 52rem; object-fit: cover; }
+.caso > div { padding: clamp(3rem, 7vw, 7rem) var(--margem); display: grid; gap: 1.5rem; }
+.caso p { max-width: 34rem; font-size: 1.25rem; }
+
+/* ── Research ── */
+.pesquisa { background: var(--papel); color: var(--tinta); padding: clamp(5rem, 10vw, 9rem) var(--margem); }
+.pesquisa-intro { display: grid; grid-template-columns: 7fr 5fr; gap: 2rem; align-items: end; }
+.artigos { margin-top: clamp(3rem, 6vw, 5rem); }
+.artigos li {
+  display: grid; grid-template-columns: minmax(0, 15rem) 1fr; gap: clamp(1.5rem, 5vw, 5rem); align-items: center;
+  padding: 2.5rem 0; border-top: 2px solid var(--tinta);
+}
+.artigos img { width: 100%; height: auto; }
+.artigos h3 { font-weight: 500; font-size: clamp(1.35rem, 2.3vw, 2rem); line-height: 1.2; max-width: 46rem; text-wrap: balance; }
+.artigos p { margin-top: 0.75rem; color: var(--tinta-suave); font-weight: 500; }
+.parceria {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2.5rem 4rem;
+  padding-top: 3rem; border-top: 2px solid var(--tinta);
+}
+.parceria h2 { font-size: 1.5rem; letter-spacing: -0.02em; }
+.parceria ul { display: flex; flex-wrap: wrap; align-items: center; gap: 2rem clamp(2rem, 5vw, 4.5rem); }
+.parceria img { height: 4.5rem; width: auto; }
+
+/* ── Closing ── */
+.final { padding: clamp(6rem, 13vw, 12rem) var(--margem); display: grid; gap: 1.75rem; }
+.final h2 { font-size: clamp(2.8rem, 8vw, 8rem); max-width: 12ch; }
+.final > p { max-width: 34rem; }
+.final .palco-acoes { gap: 1.75rem; }
+.link-claro { font-weight: 700; text-decoration: underline; text-underline-offset: 0.3em; }
+.landing-rodape {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem;
+  padding: 1.5rem var(--margem) 2rem; font-size: 1rem;
+}
+.landing-rodape nav { display: flex; gap: 1.5rem; }
+.landing-rodape a { padding: 0.25rem 0; }
+.landing-rodape a:hover { text-decoration: underline; }
+
+@media (max-width: 899px), (orientation: portrait) {
+  .palco-ato { max-width: none; justify-content: flex-end; padding: 0 var(--margem) 2rem; gap: 1rem; }
+  /* The avatar stands above; the words sit on ink so they never fight it. */
+  .palco-ato::before { content: ''; flex: 1; }
+  .palco-fixo::after {
+    content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background: linear-gradient(to top, var(--fundo) 36%, transparent 54%);
+  }
+  .palco-ato:first-child { padding-bottom: 1.25rem; }
+  .palco-acoes { gap: 0.6rem; }
+  .palco-legenda { bottom: auto; top: 5rem; }
+  .palco-visor { left: 50%; top: 33%; width: min(62vw, 17rem); aspect-ratio: 3 / 4.4; }
+  .caso, .pesquisa-intro { grid-template-columns: 1fr; }
+  .caso img { max-height: 30rem; }
+  .artigos li { grid-template-columns: 1fr; }
+  .artigos img { max-width: 13rem; }
+  .parceria img { height: 3.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .palco-canvas, .palco-foto { transition: none; }
+  [aria-pressed='true'] .onda i { animation: none; }
+  .palco-visor { scale: 1; }
+}

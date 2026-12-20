@@ -47,7 +47,6 @@ export default function NarratorStage({ progressRef, audioRef, speaking, speech,
     let model = null;
     let lipSync = null;
     let height = 1.8;
-    let lit = 0;
     let position = shotPosition(progressRef.current, SHOTS.length, reducedMotion);
     const clock = new THREE.Clock();
 
@@ -66,7 +65,7 @@ export default function NarratorStage({ progressRef, audioRef, speaking, speech,
     key.position.set(2.2, 3, 3.2);
     rim.position.set(-2.6, 2.6, -2.6);
     scene.add(key, rim, fill);
-    const full = { key: key.intensity, rim: rim.intensity, fill: fill.intensity, env: 0.55 };
+    scene.environmentIntensity = 0.55;
 
     const disc = new THREE.Mesh(
       new THREE.CircleGeometry(1, 96),
@@ -94,12 +93,22 @@ export default function NarratorStage({ progressRef, audioRef, speaking, speech,
     scene.add(shadow);
 
     let environment = null;
+    let lightsIn = false;
+    // The photo is a frame of this same scene, so the canvas replaces it only
+    // once it would draw the same thing: posed and fully lit.
+    const reveal = () => {
+      if (disposed || !model || !lightsIn) return;
+      callbacks.current.onReady?.();
+      wake();
+    };
     new HDRLoader().load(`${base}brown_photostudio_01.hdr`, (texture) => {
       if (disposed) { texture.dispose(); return; }
       texture.mapping = THREE.EquirectangularReflectionMapping;
       environment = texture;
       scene.environment = texture;
-    });
+      lightsIn = true;
+      reveal();
+    }, undefined, () => { lightsIn = true; reveal(); });
 
     const resize = () => {
       const w = host.clientWidth;
@@ -116,8 +125,7 @@ export default function NarratorStage({ progressRef, audioRef, speaking, speech,
 
     const frameShot = () => {
       const s = shotAt(position);
-      // The closing move of the lights coming up: a slow pull back.
-      const dist = s.dist * height * camera.userData.back * (1 - 0.12 * (1 - lit));
+      const dist = s.dist * height * camera.userData.back;
       const az = s.az * DEG;
       const el = s.el * DEG;
       const y = s.y * height;
@@ -138,12 +146,6 @@ export default function NarratorStage({ progressRef, audioRef, speaking, speech,
       const dt = Math.min(clock.getDelta(), 0.1);
       const target = shotPosition(progressRef.current, SHOTS.length, reducedMotion);
       position = reducedMotion ? target : position + (target - position) * (1 - Math.exp(-dt * 6));
-      if (model) lit = reducedMotion ? 1 : Math.min(1, lit + dt / 1.6);
-      const l = lit * lit * (3 - 2 * lit);
-      key.intensity = full.key * l;
-      fill.intensity = full.fill * l;
-      rim.intensity = full.rim * (0.35 + 0.65 * l);
-      scene.environmentIntensity = full.env * l;
 
       const audio = audioRef.current;
       const talking = liveRef.current.speaking;
@@ -189,12 +191,13 @@ export default function NarratorStage({ progressRef, audioRef, speaking, speech,
       // library's — and is one file less to download.
       rig.apply(liveRef.current.speaking ? 'speaker' : 'idle');
       rig.setNarrationTimeline(liveRef.current.speaking ? liveRef.current.speech.sentences : null);
-      rig.update(0.016);
+      // The idle fades in from the bind pose. Run that out of sight, or the
+      // photo dissolves into a second figure with its arms spread.
+      for (let i = 0; i < 60; i += 1) rig.update(1 / 30);
       rigRef.current = rig;
       model = loaded;
       scene.add(loaded);
-      callbacks.current.onReady?.();
-      wake();
+      reveal();
     }, undefined, (err) => { if (!disposed) callbacks.current.onError?.(err); });
 
     return () => {

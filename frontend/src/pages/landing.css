@@ -56,7 +56,9 @@
 .palco-canvas canvas { display: block; width: 100%; height: 100%; }
 .palco-foto { object-fit: cover; transition: opacity 0.6s; }
 [data-live='ready'] .palco-canvas { opacity: 1; }
-[data-live='ready'] .palco-foto { opacity: 0; }
+/* The photo leaves only after the canvas is fully in: fading both at once
+   dimmed the narrator halfway through. */
+[data-live='ready'] .palco-foto { opacity: 0; transition: opacity 0.2s 0.6s; }
 
 .palco-textos { position: relative; z-index: 2; margin-top: -100svh; pointer-events: none; }
 .palco-ato {
@@ -148,7 +150,7 @@
   .parceria img { height: 3.75rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .palco-canvas, .palco-foto { transition: none; }
+  .palco-canvas, .palco-foto, [data-live='ready'] .palco-foto { transition: none; }
   [aria-pressed='true'] .onda i { animation: none; }
   .palco-visor { scale: 1; }
 }

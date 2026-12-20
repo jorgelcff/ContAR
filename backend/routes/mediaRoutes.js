@@ -5,7 +5,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { requireAuth } = require('../middleware/authMiddleware');
 const { perAccountLimiter } = require('../middleware/rateLimits');
-const { cloudinaryConfigured, uploadBuffer, destroyByUrl } = require('../config/cloudinary');
+const { cloudinaryConfigured, uploadBuffer } = require('../config/cloudinary');
 
 // Resolve the public base URL for constructing LOCAL file URLs (disk fallback).
 // In production (Docker/Render) req.get('host') returns the internal container
@@ -109,21 +109,8 @@ router.post('/audio', requireAuth, audioLimiter(), audioUpload.single('file'), a
   }
 });
 
-// Removes a previously-generated narration audio file from Cloudinary when it
-// is replaced by a new one. No-op (besides the response) when Cloudinary isn't
-// configured, since disk-fallback files are harmless local leftovers.
-router.delete('/audio', requireAuth, audioLimiter(), async (req, res) => {
-  const { url } = req.body || {};
-  if (!url || typeof url !== 'string') return res.status(400).json({ error: 'URL ausente' });
-  if (!cloudinaryConfigured) return res.json({ ok: true });
-  try {
-    await destroyByUrl(url, 'video');
-    res.json({ ok: true });
-  } catch (err) {
-    console.error('Audio delete failed', err);
-    res.status(502).json({ error: 'Falha ao remover o áudio anterior' });
-  }
-});
+// There is deliberately no route to delete an audio file: scenes can share one,
+// so only the server can tell when it is unused (see utils/audioCleanup.js).
 
 // Multer's LIMIT_FILE_SIZE fires as middleware error before the route handler.
 function modelUploadMiddleware(req, res, next) {

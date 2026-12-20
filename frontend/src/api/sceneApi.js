@@ -182,11 +182,6 @@ export async function uploadAudio(blob) {
   return data.url;
 }
 
-/** Remove a previously-uploaded narration audio file from Cloudinary. */
-export async function deleteAudio(url) {
-  await api.delete('/media/audio', { data: { url } });
-}
-
 export async function uploadModel(file) {
   const formData = new FormData();
   formData.append('file', file, file.name);

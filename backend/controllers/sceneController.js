@@ -1,5 +1,6 @@
 const { v4: uuidv4 } = require('uuid');
 const Scene = require('../models/Scene');
+const { releaseUnusedAudio } = require('../utils/audioCleanup');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -103,7 +104,8 @@ async function saveScene(req, res) {
     //
     // An empty ownerId means the scene predates accounts and is unowned, so it
     // stays claimable.
-    const existing = await Scene.findOne({ sceneId: id }).select('ownerId updatedAt').lean();
+    const existing = await Scene.findOne({ sceneId: id })
+      .select('ownerId updatedAt content.narrative.audioUrl content.narrative.translations').lean();
     if (existing && existing.ownerId && existing.ownerId !== ownerId) {
       return res.status(403).json({ error: 'This scene belongs to another account' });
     }
@@ -132,6 +134,13 @@ async function saveScene(req, res) {
 
     // The client needs this to base its next save on.
     res.json({ sceneId: scene.sceneId, updatedAt: scene.updatedAt });
+
+    // Already answered: a file left behind is harmless, an author waiting on
+    // storage housekeeping is not.
+    if (existing) {
+      releaseUnusedAudio(existing.content, content)
+        .catch((err) => console.error('Narration cleanup failed:', err?.message || err));
+    }
   } catch (err) {
     console.error('saveScene error:', err);
     res.status(500).json({ error: 'Failed to save scene' });

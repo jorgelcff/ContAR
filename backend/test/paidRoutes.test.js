@@ -11,7 +11,6 @@ describe('the endpoints that spend money', () => {
     { name: 'TTS',          method: 'post',   path: '/api/tts/generate',  body: { text: 'olá' } },
     { name: 'bone mapping', method: 'post',   path: '/api/bones/map',     body: { bones: ['Hips'] } },
     { name: 'audio upload', method: 'post',   path: '/api/media/audio',   body: {} },
-    { name: 'audio delete', method: 'delete', path: '/api/media/audio',   body: { url: 'https://x/y.mp3' } },
     { name: 'model upload', method: 'post',   path: '/api/media/model',   body: {} },
   ];
 

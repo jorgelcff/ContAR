@@ -65,7 +65,7 @@ describe('write routes are scoped to the caller', () => {
   });
 
   it('media upload requires a session', async () => {
-    for (const [method, path] of [['post', '/api/media/audio'], ['post', '/api/media/model'], ['delete', '/api/media/audio']]) {
+    for (const [method, path] of [['post', '/api/media/audio'], ['post', '/api/media/model']]) {
       const res = await request(app)[method](path).send({});
       expect(res.status, `${method} ${path}`).toBe(401);
     }

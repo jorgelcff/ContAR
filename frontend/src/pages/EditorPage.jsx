@@ -20,7 +20,7 @@ import StoryBuilderPanel from '../components/ui/StoryBuilderPanel';
 import { useSceneStore, hadLocalAvatarOnInit } from '../store/useSceneStore';
 import useAudio from '../hooks/useAudio';
 import { useToast } from '../context/ToastContext';
-import { getScene, getStory, saveScene, saveStory, publishStory, uploadAudio, deleteAudio } from '../api/sceneApi';
+import { getScene, getStory, saveScene, saveStory, publishStory, uploadAudio } from '../api/sceneApi';
 
 const SceneCanvas = lazy(() => import('../components/3d/SceneCanvas'));
 
@@ -69,11 +69,10 @@ export default function EditorPage() {
   } = useSceneStore();
 
   // Persists newly generated/uploaded/recorded narration audio to Cloudinary,
-  // points the scene's narrativeAudioUrl at it, and removes the previous
-  // narration file (if any) so regenerating audio doesn't leave orphaned
-  // uploads behind.
+  // and points the scene's narrativeAudioUrl at it. The previous file is the
+  // server's to remove, once the scene is saved and only if no other scene
+  // plays it: deleting it from here silenced every scene sharing it.
   const persistGeneratedAudio = async (blob, meta) => {
-    const previousUrl = useSceneStore.getState().narrativeAudioUrl;
     try {
       const url = await uploadAudio(blob);
       useSceneStore.getState().setNarrativeAudioUrl(url);
@@ -82,9 +81,6 @@ export default function EditorPage() {
       // clearing it here is correct — the previous recording's timing no
       // longer describes this audio.
       useSceneStore.getState().setNarrativeSentenceTimeline(meta?.sentenceTimeline || []);
-      if (previousUrl && previousUrl !== url) {
-        deleteAudio(previousUrl).catch(() => {});
-      }
     } catch {
       addToast(t('epAudioUploadFailed'), 'error');
     }

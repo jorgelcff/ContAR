@@ -132,7 +132,7 @@ function Stage({ primaryHref, primaryLabel }) {
               progressRef={progressRef}
               audioRef={audioRef}
               speaking={speaking}
-              sentences={speech.sentences}
+              speech={speech}
               reducedMotion={reducedMotion}
               onReady={onReady}
               onError={onError}

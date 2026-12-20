@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { ARPoseRig, createARLipSync, createAvatarGLTFLoader, disposeObject3D } from '../../pages/ar/arShared';
-import { createNarrationMouth } from '../../utils/narrationMouth';
+import { visemeFrameAt } from '../../utils/visemeTrack';
 import { SHOTS, shotAt, shotPosition, stageOffset } from '../../utils/stageCamera';
 
 const base = import.meta.env.BASE_URL;
@@ -16,21 +16,21 @@ const DEG = Math.PI / 180;
  * Loaded lazily by LandingPage, which shows a still until `onReady`. Everything
  * per-frame is read from refs, so scrolling and speaking never re-render React.
  */
-export default function NarratorStage({ progressRef, audioRef, speaking, sentences, reducedMotion, onReady, onError }) {
+export default function NarratorStage({ progressRef, audioRef, speaking, speech, reducedMotion, onReady, onError }) {
   const hostRef = useRef(null);
   const rigRef = useRef(null);
-  const liveRef = useRef({ speaking, sentences });
+  const liveRef = useRef({ speaking, speech });
   const callbacks = useRef({ onReady, onError });
 
   useEffect(() => { callbacks.current = { onReady, onError }; }, [onReady, onError]);
 
   useEffect(() => {
-    liveRef.current = { speaking, sentences };
+    liveRef.current = { speaking, speech };
     const rig = rigRef.current;
     if (!rig) return;
-    rig.setNarrationTimeline(speaking ? sentences : null);
+    rig.setNarrationTimeline(speaking ? speech.sentences : null);
     rig.apply(speaking ? 'speaker' : 'idle');
-  }, [speaking, sentences]);
+  }, [speaking, speech]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -49,7 +49,6 @@ export default function NarratorStage({ progressRef, audioRef, speaking, sentenc
     let height = 1.8;
     let lit = 0;
     let position = shotPosition(progressRef.current, SHOTS.length, reducedMotion);
-    const mouth = createNarrationMouth();
     const clock = new THREE.Clock();
 
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -153,12 +152,9 @@ export default function NarratorStage({ progressRef, audioRef, speaking, sentenc
         if (talking && audio) rigRef.current.setNarrationTime(audio.currentTime);
         rigRef.current.update(dt);
       }
-      // After the rig: the clip writes the head, the jaw goes on top.
-      if (lipSync) {
-        const open = mouth.level(audio, null);
-        if (open > 0) lipSync.setMouthOpen(open);
-        else lipSync.resetMouth();
-      }
+      // The recordings carry Azure's own viseme timing, so the lips shape each
+      // sound instead of just opening with the volume.
+      lipSync?.setVisemeFrame(visemeFrameAt(talking ? liveRef.current.speech.visemes : null, audio?.currentTime));
       frameShot();
       renderer.render(scene, camera);
       frame = requestAnimationFrame(tick);
@@ -189,7 +185,7 @@ export default function NarratorStage({ progressRef, audioRef, speaking, sentenc
       // Its own idle, which came with the avatar, stands more relaxed than the
       // library's — and is one file less to download.
       rig.apply(liveRef.current.speaking ? 'speaker' : 'idle');
-      rig.setNarrationTimeline(liveRef.current.speaking ? liveRef.current.sentences : null);
+      rig.setNarrationTimeline(liveRef.current.speaking ? liveRef.current.speech.sentences : null);
       rig.update(0.016);
       rigRef.current = rig;
       model = loaded;

@@ -1,9 +1,14 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/AuthContext';
 import { forgotPassword } from '../api/sceneApi';
 import Icon from '../components/ui/Icon';
+import { canRunStage } from '../utils/canRunStage';
+
+// three.js arrives after the form is usable; until then, and wherever it would
+// not run well, the photo stands in for it.
+const LoginNarrator = lazy(() => import('../components/landing/LoginNarrator'));
 
 // ── Map backend/network errors to friendly PT messages ──────────────────────
 function friendlyError(err, t) {
@@ -82,6 +87,8 @@ function Field({ type, value, onChange, placeholder, autoComplete, required, min
         <button
           type="button"
           tabIndex={-1}
+          // Keeps the caret in the password, where the visitor left it.
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => setShowPw((v) => !v)}
           className="absolute right-0 top-1/2 -translate-y-1/2 p-3 text-gray-500 hover:text-gray-300 transition-colors"
           aria-label={showPw ? t('loginHidePassword') : t('loginShowPassword')}
@@ -105,6 +112,42 @@ function Spinner() {
   );
 }
 
+// ── Narrator ──────────────────────────────────────────────────────────────────
+function Narrator({ refusals }) {
+  const [live, setLive] = useState('waiting'); // waiting | loading | ready | still
+  useEffect(() => {
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const id = setTimeout(() => setLive(!still && canRunStage() ? 'loading' : 'still'), 0);
+    return () => clearTimeout(id);
+  }, []);
+  const onReady = useCallback(() => setLive('ready'), []);
+  const onError = useCallback(() => setLive('still'), []);
+  const base = `${import.meta.env.BASE_URL}landing/`;
+
+  return (
+    // Off-centre on a phone, where the logo takes the left of the strip.
+    <div className="absolute inset-y-0 left-[28%] right-0 overflow-hidden lg:left-0" data-narrator={live}>
+      {/* Sized by height alone, like the camera's field of view, so the photo
+          and the live scene line up in a panel of any width. */}
+      <picture>
+        <source media="(min-width: 1024px)" srcSet={`${base}login-alto.webp`} />
+        <img
+          src={`${base}login-faixa.webp`}
+          alt=""
+          className={`absolute left-1/2 top-0 h-full w-auto max-w-none -translate-x-1/2 ${live === 'ready' ? 'opacity-0 transition-opacity delay-500 duration-200' : ''}`}
+        />
+      </picture>
+      {(live === 'loading' || live === 'ready') && (
+        <div className={`absolute inset-0 transition-opacity duration-500 ${live === 'ready' ? 'opacity-100' : 'opacity-0'}`}>
+          <Suspense fallback={null}>
+            <LoginNarrator refusals={refusals} onReady={onReady} onError={onError} />
+          </Suspense>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Main page ─────────────────────────────────────────────────────────────────
 export default function LoginPage() {
   const { t }      = useTranslation();
@@ -121,12 +164,14 @@ export default function LoginPage() {
   const [searchParams] = useSearchParams();
   const [expiredNotice, setExpiredNotice] = useState(() => searchParams.get('expired') === '1');
   const [shake, setShake]         = useState(false);
+  const [refusals, setRefusals]   = useState(0);
   const [submitting, setSubmitting] = useState(false);
 
   if (!isLoading && isAuthenticated) return <Navigate to="/stories" replace />;
 
   const triggerShake = () => {
     setShake(true);
+    setRefusals((n) => n + 1);
     setTimeout(() => setShake(false), 500);
   };
 
@@ -181,11 +226,7 @@ export default function LoginPage() {
       {/* The narrator from the landing page, so signing in is still the same
           place. A strip of it on a phone, where the form is what matters. */}
       <div className="relative h-60 overflow-hidden bg-[var(--contar-nanquim)] lg:h-auto">
-        <img
-          src={`${import.meta.env.BASE_URL}landing/palco-alto.webp`}
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover object-top"
-        />
+        <Narrator refusals={refusals} />
         <Link to="/" aria-label="ContAR" className="absolute left-5 top-5 lg:left-10 lg:top-8">
           <img src={`${import.meta.env.BASE_URL}logo/contar-logo-negativo.svg`} alt="ContAR" className="h-8 w-auto" />
         </Link>

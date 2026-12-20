@@ -1,12 +1,10 @@
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { ARPoseRig, createARLipSync, createAvatarGLTFLoader, disposeObject3D } from '../../pages/ar/arShared';
 import { visemeFrameAt } from '../../utils/visemeTrack';
+import { NARRATOR_URL, createDisc, lightNarrator } from './narratorSet';
 import { SHOTS, shotAt, shotPosition, stageOffset } from '../../utils/stageCamera';
 
-const base = import.meta.env.BASE_URL;
-const URUCUM = 0xc8472b;
 const DEG = Math.PI / 180;
 
 /**
@@ -57,21 +55,7 @@ export default function NarratorStage({ progressRef, audioRef, speaking, speech,
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 60);
 
-    // Three-point lighting in the brand's own colours: warm ivory key, ochre
-    // rim that cuts the avatar out of the dark, cool ink fill.
-    const key = new THREE.DirectionalLight(0xfff1dc, 2.4);
-    const rim = new THREE.DirectionalLight(0xffb45c, 3.2);
-    const fill = new THREE.HemisphereLight(0xc9c6ff, 0x3a1a12, 0.55);
-    key.position.set(2.2, 3, 3.2);
-    rim.position.set(-2.6, 2.6, -2.6);
-    scene.add(key, rim, fill);
-    scene.environmentIntensity = 0.55;
-
-    const disc = new THREE.Mesh(
-      new THREE.CircleGeometry(1, 96),
-      // Unlit and outside tone mapping, so it stays exactly the brand's urucum.
-      new THREE.MeshBasicMaterial({ color: URUCUM, toneMapped: false, side: THREE.DoubleSide }),
-    );
+    const disc = createDisc();
     scene.add(disc);
 
     // A soft contact shadow: enough to stand on, without a shadow pass.
@@ -101,14 +85,13 @@ export default function NarratorStage({ progressRef, audioRef, speaking, speech,
       callbacks.current.onReady?.();
       wake();
     };
-    new HDRLoader().load(`${base}brown_photostudio_01.hdr`, (texture) => {
-      if (disposed) { texture.dispose(); return; }
-      texture.mapping = THREE.EquirectangularReflectionMapping;
+    lightNarrator(scene, (texture) => {
+      if (disposed) { texture?.dispose(); return; }
       environment = texture;
       scene.environment = texture;
       lightsIn = true;
       reveal();
-    }, undefined, () => { lightsIn = true; reveal(); });
+    });
 
     const resize = () => {
       const w = host.clientWidth;
@@ -174,10 +157,7 @@ export default function NarratorStage({ progressRef, audioRef, speaking, speech,
     io.observe(host);
     document.addEventListener('visibilitychange', wake);
 
-    // Models are cached for a week (nginx.conf) while the photo is checked on
-    // every visit, so a returning visitor saw the new photo turn into the old
-    // avatar. Raise the number whenever the file changes.
-    createAvatarGLTFLoader().load(`${base}landing/narrador.glb?v=2`, (gltf) => {
+    createAvatarGLTFLoader().load(NARRATOR_URL, (gltf) => {
       if (disposed) { disposeObject3D(gltf.scene); return; }
       const loaded = gltf.scene;
       loaded.traverse((n) => { if (n.isMesh) n.frustumCulled = false; });

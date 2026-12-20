@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/AuthContext';
 import { SPEECH } from '../components/landing/speech';
 import { SHOTS, shotPosition } from '../utils/stageCamera';
-import { isSoftwareWebGL } from '../utils/softwareWebgl';
+import { canRunStage } from '../utils/canRunStage';
 import './landing.css';
 
 // three.js and the avatar stay out of the first download (see App.jsx): the
@@ -35,12 +35,6 @@ const PARTNERS = [
   { logo: 'logo-voxar-labs.png', alt: 'Voxar Labs', href: 'https://www.cin.ufpe.br/~voxarlabs/' },
   { logo: 'landing/logo-upe.webp', alt: 'Universidade de Pernambuco (UPE)', href: 'https://upe.br' },
 ];
-
-/** The stage is worth its download only where it can run and is wanted. */
-function canRunStage() {
-  if (navigator.connection?.saveData) return false;
-  return !isSoftwareWebGL();
-}
 
 function useReducedMotion() {
   const query = '(prefers-reduced-motion: reduce)';

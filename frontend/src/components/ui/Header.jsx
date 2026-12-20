@@ -2,28 +2,20 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
-import useTheme from '../../context/useTheme';
 import HelpModal from './HelpModal';
 import VerifyEmailBanner from './VerifyEmailBanner';
 import Icon from './Icon';
 import HeaderMenu from './HeaderMenu';
+import BrandMark from './BrandMark';
+import ThemeToggle from './ThemeToggle';
 
 /** Top navigation bar with title and language/theme toggles. */
 export default function Header() {
   const { t, i18n } = useTranslation();
   const { isAuthenticated, logout } = useAuth();
-  const { theme, setTheme } = useTheme();
   const location = useLocation();
   const [showHelp, setShowHelp] = useState(false);
   const isActive = (path) => location.pathname === path || location.pathname.startsWith(path + '/');
-  const themeIcon =
-    theme === "dark" ? "moon" : theme === "light" ? "sun" : "monitor";
-  const themeLabel =
-    theme === "dark"
-      ? t("themeDark")
-      : theme === "light"
-        ? t("themeLight")
-        : t("themeSystem");
   const languageLabel =
     {
       pt: t("langPt"),
@@ -31,11 +23,6 @@ export default function Header() {
       es: t("langEs"),
       fr: t("langFr"),
     }[i18n.language] || t("langPt");
-  const cycleTheme = () => {
-    const nextTheme =
-      { system: "light", light: "dark", dark: "system" }[theme] || "system";
-    setTheme(nextTheme);
-  };
 
   // The same destinations the desktop row shows, for the phone menu — kept
   // here so the two can never drift into offering different things.
@@ -54,8 +41,9 @@ export default function Header() {
       <header className="flex items-center justify-between px-4 py-3 bg-gray-900 border-b border-gray-700 shrink-0">
         <Link
           to={isAuthenticated ? "/stories" : "/login"}
-          className="text-white font-bold text-lg tracking-tight"
+          className="flex items-center gap-2 text-white font-bold text-lg tracking-tight"
         >
+          <BrandMark className="w-6 h-6" />
           {t("appTitle")}
         </Link>
         <div className="flex items-center flex-wrap justify-end gap-2">
@@ -94,15 +82,7 @@ export default function Header() {
             <option value="es">🇪🇸 ES</option>
             <option value="fr">🇫🇷 FR</option>
           </select>
-          <button
-            type="button"
-            onClick={cycleTheme}
-            title={themeLabel}
-            aria-label={themeLabel}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-gray-700 text-gray-200 transition-colors hover:bg-gray-600"
-          >
-            <Icon name={themeIcon} className="h-4 w-4" />
-          </button>
+          <ThemeToggle />
           <HeaderMenu items={navItems} />
           <button
             onClick={() => setShowHelp(true)}

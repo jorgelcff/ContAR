@@ -2,25 +2,25 @@
 
 Cores, tipografia e uso do logo da marca ContAR.
 
-## Status: a marca ainda não está no produto
+## Status: a marca está no produto
 
-Vale abrir com isto, porque muda como o resto se lê.
+Os ícones estão ligados (`index.html` carrega `frontend/public/logo/`, favicon
+roxo antigo removido). As fontes carregam pelo Google Fonts e estão aplicadas a
+`body` e títulos. E a paleta está viva: em vez de reescrever componente por
+componente, [`frontend/src/index.css`](frontend/src/index.css) redefine os
+próprios tokens do Tailwind que a interface já usa — `cyan`, `gray`, `slate`,
+`amber`, `red`, `emerald` — apontando cada um para o hue da marca equivalente
+(urucum, nanquim/marfim, ocre, vermelho de erro, mata) e recalculando o chroma
+de cada degrau para manter a mesma fração do máximo daquele hue, de forma que o
+contraste que o Tailwind já tinha calibrado por degrau sobrevive à troca de cor.
+Isso vale tanto para o tema escuro (agora o `:root` padrão, não mais o cyan de
+fábrica) quanto para o remapeamento de tema claro.
 
-Nenhuma cor desta paleta aparece em `frontend/src/`. As fontes não são carregadas.
-Os ícones da marca já estão ligados: `index.html` carrega os arquivos de
-`frontend/public/logo/`, e o favicon roxo antigo foi removido. Isso é a casca —
-a interface por dentro continua sem a marca.
-
-O que a interface usa hoje é um sistema separado, documentado no topo de
-[`frontend/src/index.css`](frontend/src/index.css): ciano como cor primária,
-cinza para neutros, mais vermelho, âmbar e esmeralda para estado. Esse sistema
-está implementado, tem remapeamento de tema claro e é verificado por testes de
-contraste no `e2e/contrast-axe.spec.js`.
-
-Então: **`index.css` descreve o que existe; este arquivo descreve o que se quer.**
-Enquanto os dois coexistirem, nenhum é "fonte única de verdade" — e dizer que é
-só faz alguém confiar no documento errado. A seção [Como adotar](#como-adotar)
-descreve o caminho de um para o outro.
+`index.css` agora é a implementação deste arquivo, não um sistema paralelo.
+Continuam sendo coisas distintas — aqui está o porquê de cada valor, lá está o
+CSS — mas apontam para a mesma marca. Verificado por
+`npx playwright test e2e/contrast-axe.spec.js` (14/14) e `e2e/contrast.spec.js`
+(4/4), ambos os temas.
 
 ## Logo
 
@@ -192,14 +192,19 @@ Na ordem, do mais barato ao mais caro:
    caminhos com a base configurada, então funcionam sob subcaminho.
 2. ~~**Apagar o favicon antigo.**~~ Feito — `public/favicon.svg` não existe
    mais, e nada o referenciava.
-3. **Carregar as fontes** e aplicá-las a `body` e títulos.
-4. **Trocar a paleta.** O caminho mais curto não é reescrever componentes: é
-   remapear no `index.css`, no mesmo lugar onde o tema claro já sobrescreve os
-   tokens do Tailwind — apontar a família `cyan` para o urucum e os neutros para
-   nanquim/marfim. Assim a marca entra sem tocar em nenhum arquivo de componente.
-5. **Rodar `npx playwright test e2e/contrast-axe.spec.js`.** Ele audita WCAG AA
-   completo em todas as páginas, nos dois temas. Uma troca de paleta é exatamente
-   o tipo de mudança que quebra contraste em lugares que ninguém pensou em olhar.
+3. ~~**Carregar as fontes** e aplicá-las a `body` e títulos.~~ Feito.
+4. ~~**Trocar a paleta.**~~ Feito — `index.css` remapeia `cyan`, `gray`, `slate`,
+   `amber`, `red` e `emerald` para os hues da marca, no `:root` escuro (padrão)
+   e no remapeamento de tema claro.
+5. ~~**Rodar `npx playwright test e2e/contrast-axe.spec.js`.**~~ Feito, 14/14 —
+   e `e2e/contrast.spec.js`, 4/4.
 
-Quando o passo 4 terminar, este arquivo passa a descrever o que existe, e a
-seção de status no topo pode sair.
+Restam duas coisas que este documento ainda não cobre e que valem uma passada:
+
+- **`--chart-accent`** ficou fora de propósito (comentário no `index.css`
+  explica por quê — é um hue de dado, não de marca) — não é uma lacuna, é uma
+  decisão já tomada.
+- **`blue`** (usado em alguns componentes) não tem papel na paleta da marca e
+  não foi tocado. Se blue for, na prática, um segundo "info" ao lado do cyan
+  antigo, vale decidir se ele também deveria migrar para um hue da marca, ou se
+  fica como está.

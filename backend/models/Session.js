@@ -1,0 +1,45 @@
+const crypto = require('crypto');
+const mongoose = require('mongoose');
+
+/** Nothing comes after one of these. */
+const FINAL_EVENTS = ['story_completed', 'recording_stopped', 'abandoned'];
+const EVENT_TYPES = [
+  'scene_started', 'scene_completed', 'paused', 'resumed', 'went_back', 'replayed', 'scene_skipped', 'settings',
+  ...FINAL_EVENTS,
+];
+
+const EventSchema = new mongoose.Schema({
+  type: { type: String, enum: EVENT_TYPES, required: true },
+  scene: { type: Number, required: true },
+  // Seconds since the start, never a time of day.
+  t: { type: Number, required: true },
+  settings: { type: mongoose.Schema.Types.Mixed, default: undefined },
+}, { _id: false });
+
+/** One child, one story, one sitting — only ever created under an active Consent. */
+const SessionSchema = new mongoose.Schema({
+  // Not an ObjectId: that carries the second it was made in, which is exactly
+  // what rounding startedAt to the hour is there to leave out.
+  _id: { type: String, default: () => crypto.randomUUID() },
+  ownerId: { type: String, required: true },
+  storyId: { type: String, required: true },
+  participantCode: { type: String, required: true },
+  consentId: { type: String, required: true, index: true },
+  mode: { type: String, enum: ['browser', 'ar'], required: true },
+  appVersion: { type: String, default: '' },
+  startedAt: { type: Date, required: true },
+  // startedAt plus how long it lasted, so it is as approximate as the start.
+  endedAt: { type: Date, required: true },
+  events: { type: [EventSchema], default: [] },
+  expiresAt: { type: Date, required: true },
+});
+
+SessionSchema.index({ ownerId: 1, storyId: 1, startedAt: -1 });
+SessionSchema.index({ ownerId: 1, participantCode: 1 });
+// Mongo deletes them by itself: a retention promise that needs someone to
+// remember to run a script is not one.
+SessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
+module.exports = mongoose.model('Session', SessionSchema);
+module.exports.EVENT_TYPES = EVENT_TYPES;
+module.exports.FINAL_EVENTS = FINAL_EVENTS;

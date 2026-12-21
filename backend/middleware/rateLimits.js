@@ -58,4 +58,14 @@ function perAccountLimiter(defaultMax, envVar, windowMs = WINDOW_MS) {
   });
 }
 
-module.exports = { readLimiter, writeLimiter, perAccountLimiter, WINDOW_MS };
+/** For what has no account to count by and must not be guessed at. */
+function perAddressLimiter(defaultMax, envVar) {
+  return rateLimit({
+    windowMs: WINDOW_MS,
+    limit: Number(process.env[envVar]) || defaultMax,
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
+}
+
+module.exports = { readLimiter, writeLimiter, perAccountLimiter, perAddressLimiter, WINDOW_MS };

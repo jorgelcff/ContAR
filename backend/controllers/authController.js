@@ -5,6 +5,9 @@ const mongoose = require('mongoose');
 const User = require('../models/User');
 const Scene = require('../models/Scene');
 const Story = require('../models/Story');
+const Session = require('../models/Session');
+const Consent = require('../models/Consent');
+const DataAccess = require('../models/DataAccess');
 const { getAuthSecret } = require('../config/auth');
 const { verificationEmail, passwordResetEmail } = require('../emails/templates');
 const { sendMail, emailConfigured } = require('../emails/send');
@@ -376,13 +379,19 @@ async function deleteAccount(req, res) {
     const ownerId = String(user._id);
     // Content first: an account removed before its rows would leave them
     // ownerless and no longer reachable by owner.
+    //
+    // Consents before sessions: a story still playing asks for one on every
+    // send, and must not write another session after they were erased.
+    await Consent.deleteMany({ ownerId });
     const [scenes, stories] = await Promise.all([
       Scene.deleteMany({ ownerId }),
       Story.deleteMany({ ownerId }),
+      Session.deleteMany({ ownerId }),
+      DataAccess.deleteMany({ ownerId }),
     ]);
     await User.deleteOne({ _id: user._id });
 
-    console.log(`[Account] Conta removida: ${user.email} (${scenes.deletedCount} cenas, ${stories.deletedCount} histórias)`);
+    console.log(`[Account] Conta removida (${scenes.deletedCount} cenas, ${stories.deletedCount} histórias)`);
     return res.json({
       deleted: true,
       scenes: scenes.deletedCount,

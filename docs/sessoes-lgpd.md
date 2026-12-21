@@ -1,6 +1,6 @@
 # Sessões de uso com consentimento: desenho de privacidade
 
-**Situação:** proposta para revisão (21/12/2026). Nenhum código foi escrito. As decisões em aberto estão na [seção 9](#9-decisões-para-aprovar).
+**Situação:** desenho aprovado em 21/12/2026, com as recomendações da [seção 9](#9-decisões), e implementado na branch `feat/sessoes-lgpd`. **A coleta ainda não está liberada:** faltam as decisões 2 e 3.
 
 Este documento foi feito a partir do texto das leis, mas não substitui a revisão do Comitê de Ética em Pesquisa (CEP) nem do encarregado de dados da UFPE.
 
@@ -170,7 +170,7 @@ A tela oferece duas opções: **parar e apagar tudo** (já marcada) ou **só par
 | Quem é a criança | Sabe por fora do sistema | Sabe | Não | Não |
 
 - Quem pede uma sessão alheia recebe a mesma resposta de "não existe".
-- Os dados ficam no **MongoDB Atlas, região São Paulo** (conferido em 21/12/2026). O servidor do site é da Hostinger; falta confirmar o país. Se for fora do Brasil, o termo precisa informar.
+- Os dados ficam no **MongoDB Atlas, região São Paulo**, e o servidor do site, da Hostinger, também fica em São Paulo (conferidos em 21/12/2026). Se um deles mudar de país, o termo precisa informar.
 - Sessões não passam por Cloudinary, Azure, OpenAI ou Avaturn.
 
 ## 8. Riscos e proteções
@@ -181,17 +181,19 @@ A tela oferece duas opções: **parar e apagar tudo** (já marcada) ou **só par
 | Vazamento do banco | Nome cifrado, chave fora do banco, prazo curto de guarda |
 | Conta do dono invadida | Só códigos nas sessões e nas exportações |
 | Gravar sem autorização | O servidor recusa sessão ou evento sem consentimento ativo; há teste para isso |
-| Criança usando o aparelho com a conta do dono aberta | Durante a sessão, a tela não dá acesso ao editor nem à lista de participantes |
+| Criança usando o aparelho com a conta do dono aberta | Durante a sessão, os links para o editor, a conta e a lista somem da tela da história. Não é um bloqueio: o botão de sair da RA e o endereço do navegador continuam ali, então quem conduz deve ficar por perto |
 | Eventos esquecidos no aparelho | Ficam só na memória. Sem internet, perde-se o trecho, em vez de guardá-lo no aparelho |
 | Qualquer conta coletar dados de crianças sem preparo | Recurso liberado conta por conta (decisão 1) |
 
 **Se houver vazamento** com risco relevante: comunicar à ANPD e aos responsáveis em até 3 dias úteis (Resolução CD/ANPD nº 15/2024). Quem aciona e com qual contato precisa estar definido antes da primeira coleta.
 
-**Também será preciso na Etapa B:** atualizar a página de Privacidade, que hoje diz que nada além de conta e criações é guardado e que nada expira sozinho.
+A página de Privacidade foi atualizada com as sessões registradas.
 
 **Fora do código, antes da coleta:** um relatório de impacto (RIPD) curto, com base nesta seção, e verificar com a UFPE as obrigações do ECA Digital (Lei 15.211/2025, em vigor desde 17/03/2026). Não consegui consultar o texto oficial dessa lei.
 
-## 9. Decisões para aprovar
+## 9. Decisões
+
+Aprovadas em 21/12/2026: 1, 4, 5, 6, 7 e 8, como recomendado. Em aberto: 2 e 3.
 
 | # | Decisão | Recomendação |
 |---|---|---|
@@ -204,9 +206,17 @@ A tela oferece duas opções: **parar e apagar tudo** (já marcada) ou **só par
 | 7 | Guardar o nome do responsável no sistema? | Sim, cifrado. Alternativa mais protetora: só em papel, com uma referência no sistema |
 | 8 | Página do responsável com código próprio? | Sim. É um acréscimo ao seu pedido, para a retirada não depender de quem coleta |
 
-As decisões 1, 4, 5, 6, 7 e 8 definem a Etapa B. A 2 e a 3 não impedem o código, mas **impedem a coleta**.
+As decisões 2 e 3 não impediram o código, mas **impedem a coleta**.
 
-## 10. Fontes
+## 10. Como ligar
+
+O recurso vem desligado. Para ligar, no `backend/.env` do servidor:
+- `SESSION_RECORDING_EMAILS`: contas liberadas, separadas por vírgula. Só liste contas que já existem.
+- `CONSENT_SECRET`: 32 caracteres ou mais (ex.: `openssl rand -hex 32`). Cifra o nome do responsável. **Guarde uma cópia fora do servidor:** se ela se perder, os nomes ficam ilegíveis e os códigos dos responsáveis param de funcionar.
+
+O texto do termo fica em `backend/consent/terms.js`. Uma versão publicada nunca é editada: mudança de texto é versão nova, e o registro só volta depois de novo aceite.
+
+## 11. Fontes
 
 - [LGPD, Lei 13.709/2018, texto atualizado](https://www2.camara.leg.br/legin/fed/lei/2018/lei-13709-14-agosto-2018-787077-normaatualizada-pl.html): arts. 8º, 11, 12, 13, 14 e 16
 - [Lei 14.874/2024, pesquisa com seres humanos](https://www2.camara.leg.br/legin/fed/lei/2024/lei-14874-28-maio-2024-795693-normaatualizada-pl.html): arts. 2º, 6º e 51

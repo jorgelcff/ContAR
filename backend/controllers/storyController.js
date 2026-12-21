@@ -1,5 +1,7 @@
 const { v4: uuidv4 } = require('uuid');
 const Story = require('../models/Story');
+const Session = require('../models/Session');
+const { note } = require('../utils/sessionRetention');
 const Scene = require('../models/Scene');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -281,6 +283,8 @@ async function deleteStory(req, res) {
 
     const result = await Story.deleteOne({ storyId, ownerId });
     if (result.deletedCount === 0) return res.status(404).json({ error: 'Story not found or not yours' });
+    const { deletedCount: sessions } = await Session.deleteMany({ storyId, ownerId });
+    if (sessions) await note(ownerId, 'owner', 'erase', sessions);
     return res.json({ deleted: true });
   } catch (err) {
     console.error('deleteStory error:', err);

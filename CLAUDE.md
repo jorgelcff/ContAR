@@ -90,6 +90,11 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
 - **AR**: `pages/ARPage.jsx` (superfície/WebXR), `pages/ar/PseudoARScene.jsx`
   (AR Rápida). AR de marcador desligado em `utils/features.js`.
 - **Vozes**: `utils/ttsVoices.js`, gerado do catálogo real da Azure (região eastus).
+- **Sessões registradas** (LGPD, crianças): leia `docs/sessoes-lgpd.md` antes de
+  mexer. Desligado sem `SESSION_RECORDING_EMAILS` e `CONSENT_SECRET`. O player
+  avisa `store/useRecording.js`, que ignora tudo se não foi armado; o visitante
+  comum nunca é registrado. Nenhum campo novo sem motivo no documento; mudar o
+  termo (`backend/consent/terms.js`) é criar versão, nunca editar a publicada.
 - **Autosave**: tenta de novo sozinho em erro passageiro; rascunho local em
   `utils/sceneDraft.js`.
 

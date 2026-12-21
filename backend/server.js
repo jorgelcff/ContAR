@@ -5,6 +5,7 @@ const { getAuthSecret } = require('./config/auth');
 getAuthSecret(); // fail fast in production if AUTH_JWT_SECRET is missing/insecure
 
 const app = require('./app');
+const { scheduleSweep } = require('./utils/sessionRetention');
 
 const PORT = process.env.PORT || 3001;
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/avaturn3d';
@@ -12,7 +13,10 @@ const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/avatur
 // Connect to MongoDB — server starts regardless of DB availability
 mongoose
   .connect(MONGODB_URI)
-  .then(() => console.log('Connected to MongoDB'))
+  .then(() => {
+    console.log('Connected to MongoDB');
+    scheduleSweep();
+  })
   .catch((err) =>
     console.warn('MongoDB connection failed (running without DB):', err.message)
   );

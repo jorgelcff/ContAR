@@ -10,6 +10,7 @@ const ttsRoutes = require('./routes/ttsRoutes');
 const mediaRoutes = require('./routes/mediaRoutes');
 const boneMapRoutes = require('./routes/boneMapRoutes');
 const statsRoutes = require('./routes/statsRoutes');
+const { sessionRoutes, consentRoutes, guardianRoutes } = require('./routes/sessionRoutes');
 
 const app = express();
 const TRUST_PROXY = process.env.TRUST_PROXY || '1';
@@ -48,9 +49,21 @@ app.use('/api/tts', ttsRoutes);
 app.use('/api/media', mediaRoutes);
 app.use('/api/bones', boneMapRoutes);
 app.use('/api/stats', statsRoutes);
+app.use('/api/sessions', sessionRoutes);
+app.use('/api/consents', consentRoutes);
+app.use('/api/guardian', guardianRoutes);
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
+
+// Whatever a handler did not catch itself: the reason stays in the log, and the
+// caller gets JSON like everywhere else instead of Express's HTML page.
+app.use('/api', (err, _req, res, next) => {
+  if (res.headersSent) return next(err);
+  const status = err.status || 500;
+  if (status >= 500) console.error('unhandled error:', err.message);
+  return res.status(status).json({ error: status >= 500 ? 'Something went wrong' : err.message });
+});
 
 module.exports = app;

@@ -47,6 +47,9 @@ process.env.ELEVENLABS_API_KEY = '';
 // Which leaves no mailbox to click a confirmation link in, and publishing now
 // requires a confirmed account. Opt-in, and only ever set here.
 process.env.AUTO_VERIFY_EMAIL = '1';
+// Recorded sessions: any of these throwaway accounts may, with a throwaway key.
+process.env.CONSENT_SECRET = 'e2e_only_consent_secret_do_not_use_in_prod';
+process.env.SESSION_RECORDING_EMAILS = '*';
 
 const app = require('../app');
 

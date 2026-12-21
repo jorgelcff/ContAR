@@ -2,7 +2,7 @@ const { test, expect, registerUser } = require('./fixtures');
 const { API_BASE } = require('./config');
 
 /** A published story of silent, timed scenes. */
-async function publishStory(request, texts, { seconds = 4, displayMode = 'bubble' } = {}) {
+async function publishStory(request, texts, { seconds = 4, displayMode = 'bubble', note = '' } = {}) {
   const user = await registerUser(request);
   const headers = { Authorization: `Bearer ${user.token}` };
   const scenes = [];
@@ -17,7 +17,7 @@ async function publishStory(request, texts, { seconds = 4, displayMode = 'bubble
         },
       },
     });
-    scenes.push({ sceneId: (await res.json()).sceneId, order, durationSeconds: seconds, advanceOn: 'time' });
+    scenes.push({ sceneId: (await res.json()).sceneId, order, durationSeconds: seconds, advanceOn: 'time', transitionText: note });
   }
   const story = await request.post(`${API_BASE}/api/story`, {
     headers, data: { metadata: { title: 'História tranquila' }, scenes },
@@ -82,11 +82,11 @@ test.describe('Viewing settings', () => {
     await expect(goOn).toBeFocused({ timeout: 40_000 });
     await page.waitForTimeout(6000);
     await page.locator('canvas').first().click({ position: { x: 30, y: 300 } });
-    await expect(page.getByText(/^1\/2$/)).toBeVisible();
+    await expect(page.getByText('Cena 1 de 2', { exact: true })).toBeVisible();
 
     await goOn.focus();
     await page.keyboard.press('Space');
-    await expect(page.getByText(/^2\/2$/)).toBeVisible();
+    await expect(page.getByText('Cena 2 de 2', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Terminar a história' })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText(/^fim$/i)).toHaveCount(0);
     await page.getByRole('button', { name: 'Terminar a história' }).click();
@@ -103,5 +103,22 @@ test.describe('Viewing settings', () => {
     await expect(calm).toBeChecked();
     await calm.click();
     await expect(page.locator('.palco-calmo')).toHaveCount(0);
+  });
+});
+
+test.describe('Knowing what comes next', () => {
+  test('the scenes are counted and can be gone to, and the note is read between them', async ({ page, request }) => {
+    test.setTimeout(90_000);
+    await page.goto(await publishStory(request, ['Primeira', 'Segunda', 'Terceira'], { note: 'Agora vamos para a escola' }));
+    await start(page);
+    await expect(page.getByText('Cena 1 de 3', { exact: true })).toBeVisible();
+    await expect(page.getByText('Agora vamos para a escola')).toBeVisible({ timeout: 30_000 });
+    // By itself, once there has been time to read it.
+    await expect(page.getByText('Cena 2 de 3', { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('Agora vamos para a escola')).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Cena 3 de 3' }).click();
+    await expect(page.getByText('Cena 3 de 3', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Cena 3 de 3' })).toHaveAttribute('aria-current', 'step');
   });
 });

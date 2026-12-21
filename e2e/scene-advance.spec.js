@@ -74,7 +74,7 @@ test.describe('When a scene gives way to the next', () => {
     await page.waitForTimeout(2000);
     // The narration text is drawn into the canvas, so the scene counter is
     // the readable signal for where playback is.
-    await expect(page.getByText(/^1\/2$/)).toBeVisible();
+    await expect(page.getByText('Cena 1 de 2', { exact: true })).toBeVisible();
   });
 
   test('a story saved before this existed now waits for its narration too', async ({ page, request }) => {
@@ -90,7 +90,7 @@ test.describe('When a scene gives way to the next', () => {
     await page.getByRole('button', { name: /começar|iniciar|start/i }).first().click();
 
     await page.waitForTimeout(2000);
-    await expect(page.getByText(/^1\/2$/)).toBeVisible();
+    await expect(page.getByText('Cena 1 de 2', { exact: true })).toBeVisible();
   });
 
   test('a scene left on the clock still advances on its seconds', async ({ page, request }) => {
@@ -102,7 +102,7 @@ test.describe('When a scene gives way to the next', () => {
     await page.goto(`/story/${storyId}`);
     await page.getByRole('button', { name: /começar|iniciar|start/i }).first().click();
 
-    await expect(page.getByText(/^2\/2$/)).toBeVisible({ timeout: 8000 });
+    await expect(page.getByText('Cena 2 de 2', { exact: true })).toBeVisible({ timeout: 8000 });
   });
 
   test('a narration that never loads does not strand the story', async ({ page, request }) => {
@@ -115,6 +115,6 @@ test.describe('When a scene gives way to the next', () => {
     await page.goto(`/story/${storyId}`);
     await page.getByRole('button', { name: /começar|iniciar|start/i }).first().click();
 
-    await expect(page.getByText(/^2\/2$/)).toBeVisible({ timeout: 25000 });
+    await expect(page.getByText('Cena 2 de 2', { exact: true })).toBeVisible({ timeout: 25000 });
   });
 });

@@ -41,12 +41,18 @@
   font-size: 0.8125rem; font-weight: 600; white-space: nowrap; color: var(--color-amber-300);
 }
 
-.andamento {
-  position: absolute; inset: 0.75rem 0.75rem auto; z-index: 20;
-  display: flex; gap: 0.3rem; pointer-events: none;
+.passos-palco { position: absolute; inset: 0.6rem 0.75rem auto; z-index: 20; }
+@media (min-width: 768px) {
+  .passos-palco:not(.passos-finos) { display: flex; align-items: center; gap: 1rem; }
+  .passos-palco:not(.passos-finos) p { flex: none; }
+  .passos-palco ol { flex: 1; margin: 0; }
 }
-.andamento i { flex: 1; height: 3px; border-radius: 3px; overflow: hidden; background: rgb(255 255 255 / 0.28); }
-.andamento b { display: block; height: 100%; background: #fff; transform-origin: left; transition: transform 60ms linear; }
+/* The note takes the stage over, and leaves the scenes above it in sight. */
+.passagem-palco {
+  position: absolute; inset: 0; z-index: 15; justify-content: center; padding: 7rem 1.5rem;
+  background: rgb(27 26 46 / 0.92); color: #fff; animation: passagem 400ms ease-out;
+}
+@keyframes passagem { from { opacity: 0; } }
 
 @media (max-width: 899px), (orientation: portrait) {
   /* The narrator stands above; the words sit on ink so they never fight. */

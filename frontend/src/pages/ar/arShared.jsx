@@ -5,6 +5,7 @@ import { useCalm, useViewerPrefs } from '../../store/useViewerPrefs';
 import { calmPreset, captionMode } from '../../utils/viewerPrefs';
 import PlayerSettings from '../../components/player/PlayerSettings';
 import PlayerPrompt from '../../components/player/PlayerPrompt';
+import SceneSteps from '../../components/player/SceneSteps';
 import i18n from '../../i18n';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -365,21 +366,10 @@ export function StoryOverlay({ story, storyId, compact = false, onStart, contain
 
   return (
     <div className={`pointer-events-auto ${compact ? 'absolute top-16 left-3 right-3 z-25' : ''} rounded-xl border border-white/10 bg-gray-900/80 px-3 py-2.5 backdrop-blur-sm`}>
-      <div className="flex items-center justify-between mb-1.5">
-        <p className="text-xs text-cyan-300 font-medium truncate max-w-[75%]">
-          {story.narration.text
-            ? `"${story.narration.text.slice(0, 55)}…"`
-            : story.story?.metadata?.title}
-        </p>
-        <p className="text-xs text-gray-500 shrink-0 ml-2">{story.index + 1}/{story.scenes.length}</p>
-      </div>
-      <div className="h-1 bg-gray-700 rounded-full overflow-hidden mb-2">
-        <div
-          className="h-full bg-cyan-400 transition-all duration-300"
-          style={{ width: `${((story.index) / Math.max(1, story.scenes.length - 1)) * 100}%` }}
-        />
-      </div>
+      <SceneSteps playback={story} className="passos-ar" />
       <div className="flex items-center gap-2">
+        {/* Deciding takes the transport's place: below it, it would cover the face. */}
+        {story.isWaiting && !story.transitionNote ? <PlayerPrompt playback={story} inRow className="flex-1" /> : <>
         <button onClick={story.prev} aria-label={t('viewerPrev')} disabled={story.index === 0}
           className="flex-1 py-1.5 flex items-center justify-center rounded-lg bg-gray-700 hover:bg-gray-600 text-xs text-white disabled:opacity-40">
           <Icon name="skip-back" className="w-4 h-4" />
@@ -392,9 +382,10 @@ export function StoryOverlay({ story, storyId, compact = false, onStart, contain
           className="flex-1 py-1.5 flex items-center justify-center rounded-lg bg-gray-700 hover:bg-gray-600 text-xs text-white disabled:opacity-40">
           <Icon name="skip-forward" className="w-4 h-4" />
         </button>
+        </>}
         <PlayerSettings container={container} />
       </div>
-      <PlayerPrompt playback={story} inRow className="mt-3" />
+      {story.transitionNote && <PlayerPrompt playback={story} className="mt-3" />}
     </div>
   );
 }

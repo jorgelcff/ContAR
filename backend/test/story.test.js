@@ -63,6 +63,32 @@ describe('GET /api/story/:id (private)', () => {
 });
 
 describe('GET /api/story/public/:id', () => {
+  it('says which of the owner\'s scenes have a cover, and nothing about anyone else\'s', async () => {
+    const owner = await createAuthedUser();
+    const stranger = await createAuthedUser();
+    const sceneBy = async (user, withCover) => {
+      const { body } = await request(app).post('/api/scene').set('Authorization', user.authHeader)
+        .send({ metadata: { title: 'Cena' }, content: {} });
+      if (withCover) {
+        const put = await request(app).put(`/api/scene/${body.sceneId}/thumbnail`)
+          .set('Authorization', user.authHeader)
+          .send({ image: `data:image/webp;base64,${Buffer.from('RIFF0000WEBPVP8 ').toString('base64')}` });
+        expect(put.status).toBe(200);
+      }
+      return body.sceneId;
+    };
+    const ids = [await sceneBy(owner, true), await sceneBy(owner, false), await sceneBy(stranger, true)];
+    const created = await request(app).post('/api/story').set('Authorization', owner.authHeader)
+      .send({ metadata: { title: 'S' }, scenes: ids.map((sceneId, order) => ({ sceneId, order, transitionText: 'E então' })) });
+    await request(app).put(`/api/story/${created.body.storyId}/publish`)
+      .set('Authorization', owner.authHeader).send({ isPublic: true });
+
+    const { body } = await request(app).get(`/api/story/public/${created.body.storyId}`);
+    expect(body.scenes.map((s) => s.sceneId)).toEqual(ids);
+    expect(body.scenes.map((s) => Boolean(s.thumbnailAt))).toEqual([true, false, false]);
+    expect(body.scenes[0].transitionText).toBe('E então');
+  });
+
   it('returns 404 for a saved story that has not been published yet', async () => {
     const user = await createAuthedUser();
     const created = await request(app)

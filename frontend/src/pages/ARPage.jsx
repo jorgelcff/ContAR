@@ -18,6 +18,7 @@ import { useCalm, useViewerPrefs } from '../store/useViewerPrefs';
 import { calmPreset, captionMode } from '../utils/viewerPrefs';
 import PlayerSettings from '../components/player/PlayerSettings';
 import PlayerPrompt from '../components/player/PlayerPrompt';
+import SceneSteps from '../components/player/SceneSteps';
 import { createNarrationMouth } from '../utils/narrationMouth';
 import PseudoARScene from './ar/PseudoARScene';
 import {
@@ -1265,7 +1266,7 @@ function ThreeJsFallbackScene({ modelUrl, storyId, language = '', narrativeAudio
   });
   const {
     story: storyMeta, scenes, index, currentScene, narration, hasStarted, isPlaying,
-    start, next, prev, togglePlay,
+    start, next, prev, togglePlay, isWaiting, transitionNote,
   } = playback;
   const calm = useCalm();
   const { motionRate, captions } = useViewerPrefs();
@@ -1366,14 +1367,10 @@ function ThreeJsFallbackScene({ modelUrl, storyId, language = '', narrativeAudio
       {/* Story controls */}
       {storyId && hasStarted && (
         <div className="shrink-0 border-t border-gray-800 bg-gray-900/95 px-4 py-3">
-          <div className="flex items-center justify-between mb-2">
-            <p className="text-xs text-cyan-300 truncate max-w-[70%]">{speechText.slice(0, 60) || storyMeta?.metadata?.title}</p>
-            <p className="text-xs text-gray-500">{index + 1}/{scenes.length}</p>
-          </div>
-          <div className="h-1 bg-gray-700 rounded-full overflow-hidden mb-2">
-            <div className="h-full bg-cyan-400" style={{ width: `${(index / Math.max(1, scenes.length - 1)) * 100}%` }} />
-          </div>
+          <SceneSteps playback={playback} className="passos-ar" />
           <div className="flex items-center gap-2">
+            {/* Deciding takes the transport's place: below it, it would cover the face. */}
+            {isWaiting && !transitionNote ? <PlayerPrompt playback={playback} inRow className="flex-1" /> : <>
             <button onClick={prev} aria-label={t('viewerPrev')} disabled={index === 0}
               className="flex-1 py-2 flex items-center justify-center rounded-lg bg-gray-700 text-xs text-white disabled:opacity-40">
               <Icon name="skip-back" className="w-4 h-4" />
@@ -1386,9 +1383,10 @@ function ThreeJsFallbackScene({ modelUrl, storyId, language = '', narrativeAudio
               className="flex-1 py-2 flex items-center justify-center rounded-lg bg-gray-700 text-xs text-white disabled:opacity-40">
               <Icon name="skip-forward" className="w-4 h-4" />
             </button>
+            </>}
             <PlayerSettings />
           </div>
-          <PlayerPrompt playback={playback} inRow className="mt-3" />
+          {transitionNote && <PlayerPrompt playback={playback} className="mt-3" />}
         </div>
       )}
 

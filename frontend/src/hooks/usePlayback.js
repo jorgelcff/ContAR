@@ -4,7 +4,7 @@ import i18n from '../i18n';
 import { getPublicStory, getScene } from '../api/sceneApi';
 import { preloadPresets } from '../utils/animationLibrary';
 import { baseLanguage, narrationLanguages, pickNarration } from '../utils/narration';
-import { ADVANCE_ON_NARRATION, normalizeAdvanceOn, sceneAdvanceMs } from '../utils/sceneAdvance';
+import { ADVANCE_ON_NARRATION, normalizeAdvanceOn, readingSeconds, sceneAdvanceMs } from '../utils/sceneAdvance';
 import { classifyViewerError } from '../utils/viewerError';
 import { useViewerPrefs } from '../store/useViewerPrefs';
 
@@ -45,7 +45,8 @@ export default function usePlayback(storyId, {
   const [hasStarted, setHasStarted] = useState(false); // needs a tap first
   const [isPlaying, setIsPlaying] = useState(false);
   const [hasFinished, setHasFinished] = useState(false);
-  // The scene is over and it is the visitor who says when to go on.
+  // The scene is over and the next has not begun: there is a note to read in
+  // between, or it is the visitor who says when to go on.
   const [isWaiting, setIsWaiting] = useState(false);
   const { speechRate, volume, muted, manualAdvance } = useViewerPrefs();
   const [progress, setProgress] = useState(0);
@@ -126,6 +127,8 @@ export default function usePlayback(storyId, {
     setIndex(target);
   };
   const isLastScene = index >= scenes.length - 1;
+  // The author's note between this scene and the next.
+  const transitionNote = isLastScene ? '' : String(entry?.transitionText || '').trim();
   const finish = () => {
     elapsedRef.current = 0;
     setProgress(100);
@@ -138,7 +141,7 @@ export default function usePlayback(storyId, {
   const prev = () => goTo(index - 1);
 
   const endScene = () => {
-    if (manualAdvance) {
+    if (manualAdvance || transitionNote) {
       elapsedRef.current = 0;
       setProgress(100);
       setIsPlaying(false);
@@ -146,6 +149,15 @@ export default function usePlayback(storyId, {
     } else if (isLastScene) finish();
     else goTo(index + 1);
   };
+
+  // A note goes by itself once there has been time to read it, unless this
+  // visitor is the one who decides.
+  useEffect(() => {
+    if (!isWaiting || manualAdvance) return undefined;
+    const timer = setTimeout(next, ((readingSeconds(transitionNote) + 1) * 1000) / Math.min(1, speechRate));
+    return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isWaiting, manualAdvance, transitionNote, speechRate]);
 
   // ── The narration ─────────────────────────────────────────────
   // Loaded as soon as the scene is known, played only once it is ready.
@@ -292,7 +304,8 @@ export default function usePlayback(storyId, {
     reload: () => setReloadKey((key) => key + 1),
     index, currentScene, ready, progress,
     hasStarted, isPlaying, isWaiting, hasFinished, isLastScene,
-    start, restart, next, prev, togglePlay,
+    start, restart, next, prev, goTo, togglePlay,
+    transitionNote: isWaiting ? transitionNote : '',
     narration, narrationLanguage, setNarrationLanguage, offeredLanguages, needsLanguageChoice,
   };
 }

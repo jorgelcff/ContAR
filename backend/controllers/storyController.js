@@ -197,7 +197,16 @@ async function getPublicStory(req, res) {
       ).catch((err) => console.error('view count failed:', err.message));
     }
 
-    const { ownerId: _ownerId, ...publicStory } = story.toObject();
+    const { ownerId, ...publicStory } = story.toObject();
+    // Which scenes have a cover, for the player's thumbnails. The owner's own
+    // scenes only: a story may list any id, and this must not say whether
+    // someone else's draft exists. A story without pictures still plays, so a
+    // failure here is not one.
+    const photographed = await Scene.find({
+      ownerId, sceneId: { $in: publicStory.scenes.map((s) => s.sceneId) }, thumbnailAt: { $ne: null },
+    }).select('sceneId thumbnailAt').lean().catch(() => []);
+    const takenAt = new Map(photographed.map((s) => [s.sceneId, s.thumbnailAt]));
+    publicStory.scenes = publicStory.scenes.map((s) => ({ ...s, thumbnailAt: takenAt.get(s.sceneId) || null }));
     return res.json(publicStory);
   } catch (err) {
     console.error('getPublicStory error:', err);

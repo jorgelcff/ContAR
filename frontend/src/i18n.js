@@ -894,6 +894,8 @@ const en = {
   playerNextScene: "Next scene",
   playerFinish: "Finish the story",
   playerHearAgain: "Hear it again",
+  playerScenes: "Scenes of the story",
+  playerSceneOf: "Scene {{current}} of {{total}}",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1775,6 +1777,8 @@ const pt = {
   playerNextScene: "Próxima cena",
   playerFinish: "Terminar a história",
   playerHearAgain: "Ouvir de novo",
+  playerScenes: "Cenas da história",
+  playerSceneOf: "Cena {{current}} de {{total}}",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2552,6 +2556,8 @@ const es = {
   playerNextScene: "Siguiente escena",
   playerFinish: "Terminar la historia",
   playerHearAgain: "Escuchar otra vez",
+  playerScenes: "Escenas de la historia",
+  playerSceneOf: "Escena {{current}} de {{total}}",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -3329,6 +3335,8 @@ const fr = {
   playerNextScene: "Scène suivante",
   playerFinish: "Terminer l'histoire",
   playerHearAgain: "Réécouter",
+  playerScenes: "Scènes de l'histoire",
+  playerSceneOf: "Scène {{current}} sur {{total}}",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

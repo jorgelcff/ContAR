@@ -15,6 +15,7 @@ import { useCalm, useViewerPrefs } from '../store/useViewerPrefs';
 import { calmPreset, captionMode } from '../utils/viewerPrefs';
 import PlayerSettings from '../components/player/PlayerSettings';
 import PlayerPrompt from '../components/player/PlayerPrompt';
+import SceneSteps from '../components/player/SceneSteps';
 import { stripEmojis, linkifyText } from '../utils/text';
 import './viewer.css';
 
@@ -53,7 +54,7 @@ export default function StoryViewerPage() {
   });
   const {
     story, scenes: storyScenes, loading, error, reload,
-    index, currentScene: sceneData, ready: avatarSettled, progress: sceneProgress,
+    index, currentScene: sceneData, ready: avatarSettled, transitionNote,
     hasStarted, isPlaying, isWaiting, hasFinished,
     start, restart, next, prev, togglePlay,
     narration, setNarrationLanguage, offeredLanguages, needsLanguageChoice,
@@ -246,9 +247,6 @@ export default function StoryViewerPage() {
                 className="grid h-11 w-11 place-items-center rounded-full text-gray-200 hover:bg-gray-700 disabled:opacity-40">
                 <Icon name="skip-forward" className="h-5 w-5" />
               </button>
-              <span className="min-w-10 text-center tabular-nums text-gray-300">
-                {storyScenes.length ? `${index + 1}/${storyScenes.length}` : '0/0'}
-              </span>
               <label className="ml-2 flex items-center gap-2 text-gray-300">
                 {t('scale')}
                 <input type="range" min="0.6" max="1.4" step="0.01" value={scale}
@@ -339,24 +337,14 @@ export default function StoryViewerPage() {
               </div>
             )}
 
-            {/* One mark per scene: how far along the story is, and how much is
-                left, without a percentage nobody asked for. */}
-            {!opening && (
-              <div className="andamento" aria-hidden="true">
-                {storyScenes.map((scene, i) => (
-                  <i key={`${scene.sceneId}-${i}`}>
-                    <b style={{ transform: `scaleX(${i < index ? 1 : i === index ? sceneProgress / 100 : 0})` }} />
-                  </i>
-                ))}
-              </div>
-            )}
+            {!opening && <SceneSteps playback={playback} slim={fullscreen} className="passos-palco" />}
 
-            <PlayerPrompt playback={playback} className={`decisao-palco ${fullscreen ? '' : 'decisao-larga'}`} />
+            <PlayerPrompt playback={playback} className={transitionNote ? 'passagem-palco' : `decisao-palco ${fullscreen ? '' : 'decisao-larga'}`} />
 
             {/* Fullscreen toggle */}
             {!opening && <button
               onClick={(e) => { e.stopPropagation(); setFullscreen((v) => !v); }}
-              className="md:hidden absolute top-5 right-3 z-30 rounded-full bg-gray-900/60 border border-white/20 w-10 h-10 flex items-center justify-center text-white text-lg backdrop-blur-sm active:bg-gray-900/80"
+              className="md:hidden absolute top-2 right-3 z-30 rounded-full bg-gray-900/60 border border-white/20 w-10 h-10 flex items-center justify-center text-white text-lg backdrop-blur-sm active:bg-gray-900/80"
               aria-label={fullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
             >
               {fullscreen
@@ -372,7 +360,7 @@ export default function StoryViewerPage() {
               {/* No scene counter here: the marks over the canvas already say it. */}
               <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm">
                 <PlayerSettings className="justify-self-start" />
-                {isWaiting ? (
+                {isWaiting && !transitionNote ? (
                   <PlayerPrompt playback={playback} inRow className="col-span-2" />
                 ) : <>
                 <div className="col-start-2 flex items-center gap-3">

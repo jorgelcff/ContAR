@@ -21,8 +21,8 @@ function fakeVoice(over = {}) {
 /** Mounts a story of these scenes; `set` changes the host's side of the deal. */
 async function mount(scenes, options = {}) {
   getPublicStory.mockResolvedValue({
-    scenes: scenes.map(({ sceneId, advanceOn, durationSeconds }, order) => (
-      { sceneId: sceneId || `s${order}`, order, advanceOn, durationSeconds }
+    scenes: scenes.map(({ sceneId, advanceOn, durationSeconds, transitionText }, order) => (
+      { sceneId: sceneId || `s${order}`, order, advanceOn, durationSeconds, transitionText }
     )),
   });
   getScene.mockImplementation(async (id) => {
@@ -171,6 +171,42 @@ describe('usePlayback', () => {
     await act(async () => { view.result.current.reload(); await vi.advanceTimersByTimeAsync(0); });
     expect(view.result.current.error).toBe('');
     expect(view.result.current.story).toBeTruthy();
+  });
+
+  describe('the note between two scenes', () => {
+    const withNote = { ...timed(5), transitionText: 'Agora vamos para a escola' };
+
+    it('is shown for as long as it takes to read, then gives way', async () => {
+      const story = await mount([withNote, timed(5)]);
+      await story.do((p) => p.start());
+      expect(story.now.transitionNote).toBe('');
+      await story.wait(5200);
+      expect(story.now).toMatchObject({ index: 0, transitionNote: 'Agora vamos para a escola', isPlaying: false });
+      await story.wait(3500);
+      expect(story.now.index).toBe(0);
+      await story.wait(1200);
+      expect(story.now).toMatchObject({ index: 1, transitionNote: '', isPlaying: true });
+    });
+
+    it('stays until the button for whoever decides when to go on', async () => {
+      await prefer({ manualAdvance: true });
+      const story = await mount([withNote, timed(5)]);
+      await story.do((p) => p.start());
+      await story.wait(5200);
+      await story.wait(600000);
+      expect(story.now).toMatchObject({ index: 0, transitionNote: 'Agora vamos para a escola' });
+      await story.do((p) => p.next());
+      expect(story.now.index).toBe(1);
+    });
+
+    it('does not stand in the way of someone skipping ahead, nor after the last scene', async () => {
+      const story = await mount([withNote, withNote]);
+      await story.do((p) => p.start());
+      await story.do((p) => p.next());
+      expect(story.now).toMatchObject({ index: 1, isWaiting: false });
+      await story.wait(5200);
+      expect(story.now).toMatchObject({ hasFinished: true, transitionNote: '' });
+    });
   });
 
   describe('as the person watching prefers', () => {

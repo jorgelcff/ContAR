@@ -46,7 +46,7 @@
   display: flex; gap: 0.3rem; pointer-events: none;
 }
 .andamento i { flex: 1; height: 3px; border-radius: 3px; overflow: hidden; background: rgb(255 255 255 / 0.28); }
-.andamento b { display: block; height: 100%; background: #fff; transform-origin: left; }
+.andamento b { display: block; height: 100%; background: #fff; transform-origin: left; transition: transform 60ms linear; }
 
 @media (max-width: 899px), (orientation: portrait) {
   /* The narrator stands above; the words sit on ink so they never fight. */

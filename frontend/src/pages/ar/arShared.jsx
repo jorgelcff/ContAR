@@ -1,7 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
-import { useEffect, useRef, useState } from 'react';
-import { sceneAdvanceMs, normalizeAdvanceOn, ADVANCE_ON_TIME } from '../../utils/sceneAdvance';
-import { pickNarration, narrationLanguages, baseLanguage } from '../../utils/narration';
+import usePlayback from '../../hooks/usePlayback';
+import { useElementVoice } from '../../hooks/narrationVoice';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 import Icon from '../../components/ui/Icon';
@@ -10,13 +9,12 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { VRMLoaderPlugin } from '@pixiv/three-vrm';
-import { getPublicStory, getScene } from '../../api/sceneApi';
 import { BoneMapper } from '../../utils/BoneMapper';
 import { LipSyncController } from '../../controllers/LipSyncController';
 import { injectSyntheticJaw } from '../../utils/syntheticJaw';
 import { AnimationController } from '../../controllers/AnimationController';
 import { applyPosePreset, pickAnimationClip } from '../../utils/posePresets';
-import { loadClipsForPresets, presetMapFrom, preloadPresets } from '../../utils/animationLibrary';
+import { loadClipsForPresets, presetMapFrom } from '../../utils/animationLibrary';
 
 export const AR_SCALE_KEY = 'contar:ar-scale';
 export const AR_SCALE_DEFAULT = 1.0;
@@ -258,190 +256,16 @@ export function createAvatarGLTFLoader() {
 }
 
 // ── Story player hook ─────────────────────────────────────────────────────────
-// Manages story state and an <audio> element (rendered by the host component).
+// The shared player (hooks/usePlayback.js) speaking through an <audio> element.
 // Host must render: <audio ref={story.audioRef} crossOrigin="anonymous" />
 //
 // `ready` is the host's word that the avatar is actually in place — loaded,
-// and in surface AR placed on a surface by the visitor's tap. Narration and the
-// scene's clock both wait for it; until then a scene's clip is loaded but
-// silent. Hosts with nothing to wait for leave it at its default.
+// and in surface AR placed on a surface by the visitor's tap. Hosts with
+// nothing to wait for leave it at its default.
 export function useARStory(storyId, { ready = true, language = '' } = {}) {
-  const audioRef = useRef(null);
-  // Which language this visitor hears. Carried in from the story viewer as
-  // ?lang= when they chose one there; otherwise the device's own. It used to be
-  // the device's always, so picking English in the viewer and then tapping
-  // "View in AR" went back to Portuguese.
-  const [narrationLanguage, setNarrationLanguage] = useState(() => language || i18n.language);
-  const [story, setStory] = useState(null);
-  const [scenes, setScenes] = useState([]);
-  const [index, setIndex] = useState(0);
-  const [currentScene, setCurrentScene] = useState(null);
-  const [hasStarted, setHasStarted] = useState(false);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [storyLoading, setStoryLoading] = useState(false);
-  const [storyError, setStoryError] = useState('');
-
-  // Reset/prime story state synchronously when storyId changes (avoids a
-  // setState-in-effect cascade — the effect below only handles the fetch).
-  const [prevStoryId, setPrevStoryId] = useState();
-  if (storyId !== prevStoryId) {
-    setPrevStoryId(storyId);
-    if (!storyId) {
-      setStory(null);
-      setScenes([]);
-      setCurrentScene(null);
-    } else {
-      setStoryLoading(true);
-      setStoryError('');
-    }
-  }
-
-  useEffect(() => {
-    if (!storyId) return;
-    let active = true;
-    getPublicStory(storyId)
-      .then((data) => {
-        if (!active) return;
-        setStory(data);
-        const ordered = [...(data.scenes || [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-        setScenes(ordered);
-        setIndex(0);
-        setHasStarted(false);
-        setIsPlaying(false);
-      })
-      .catch((err) => { if (active) setStoryError(err?.response?.data?.error || 'Erro ao carregar história'); })
-      .finally(() => { if (active) setStoryLoading(false); });
-    return () => { active = false; };
-  }, [storyId]);
-
-  const sceneId = scenes[index]?.sceneId;
-  const [prevSceneId, setPrevSceneId] = useState(sceneId);
-  if (sceneId !== prevSceneId) {
-    setPrevSceneId(sceneId);
-    if (!sceneId) setCurrentScene(null);
-  }
-
-  useEffect(() => {
-    if (!sceneId) return;
-    let active = true;
-    getScene(sceneId)
-      .then((d) => { if (active) setCurrentScene(d); })
-      .catch(() => { if (active) setCurrentScene(null); });
-    return () => { active = false; };
-  }, [sceneId]);
-
-  // Warm the next scene's animation clip while this one plays, so a scene that
-  // switches from idle to walk does not stand still waiting for walk.glb.
-  const nextSceneId = scenes[index + 1]?.sceneId;
-  useEffect(() => {
-    if (!nextSceneId || !hasStarted) return undefined;
-    let active = true;
-    getScene(nextSceneId)
-      .then((d) => { if (active) preloadPresets([d?.content?.avatar?.posePreset]); })
-      .catch(() => {});
-    return () => { active = false; };
-  }, [nextSceneId, hasStarted]);
-
-  // Load + play audio when scene changes (after start)
-  //
-  // AR always advanced when the audio ended, and only counted seconds when a
-  // scene had none — the opposite of what the browser player did. Both now read
-  // the scene's own setting, through the same rule, so a story paces the same
-  // way whichever way it is watched.
-  const advanceOn = normalizeAdvanceOn(scenes[index]?.advanceOn);
-
-  const sceneNarration = pickNarration(currentScene?.content?.narrative, narrationLanguage);
-  const offeredLanguages = narrationLanguages(currentScene?.content?.narrative);
-
-  // Load the scene's clip as soon as the scene is known — but don't play it.
-  // Playing here started the narration the moment a scene arrived: in surface
-  // AR before the visitor had even tapped to place the avatar, and in quick AR
-  // while the model was still downloading. The voice arrived first and the
-  // character after it, halfway through its own line.
-  useEffect(() => {
-    const el = audioRef.current;
-    if (!el || !hasStarted) return;
-    if (sceneNarration.audioUrl) {
-      el.src = sceneNarration.audioUrl;
-      el.load();
-    } else {
-      el.pause();
-      el.src = '';
-    }
-  }, [currentScene, hasStarted, narrationLanguage]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Play, and start the scene's clock, only once the avatar is in place.
-  useEffect(() => {
-    const el = audioRef.current;
-    if (!el || !hasStarted) return undefined;
-    if (!ready) {
-      el.pause();
-      return undefined;
-    }
-    if (sceneNarration.audioUrl && isPlaying) el.play().catch(() => {});
-
-    // A scene counting seconds needs a timer even when it has narration; one
-    // waiting for the narration only needs it when there is nothing to wait
-    // for. sceneAdvanceMs answers both, and returns null while an audio
-    // length is still unknown — nothing to schedule until it arrives. The
-    // text lets a silent scene hold long enough to be read, as in the browser.
-    const durationMs = sceneAdvanceMs({
-      advanceOn,
-      durationSeconds: scenes[index]?.durationSeconds,
-      text: sceneNarration.text,
-      hasNarrationAudio: Boolean(sceneNarration.audioUrl),
-      audioDuration: 0,
-    });
-    if (durationMs === null) return undefined;
-
-    const tid = setTimeout(() => setIndex((i) => Math.min(i + 1, scenes.length - 1)), durationMs);
-    return () => clearTimeout(tid);
-  }, [currentScene, hasStarted, advanceOn, ready, narrationLanguage]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Auto-advance when audio ends — only for a scene that is waiting on it. A
-  // scene holding for a fixed number of seconds must not be cut short because
-  // its narration happened to be shorter.
-  useEffect(() => {
-    const el = audioRef.current;
-    if (!el || advanceOn === ADVANCE_ON_TIME) return undefined;
-    const onEnded = () => setIndex((i) => {
-      const next = i + 1;
-      if (next < scenes.length) return next;
-      setIsPlaying(false);
-      return i;
-    });
-    el.addEventListener('ended', onEnded);
-    return () => el.removeEventListener('ended', onEnded);
-  }, [scenes.length, advanceOn]);
-
-  // start() must be called directly in a click handler to satisfy autoplay policy
-  const start = (onUnlock) => {
-    const el = audioRef.current;
-    if (el) el.play().catch(() => {}); // unlock audio context
-    if (onUnlock) onUnlock();
-    setHasStarted(true);
-    setIsPlaying(true);
-  };
-
-  const next = () => setIndex((i) => Math.min(i + 1, scenes.length - 1));
-  const prev = () => setIndex((i) => Math.max(i - 1, 0));
-  const togglePlay = () => {
-    const el = audioRef.current;
-    setIsPlaying((p) => {
-      if (el) { p ? el.pause() : el.play().catch(() => {}); }
-      return !p;
-    });
-  };
-
-  return {
-    story, scenes, currentScene, index, hasStarted, isPlaying, storyLoading, storyError, audioRef, start, next, prev, togglePlay,
-    // What the current scene says, in the visitor's language — one source for
-    // the subtitle, the gesture layer and the splash.
-    narration: sceneNarration,
-    narrationLanguage,
-    setNarrationLanguage,
-    offeredLanguages,
-  };
+  const [voice, audioRef] = useElementVoice();
+  const playback = usePlayback(storyId, { voice, isReady: () => ready, language });
+  return { ...playback, audioRef };
 }
 
 // ── Story player overlay (shared UI across modes) ─────────────────────────────
@@ -470,15 +294,14 @@ export function StoryOverlay({ story, storyId, compact = false, onStart }) {
               does not have chooses one of the languages it does, and that tap
               also starts. A QR code can point straight here, so this is the
               only place some visitors would get to choose. */}
-          {story.offeredLanguages.length > 0
-            && !story.offeredLanguages.includes(baseLanguage(story.narrationLanguage)) ? (
+          {story.needsLanguageChoice ? (
             <div className="flex flex-col gap-2">
               <p className="text-sm text-gray-300 mb-1">{t('viewerNotInYourLanguage')}</p>
               {story.offeredLanguages.map((lang) => (
                 <button
                   key={lang}
                   lang={lang}
-                  onClick={() => { story.setNarrationLanguage(lang); onStart(); }}
+                  onClick={() => onStart(lang)}
                   className="w-full py-3 flex items-center justify-center gap-2 rounded-xl bg-cyan-700 hover:bg-cyan-600 active:scale-[0.98] text-white font-semibold transition-all"
                 >
                   <Icon name="play" className="w-4 h-4" />
@@ -488,7 +311,7 @@ export function StoryOverlay({ story, storyId, compact = false, onStart }) {
             </div>
           ) : (
           <button
-            onClick={onStart}
+            onClick={() => onStart()}
             className="w-full py-3 flex items-center justify-center gap-2 rounded-xl bg-cyan-700 hover:bg-cyan-600 active:scale-[0.98] text-white font-semibold transition-all"
           >
             <Icon name="play" className="w-4 h-4" />
@@ -517,15 +340,15 @@ export function StoryOverlay({ story, storyId, compact = false, onStart }) {
         />
       </div>
       <div className="flex gap-2">
-        <button onClick={story.prev} disabled={story.index === 0}
+        <button onClick={story.prev} aria-label={t('viewerPrev')} disabled={story.index === 0}
           className="flex-1 py-1.5 flex items-center justify-center rounded-lg bg-gray-700 hover:bg-gray-600 text-xs text-white disabled:opacity-40">
           <Icon name="skip-back" className="w-4 h-4" />
         </button>
-        <button onClick={story.togglePlay}
+        <button onClick={story.togglePlay} aria-label={story.isPlaying ? t('pause') : t('play')}
           className="flex-1 py-1.5 flex items-center justify-center rounded-lg bg-cyan-700 hover:bg-cyan-600 text-xs text-white font-semibold">
           <Icon name={story.isPlaying ? 'pause' : 'play'} className="w-4 h-4" />
         </button>
-        <button onClick={story.next} disabled={story.index >= story.scenes.length - 1}
+        <button onClick={story.next} aria-label={t('viewerNext')} disabled={story.index >= story.scenes.length - 1}
           className="flex-1 py-1.5 flex items-center justify-center rounded-lg bg-gray-700 hover:bg-gray-600 text-xs text-white disabled:opacity-40">
           <Icon name="skip-forward" className="w-4 h-4" />
         </button>

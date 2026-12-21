@@ -1,0 +1,173 @@
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import usePlayback from './usePlayback';
+import { getPublicStory, getScene } from '../api/sceneApi';
+
+vi.mock('../api/sceneApi', () => ({ getPublicStory: vi.fn(), getScene: vi.fn() }));
+vi.mock('../utils/animationLibrary', () => ({ preloadPresets: vi.fn() }));
+
+const spoken = { text: 'Olá', audioUrl: 'https://cdn/pt.mp3', language: 'pt' };
+const silent = { text: 'Olá', language: 'pt' };
+
+function fakeVoice(over = {}) {
+  return {
+    duration: 0, loadsBeforeStart: true,
+    load: vi.fn(), play: vi.fn(), pause: vi.fn(), stop: vi.fn(), unlock: vi.fn(),
+    remaining: vi.fn(() => 0), ...over,
+  };
+}
+
+/** Mounts a story of these scenes; `set` changes the host's side of the deal. */
+async function mount(scenes, options = {}) {
+  getPublicStory.mockResolvedValue({
+    scenes: scenes.map(({ sceneId, advanceOn, durationSeconds }, order) => (
+      { sceneId: sceneId || `s${order}`, order, advanceOn, durationSeconds }
+    )),
+  });
+  getScene.mockImplementation(async (id) => {
+    const at = scenes.findIndex((scene, i) => (scene.sceneId || `s${i}`) === id);
+    return { sceneId: id, content: { narrative: scenes[at].narrative } };
+  });
+  const voice = options.voice || fakeVoice();
+  const view = renderHook((props) => usePlayback('story', props), {
+    initialProps: { language: 'pt', ...options, voice },
+  });
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  return {
+    voice,
+    get now() { return view.result.current; },
+    do: (fn) => act(async () => { fn(view.result.current); await vi.advanceTimersByTimeAsync(0); }),
+    wait: (ms) => act(() => vi.advanceTimersByTimeAsync(ms)),
+    set: (props) => act(async () => { view.rerender({ language: 'pt', voice, ...options, ...props }); }),
+  };
+}
+
+beforeEach(() => { vi.useFakeTimers(); });
+afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); });
+
+const timed = (seconds, narrative = silent) => ({ advanceOn: 'time', durationSeconds: seconds, narrative });
+
+describe('usePlayback', () => {
+  it('waits for the visitor, then goes scene by scene to the end', async () => {
+    const story = await mount([timed(5), timed(5)]);
+    await story.wait(20000);
+    expect(story.now).toMatchObject({ index: 0, hasStarted: false, isPlaying: false });
+
+    await story.do((p) => p.start());
+    await story.wait(4900);
+    expect(story.now.index).toBe(0);
+    await story.wait(300);
+    expect(story.now.index).toBe(1);
+    // The last scene is a scene: it gets its time before the end.
+    await story.wait(4000);
+    expect(story.now.hasFinished).toBe(false);
+    await story.wait(1300);
+    expect(story.now).toMatchObject({ index: 1, hasFinished: true, isPlaying: false });
+
+    await story.do((p) => p.restart());
+    expect(story.now).toMatchObject({ index: 0, hasFinished: false, isPlaying: true });
+  });
+
+  it('stops counting while paused — in AR a paused timed scene moved on anyway', async () => {
+    const story = await mount([timed(5), timed(5)]);
+    await story.do((p) => p.start());
+    await story.wait(3000);
+    await story.do((p) => p.togglePlay());
+    await story.wait(60000);
+    expect(story.now.index).toBe(0);
+    await story.do((p) => p.togglePlay());
+    await story.wait(1500);
+    expect(story.now.index).toBe(0);
+    await story.wait(700);
+    expect(story.now.index).toBe(1);
+  });
+
+  it('holds the clock and the voice until the character is in place', async () => {
+    const story = await mount([timed(5, spoken), timed(5)], { isReady: () => false });
+    await story.do((p) => p.start());
+    expect(story.voice.unlock).toHaveBeenCalled();
+    await story.wait(20000);
+    expect(story.voice.play).not.toHaveBeenCalled();
+    expect(story.now).toMatchObject({ index: 0, progress: 0 });
+
+    await story.set({ isReady: () => true });
+    expect(story.voice.play).toHaveBeenCalled();
+    await story.wait(5200);
+    expect(story.now.index).toBe(1);
+  });
+
+  it('holds a narrated scene until its length is known, then for that long', async () => {
+    const story = await mount([{ narrative: spoken, durationSeconds: 4 }, timed(5)]);
+    await story.do((p) => p.start());
+    await story.wait(9000);
+    expect(story.now.index).toBe(0);
+    await story.set({ voice: { ...story.voice, duration: 10 } });
+    await story.wait(11000);
+    expect(story.now.index).toBe(0);
+    await story.wait(400);
+    expect(story.now.index).toBe(1);
+  });
+
+  it('lets a voice that stopped to buffer finish its line', async () => {
+    const voice = fakeVoice({ duration: 5, remaining: vi.fn(() => 2) });
+    const story = await mount([{ narrative: spoken }, timed(5)], { voice });
+    await story.do((p) => p.start());
+    await story.wait(9000);
+    expect(story.now.index).toBe(0);
+    voice.remaining.mockReturnValue(0);
+    await story.wait(100);
+    expect(story.now.index).toBe(1);
+  });
+
+  it('gives up on a narration that never loads — in AR the story stalled for good', async () => {
+    const story = await mount([{ narrative: spoken, durationSeconds: 4 }, timed(5)]);
+    await story.do((p) => p.start());
+    await story.wait(11900);
+    expect(story.now.index).toBe(0);
+    await story.wait(200);
+    await story.wait(4200);
+    expect(story.now.index).toBe(1);
+  });
+
+  it('plays the same scene twice in a row twice', async () => {
+    const story = await mount([{ ...timed(5, spoken), sceneId: 'x' }, { ...timed(5, spoken), sceneId: 'x' }]);
+    await story.do((p) => p.start());
+    const before = story.voice.load.mock.calls.length;
+    await story.do((p) => p.next());
+    expect(story.now.index).toBe(1);
+    expect(story.voice.load.mock.calls.length).toBe(before + 1);
+  });
+
+  it('starts in the language chosen without a word of the original', async () => {
+    const both = { ...spoken, translations: { en: { text: 'Hello', audioUrl: 'https://cdn/en.mp3' } } };
+    const story = await mount([{ narrative: both }], { language: 'ja' });
+    expect(story.now).toMatchObject({ needsLanguageChoice: true, offeredLanguages: ['pt', 'en'] });
+    await story.do((p) => p.start({ inLanguage: 'en' }));
+    expect(story.now.narration.text).toBe('Hello');
+    expect(story.voice.load.mock.lastCall[0].audioUrl).toBe('https://cdn/en.mp3');
+    expect(story.voice.play.mock.invocationCallOrder[0])
+      .toBeGreaterThan(story.voice.load.mock.invocationCallOrder.at(-1));
+  });
+
+  it('stays inside the story', async () => {
+    const story = await mount([timed(5), timed(5)]);
+    await story.do((p) => p.prev());
+    expect(story.now.index).toBe(0);
+    await story.do((p) => p.next());
+    await story.do((p) => p.next());
+    expect(story.now.index).toBe(1);
+  });
+
+  it('says what went wrong, and can try again', async () => {
+    getPublicStory.mockRejectedValueOnce({ response: { status: 404 } });
+    const view = renderHook(() => usePlayback('gone', { voice: fakeVoice() }));
+    expect(view.result.current.loading).toBe(true);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(view.result.current).toMatchObject({ loading: false, error: 'notFound' });
+
+    getPublicStory.mockResolvedValueOnce({ scenes: [] });
+    await act(async () => { view.result.current.reload(); await vi.advanceTimersByTimeAsync(0); });
+    expect(view.result.current.error).toBe('');
+    expect(view.result.current.story).toBeTruthy();
+  });
+});

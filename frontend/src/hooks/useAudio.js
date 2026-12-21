@@ -494,7 +494,8 @@ export default function useAudio({ onAudioBlob } = {}) {
         src.connect(gainNodeRef.current);
         sourceNodeRef.current = src;
 
-        el.addEventListener('ended', () => setIsPlaying(false), { once: true });
+        // Not once: "watch again" replays this same element.
+        el.addEventListener('ended', () => setIsPlaying(false));
       }
 
       await audioElRef.current.play();
@@ -516,6 +517,13 @@ export default function useAudio({ onAudioBlob } = {}) {
     }
     setIsPlaying(false);
     setAudioCurrentTime(0);
+  }
+
+  // Seconds of the clip still to be heard; 0 when it is not playing.
+  function remainingSeconds() {
+    const el = audioElRef.current;
+    if (!el || el.paused || el.ended || !Number.isFinite(el.duration)) return 0;
+    return el.duration - el.currentTime;
   }
 
   // Fully clear any loaded audio, viseme timeline and playback state. Call this
@@ -625,6 +633,7 @@ export default function useAudio({ onAudioBlob } = {}) {
     play,
     pause,
     stop,
+    remainingSeconds,
     reset,
     startRecording,
     stopRecording,

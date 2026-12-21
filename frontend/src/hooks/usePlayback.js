@@ -1,0 +1,268 @@
+import { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import i18n from '../i18n';
+import { getPublicStory, getScene } from '../api/sceneApi';
+import { preloadPresets } from '../utils/animationLibrary';
+import { baseLanguage, narrationLanguages, pickNarration } from '../utils/narration';
+import { ADVANCE_ON_NARRATION, normalizeAdvanceOn, sceneAdvanceMs } from '../utils/sceneAdvance';
+import { classifyViewerError } from '../utils/viewerError';
+
+// How long a scene will wait for a narration file before giving up on it.
+const NARRATION_WAIT_LIMIT_MS = 12000;
+
+// An interval and not requestAnimationFrame: the window's own frames may stop
+// while an immersive AR session is running, and the story with them.
+const TICK_MS = 50;
+
+const ALWAYS_READY = () => true;
+
+/**
+ * The one story player: which scene is on, when it moves on, pause, back, end.
+ *
+ * The browser viewer, the AR modes and the no-AR fallback each had their own,
+ * and they had drifted: AR kept counting a timed scene's seconds while paused
+ * and stalled for good on a narration that would not load; the fallback
+ * ignored the visitor's language and a scene's seconds altogether.
+ *
+ * It decides *when*; the host decides how that looks and how it sounds.
+ *
+ * @param voice  how narration is played — see hooks/narrationVoice.js.
+ * @param isReady  (scene) => is this scene's character in place? The clock and
+ *   the narration both wait for it, or the voice arrives before the character.
+ * @param preloadAvatar  also download the next scene's model ahead of time.
+ */
+export default function usePlayback(storyId, {
+  voice, isReady = ALWAYS_READY, language = '', sourceTag = '', preloadAvatar = false,
+}) {
+  const [reloadKey, setReloadKey] = useState(0);
+  const loadKey = `${storyId || ''}#${reloadKey}`;
+  const [loaded, setLoaded] = useState({ key: '', story: null, scenes: [], error: '' });
+  const [index, setIndex] = useState(0);
+  const [sceneState, setSceneState] = useState({ key: '', data: null });
+  // Which language the visitor hears: the one they chose, or the browser's.
+  const [narrationLanguage, setNarrationLanguage] = useState(() => language || i18n.language);
+  const [hasStarted, setHasStarted] = useState(false); // needs a tap first
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [hasFinished, setHasFinished] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [narrationUnavailable, setNarrationUnavailable] = useState(false);
+  const elapsedRef = useRef(0);
+
+  // ── The story ─────────────────────────────────────────────────
+  useEffect(() => {
+    if (!storyId) return undefined;
+    let active = true;
+    getPublicStory(storyId, sourceTag)
+      .then((story) => {
+        if (!active) return;
+        const scenes = Array.isArray(story?.scenes)
+          ? [...story.scenes].sort((a, b) => (a?.order ?? 0) - (b?.order ?? 0))
+          : [];
+        setLoaded({ key: loadKey, story, scenes, error: '' });
+        setIndex(0);
+        setHasStarted(false);
+        setIsPlaying(false);
+        setHasFinished(false);
+      })
+      .catch((err) => {
+        if (active) setLoaded({ key: loadKey, story: null, scenes: [], error: classifyViewerError(err) });
+      });
+    return () => { active = false; };
+  // sourceTag is deliberately not a dependency: this fetch is what counts the
+  // visit, and re-running it because the tag changed would count one person twice.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadKey]);
+
+  const isCurrent = Boolean(storyId) && loaded.key === loadKey;
+  const { story, scenes, error } = isCurrent ? loaded : { story: null, scenes: [], error: '' };
+  const loading = Boolean(storyId) && !isCurrent;
+
+  // ── The scene ─────────────────────────────────────────────────
+  const entry = scenes[index];
+  const sceneId = entry?.sceneId || '';
+  // With the position, so the same scene twice in a row still plays twice.
+  const sceneKey = sceneId ? `${index}:${sceneId}` : '';
+
+  useEffect(() => {
+    if (!sceneKey) return undefined;
+    let active = true;
+    // Settled either way: a scene that failed to load is as decided as one
+    // that arrived, and both let the story go on.
+    const settle = (data) => { if (active) setSceneState({ key: sceneKey, data }); };
+    getScene(sceneId).then(settle).catch(() => settle(null));
+    return () => { active = false; };
+  }, [sceneKey, sceneId]);
+
+  // Until the next scene arrives the previous one stays up, rather than a
+  // blank stage; sceneIsLoaded is what tells the two apart.
+  const currentScene = sceneKey ? sceneState.data : null;
+  const sceneIsLoaded = Boolean(sceneKey) && sceneState.key === sceneKey;
+  const ready = sceneIsLoaded && Boolean(isReady(currentScene));
+
+  const narration = pickNarration(currentScene?.content?.narrative, narrationLanguage);
+  const offeredLanguages = narrationLanguages(currentScene?.content?.narrative);
+  // A visitor whose language the story does not have is asked which of the
+  // available ones to hear, rather than handed the original unannounced.
+  const needsLanguageChoice = offeredLanguages.length > 0
+    && !offeredLanguages.includes(baseLanguage(narrationLanguage));
+
+  // ── Moving between scenes ─────────────────────────────────────
+  const goTo = (position) => {
+    const target = Math.max(0, Math.min(position, scenes.length - 1));
+    if (target === index) return;
+    elapsedRef.current = 0;
+    setProgress(0);
+    setHasFinished(false);
+    setIndex(target);
+  };
+  const next = () => goTo(index + 1);
+  const prev = () => goTo(index - 1);
+
+  const endScene = () => {
+    elapsedRef.current = 0;
+    if (index >= scenes.length - 1) {
+      setProgress(100);
+      setIsPlaying(false);
+      setHasFinished(true);
+      return;
+    }
+    next();
+  };
+
+  // ── The narration ─────────────────────────────────────────────
+  // Loaded as soon as the scene is known, played only once it is ready.
+  const mayLoad = voice.loadsBeforeStart || hasStarted;
+  useEffect(() => {
+    if (!sceneState.key || !mayLoad) return undefined;
+    // Another language is another recording, from its own beginning.
+    elapsedRef.current = 0;
+    setProgress(0);
+    setNarrationUnavailable(false);
+    voice.load(narration);
+    if (!narration.audioUrl) return undefined;
+    // A scene waiting on a narration that never loads would wait forever.
+    // After this it falls back to its configured seconds: a story that runs
+    // short beats one that stalls.
+    const giveUp = setTimeout(() => setNarrationUnavailable(true), NARRATION_WAIT_LIMIT_MS);
+    return () => clearTimeout(giveUp);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sceneState, mayLoad, narration.audioUrl, narration.text]);
+
+  useEffect(() => {
+    if (!hasStarted || !narration.audioUrl) return;
+    if (isPlaying && ready) voice.play();
+    else voice.pause();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasStarted, isPlaying, ready, sceneState, narration.audioUrl]);
+
+  useEffect(() => () => { voice.stop(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── The clock ─────────────────────────────────────────────────
+  // null: the narration's length has not arrived yet. Hold the scene.
+  const durationMs = sceneAdvanceMs({
+    advanceOn: entry?.advanceOn,
+    durationSeconds: entry?.durationSeconds,
+    text: narration.text,
+    hasNarrationAudio: Boolean(narration.audioUrl),
+    audioDuration: voice.duration,
+    audioUnavailable: narrationUnavailable,
+  });
+  const followsVoice = Boolean(narration.audioUrl)
+    && normalizeAdvanceOn(entry?.advanceOn) === ADVANCE_ON_NARRATION;
+
+  useEffect(() => {
+    if (!isPlaying || !ready || durationMs === null) return undefined;
+    let last = performance.now();
+    const count = () => {
+      const now = performance.now();
+      elapsedRef.current += now - last;
+      last = now;
+    };
+    const timer = setInterval(() => {
+      count();
+      setProgress(Math.min(100, (elapsedRef.current / durationMs) * 100));
+      if (elapsedRef.current < durationMs) return;
+      // The clock says the line is over but the voice is still on it — it
+      // stopped to buffer on a slow connection. Let it finish, within reason.
+      if (followsVoice && voice.remaining() > 0.25
+        && elapsedRef.current < durationMs + NARRATION_WAIT_LIMIT_MS) return;
+      clearInterval(timer);
+      endScene();
+    }, TICK_MS);
+    return () => { count(); clearInterval(timer); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPlaying, ready, durationMs, sceneKey, scenes.length, followsVoice]);
+
+  // ── Warm the next scene ───────────────────────────────────────
+  const nextSceneId = scenes[index + 1]?.sceneId;
+  const currentModelUrl = currentScene?.content?.avatar?.modelUrl || '';
+  // With the avatar, wait for the current model: preloading the one already on
+  // its way raced it, and a multi-megabyte file came down twice.
+  const mayPreload = preloadAvatar ? Boolean(currentModelUrl) : hasStarted;
+  const preloadedRef = useRef(new Set());
+  useEffect(() => {
+    if (!nextSceneId || !mayPreload) return undefined;
+    let active = true;
+    getScene(nextSceneId)
+      .then((data) => {
+        if (!active) return;
+        // The clip the next pose needs, or the character stands still waiting.
+        preloadPresets([data?.content?.avatar?.posePreset]);
+        const url = data?.content?.avatar?.modelUrl;
+        if (!preloadAvatar || !url || url === currentModelUrl || preloadedRef.current.has(url)) return;
+        preloadedRef.current.add(url);
+        // Through three's own loader: that fills THREE.Cache under the key
+        // GLTFLoader looks up. A bare fetch only warmed the HTTP cache, which
+        // the loader missed.
+        THREE.Cache.enabled = true;
+        new THREE.FileLoader()
+          .setResponseType('arraybuffer')
+          .load(url, () => {}, undefined, () => {
+            preloadedRef.current.delete(url); // failed — let it retry later
+          });
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [nextSceneId, mayPreload, preloadAvatar, currentModelUrl]);
+
+  // ── What the visitor can do ───────────────────────────────────
+  /**
+   * Must run directly inside the tap: audio has to be unlocked by a gesture.
+   * With the character in place, playing is the unlock; with it still loading
+   * — or with another language just chosen — that would say a word over an
+   * empty stage, or in the wrong language, so unlock without a sound.
+   */
+  const start = ({ inLanguage = '', onUnlock } = {}) => {
+    if (ready && !inLanguage && voice.loadsBeforeStart) voice.play();
+    else voice.unlock();
+    onUnlock?.();
+    if (inLanguage) setNarrationLanguage(inLanguage);
+    setHasStarted(true);
+    setIsPlaying(true);
+  };
+
+  const restart = () => {
+    voice.stop();
+    elapsedRef.current = 0;
+    setProgress(0);
+    setHasFinished(false);
+    setIndex(0);
+    setIsPlaying(true);
+  };
+
+  const togglePlay = () => {
+    // Playing on from the end is hearing the last scene again, from its start.
+    if (hasFinished) voice.stop();
+    setHasFinished(false);
+    setIsPlaying((playing) => !playing);
+  };
+
+  return {
+    story, scenes, loading, error,
+    reload: () => setReloadKey((key) => key + 1),
+    index, currentScene, ready, progress,
+    hasStarted, isPlaying, hasFinished,
+    start, restart, next, prev, togglePlay,
+    narration, narrationLanguage, setNarrationLanguage, offeredLanguages, needsLanguageChoice,
+  };
+}

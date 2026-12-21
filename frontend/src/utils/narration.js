@@ -14,6 +14,10 @@
  * text, would be animating words the audio is not saying.
  */
 
+// One shared empty list: a new one per call reads as a change to every effect
+// watching the timeline.
+const NO_TIMELINE = [];
+
 /** Language tag → bare language: 'pt-BR' → 'pt'. */
 export function baseLanguage(tag) {
   return String(tag || '').split('-')[0].toLowerCase();
@@ -50,7 +54,7 @@ export function pickNarration(narrative, language) {
     text: String(narrative?.text || ''),
     audioUrl: String(narrative?.audioUrl || ''),
     language: baseLanguage(narrative?.language) || '',
-    sentenceTimeline: Array.isArray(narrative?.sentenceTimeline) ? narrative.sentenceTimeline : [],
+    sentenceTimeline: Array.isArray(narrative?.sentenceTimeline) ? narrative.sentenceTimeline : NO_TIMELINE,
     isFallback: false,
   };
 
@@ -67,7 +71,7 @@ export function pickNarration(narrative, language) {
     // Deliberately not `|| narrative.audioUrl`: see the note above.
     audioUrl: String(entry.audioUrl || ''),
     language: wanted,
-    sentenceTimeline: [],
+    sentenceTimeline: NO_TIMELINE,
     isFallback: false,
   };
 }

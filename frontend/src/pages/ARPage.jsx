@@ -10,8 +10,10 @@ import { QRCodeCanvas } from 'qrcode.react';
 import Header from '../components/ui/Header';
 import Icon from '../components/ui/Icon';
 import { useSceneStore } from '../store/useSceneStore';
-import { getPublicStory, getScene } from '../api/sceneApi';
+import { getScene } from '../api/sceneApi';
 import useAudio from '../hooks/useAudio';
+import usePlayback from '../hooks/usePlayback';
+import { voiceFromAudio } from '../hooks/narrationVoice';
 import { createNarrationMouth } from '../utils/narrationMouth';
 import PseudoARScene from './ar/PseudoARScene';
 import {
@@ -104,7 +106,7 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
   // (no storyId) has no timeline plumbed to this component at all, so it
   // falls back to the text estimate automatically (see setNarrationTimeline).
   const sentenceTimeline = storyId && story.hasStarted
-    ? (story.currentScene?.content?.narrative?.sentenceTimeline || EMPTY_SENTENCE_TIMELINE)
+    ? story.narration.sentenceTimeline
     : EMPTY_SENTENCE_TIMELINE;
   sentenceTimelineRef.current = sentenceTimeline;
   const pseudoHref = useMemo(
@@ -561,6 +563,7 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
       <ThreeJsFallbackScene
         modelUrl={modelUrl}
         storyId={storyId}
+        language={language}
         narrativeAudioUrl={narrativeAudioUrl}
         narrativeText={narrativeText}
         narrativeIsFallback={narrativeIsFallback}
@@ -586,11 +589,11 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
           story={story}
           storyId={storyId}
           compact
-          onStart={() => {
+          onStart={(inLanguage) => {
             // Single tap: unlock narration audio AND start the WebXR session.
             // Both must happen synchronously in this click handler — AR session
             // start requires transient user activation.
-            story.start(initWebAudio);
+            story.start({ inLanguage, onUnlock: initWebAudio });
             startArSession();
           }}
         />
@@ -683,7 +686,7 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
               // its splash: the avatar could be placed and moved, and narration
               // never began. Both have to happen in this one gesture — audio
               // unlock and requestSession each need the user activation.
-              if (storyId && !story.hasStarted) story.start(initWebAudio);
+              if (storyId && !story.hasStarted) story.start({ onUnlock: initWebAudio });
               return startArSession();
             }}
             disabled={starting}
@@ -756,7 +759,7 @@ function MarkerFrame({ modelUrl, markerUrl, useHiro, initialScale = 1, storyId, 
         <iframe title="Marker AR" src={iframeSrc} allow="camera; microphone" className="h-full w-full border-0" />
 
         {/* Story splash overlay */}
-        <StoryOverlay story={story} storyId={storyId} onStart={() => story.start()} />
+        <StoryOverlay story={story} storyId={storyId} onStart={(inLanguage) => story.start({ inLanguage })} />
       </div>
 
       {/* Story controls bar (shown after start) */}
@@ -1260,60 +1263,24 @@ export default function ARPage() {
   );
 }
 
-function ThreeJsFallbackScene({ modelUrl, storyId, narrativeAudioUrl, narrativeText, narrativeIsFallback, onBack }) {
+function ThreeJsFallbackScene({ modelUrl, storyId, language = '', narrativeAudioUrl, narrativeText, narrativeIsFallback, onBack }) {
   const { t } = useTranslation();
   const audio = useAudio();
   const [scale, setScale] = useState(1);
-  const [scenes, setScenes] = useState([]);
-  const [index, setIndex] = useState(0);
-  const [currentScene, setCurrentScene] = useState(null);
-  const [storyMeta, setStoryMeta] = useState(null);
-  const [hasStarted, setHasStarted] = useState(false);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [prevAudioPlaying, setPrevAudioPlaying] = useState(false);
+  const [avatarReport, setAvatarReport] = useState({ status: 'loading', url: '' });
+  const {
+    story: storyMeta, scenes, index, currentScene, narration, hasStarted, isPlaying,
+    start, next, prev, togglePlay,
+  } = usePlayback(storyId, {
+    voice: voiceFromAudio(audio),
+    language,
+    isReady: (scene) => {
+      const url = scene?.content?.avatar?.modelUrl || modelUrl;
+      return !url || (avatarReport.url === url && avatarReport.status !== 'loading');
+    },
+  });
 
   const hiroHref = buildQueryUrl('/ar', { mode: 'marker', modelUrl: modelUrl || '/default_model.glb', useHiro: '1' });
-
-  // Fetch story
-  useEffect(() => {
-    if (!storyId) return;
-    getPublicStory(storyId).then((data) => {
-      setStoryMeta(data);
-      const ordered = [...(data.scenes || [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-      setScenes(ordered);
-      setIndex(0);
-    }).catch(() => {});
-  }, [storyId]);
-
-  // Fetch current scene
-  const sceneId = scenes[index]?.sceneId;
-  const [prevSceneId, setPrevSceneId] = useState(sceneId);
-  if (sceneId !== prevSceneId) {
-    setPrevSceneId(sceneId);
-    if (!sceneId) setCurrentScene(null);
-  }
-
-  useEffect(() => {
-    if (!sceneId) return;
-    let active = true;
-    getScene(sceneId).then((d) => { if (active) setCurrentScene(d); }).catch(() => {});
-    return () => { active = false; };
-  }, [sceneId]);
-
-  // Load audio + viseme timeline when scene changes
-  useEffect(() => {
-    if (!storyId) return;
-    const audioUrl = currentScene?.content?.narrative?.audioUrl;
-    const text = currentScene?.content?.narrative?.text || '';
-    if (audioUrl) {
-      audio.loadUrl(audioUrl);
-      if (text) audio.generateVisemeTimelineFromText(text);
-      audio.applySentenceTimeline(currentScene?.content?.narrative?.sentenceTimeline);
-    } else {
-      audio.stop();
-      audio.clearVisemeTimeline();
-    }
-  }, [currentScene]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Load the narration saved in the editor (non-story mode). Playback is
   // started by the user via the "Tocar fala" button, not automatically.
@@ -1323,34 +1290,9 @@ function ThreeJsFallbackScene({ modelUrl, storyId, narrativeAudioUrl, narrativeT
     if (narrativeText) audio.generateVisemeTimelineFromText(narrativeText);
   }, [storyId, narrativeAudioUrl, narrativeText]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Sync play/pause
-  useEffect(() => {
-    if (!hasStarted || !audio.audioUrl) return;
-    if (isPlaying) audio.play().catch(() => {});
-    else audio.pause();
-  }, [hasStarted, isPlaying, audio.audioUrl]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Auto-advance: audio went from playing → stopped at end
-  if (audio.isPlaying !== prevAudioPlaying) {
-    const ended = hasStarted && prevAudioPlaying && !audio.isPlaying
-      && audio.audioDuration > 0
-      && Math.abs(audio.audioCurrentTime - audio.audioDuration) < 0.5;
-    setPrevAudioPlaying(audio.isPlaying);
-    if (ended) {
-      if (index < scenes.length - 1) setIndex(index + 1);
-      else setIsPlaying(false);
-    }
-  }
-
-  const handleStart = () => {
-    audio.play().catch(() => {}); // unlock audio in gesture handler
-    setHasStarted(true);
-    setIsPlaying(true);
-  };
-
   const avatarUrl = currentScene?.content?.avatar?.modelUrl || modelUrl;
   const posePreset = currentScene?.content?.avatar?.posePreset || 'idle';
-  const speechText = currentScene?.content?.narrative?.text || (!storyId ? narrativeText : '') || '';
+  const speechText = (storyId ? narration.text : narrativeText) || '';
 
   const toggleNarration = () => {
     if (audio.isPlaying) audio.pause();
@@ -1387,7 +1329,7 @@ function ThreeJsFallbackScene({ modelUrl, storyId, narrativeAudioUrl, narrativeT
             <p className="text-xs uppercase tracking-widest text-cyan-300 mb-2">{t('arStoryInAr')}</p>
             <h2 className="text-xl font-bold text-white mb-1">{storyMeta?.metadata?.title}</h2>
             <p className="text-sm text-gray-400 mb-5">{t('arScenesCount', { count: scenes.length })}</p>
-            <button onClick={handleStart}
+            <button onClick={() => start()}
               className="w-full py-3 flex items-center justify-center gap-2 rounded-xl bg-cyan-700 hover:bg-cyan-600 text-white font-semibold">
               <Icon name="play" className="w-4 h-4" />
               {t('arStartStory')}
@@ -1421,6 +1363,7 @@ function ThreeJsFallbackScene({ modelUrl, storyId, narrativeAudioUrl, narrativeT
               audioCurrentTime={audio.audioCurrentTime}
               isSpeaking={audio.isSpeaking || audio.isPlaying}
               lipSyncConfig={audio.lipSyncConfig}
+              onAvatarStatus={(status, url) => setAvatarReport({ status, url })}
             />
           </ErrorBoundary>
         </Suspense>
@@ -1437,15 +1380,15 @@ function ThreeJsFallbackScene({ modelUrl, storyId, narrativeAudioUrl, narrativeT
             <div className="h-full bg-cyan-400" style={{ width: `${(index / Math.max(1, scenes.length - 1)) * 100}%` }} />
           </div>
           <div className="flex gap-2">
-            <button onClick={() => setIndex((i) => Math.max(0, i - 1))} disabled={index === 0}
+            <button onClick={prev} aria-label={t('viewerPrev')} disabled={index === 0}
               className="flex-1 py-2 flex items-center justify-center rounded-lg bg-gray-700 text-xs text-white disabled:opacity-40">
               <Icon name="skip-back" className="w-4 h-4" />
             </button>
-            <button onClick={() => setIsPlaying((p) => !p)}
+            <button onClick={togglePlay} aria-label={isPlaying ? t('pause') : t('play')}
               className="flex-1 py-2 flex items-center justify-center rounded-lg bg-cyan-700 text-xs text-white font-semibold">
               <Icon name={isPlaying ? 'pause' : 'play'} className="w-4 h-4" />
             </button>
-            <button onClick={() => setIndex((i) => Math.min(scenes.length - 1, i + 1))} disabled={index >= scenes.length - 1}
+            <button onClick={next} aria-label={t('viewerNext')} disabled={index >= scenes.length - 1}
               className="flex-1 py-2 flex items-center justify-center rounded-lg bg-gray-700 text-xs text-white disabled:opacity-40">
               <Icon name="skip-forward" className="w-4 h-4" />
             </button>

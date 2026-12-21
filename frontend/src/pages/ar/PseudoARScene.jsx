@@ -83,8 +83,10 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
   // Real per-sentence timing, story mode only — a standalone shared scene
   // (no storyId) has no timeline plumbed to this component at all, so it
   // falls back to the text estimate automatically (see setNarrationTimeline).
+  // The narration's own, not the scene's: a translation has no timing, and the
+  // original's would place the gestures on words nobody is saying.
   const sentenceTimeline = storyId && story.hasStarted
-    ? (story.currentScene?.content?.narrative?.sentenceTimeline || EMPTY_SENTENCE_TIMELINE)
+    ? story.narration.sentenceTimeline
     : EMPTY_SENTENCE_TIMELINE;
   sentenceTimelineRef.current = sentenceTimeline;
 
@@ -401,8 +403,8 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
         story={story}
         storyId={storyId}
         compact
-        onStart={() => {
-          story.start(initWebAudio);
+        onStart={(inLanguage) => {
+          story.start({ inLanguage, onUnlock: initWebAudio });
           startPseudoAr();
         }}
       />

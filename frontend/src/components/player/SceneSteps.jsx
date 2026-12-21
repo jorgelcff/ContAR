@@ -9,12 +9,14 @@ import './player.css';
  * predictable. Each picture also goes to its scene.
  *
  * @param playback  what usePlayback returned.
+ * @param onHeight  told how many pixels it takes, for whatever is behind it.
  * @param slim  only the marks, for full screen, where the picture is the point.
  */
-export default function SceneSteps({ playback, slim = false, className = '' }) {
+export default function SceneSteps({ playback, slim = false, className = '', onHeight }) {
   const { t } = useTranslation();
   const { scenes, index, progress, goTo } = playback;
   const listRef = useRef(null);
+  const navRef = useRef(null);
   const total = scenes.length;
 
   // A long story does not fit: keep the current scene in view. Scrolled by
@@ -25,9 +27,19 @@ export default function SceneSteps({ playback, slim = false, className = '' }) {
     if (item) list.scrollLeft = item.offsetLeft - (list.clientWidth - item.clientWidth) / 2;
   }, [index, slim]);
 
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!onHeight || !nav) return undefined;
+    // To its bottom edge: the gap above it is just as taken.
+    const observer = new ResizeObserver(() => onHeight(nav.offsetTop + nav.offsetHeight));
+    observer.observe(nav);
+    return () => observer.disconnect();
+  }, [onHeight, total]);
+
   if (!total) return null;
   return (
     <nav
+      ref={navRef}
       aria-label={t('playerScenes')}
       className={`passos ${slim ? 'passos-finos' : ''} ${className}`}
       onClick={(e) => e.stopPropagation()}

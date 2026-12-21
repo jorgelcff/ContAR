@@ -16,6 +16,8 @@
   accent-color: var(--contar-marfim);
 }
 .ajustes > * { flex: none; }
+/* On a page instead of over a story. Dark there too: it is what the child will see. */
+.ajustes-na-pagina { position: static; width: 100%; max-height: none; box-shadow: none; }
 .ajustes:focus { outline: none; }
 .ajustes :is(button, input):focus-visible,
 .ajustes-opcoes input:focus-visible + span,

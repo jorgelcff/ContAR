@@ -50,6 +50,8 @@ process.env.AUTO_VERIFY_EMAIL = '1';
 // Recorded sessions: any of these throwaway accounts may, with a throwaway key.
 process.env.CONSENT_SECRET = 'e2e_only_consent_secret_do_not_use_in_prod';
 process.env.SESSION_RECORDING_EMAILS = '*';
+// Whoever a test registers with this address can make mediators.
+process.env.ADMIN_EMAILS = 'e2e-admin@example.com';
 
 const app = require('../app');
 

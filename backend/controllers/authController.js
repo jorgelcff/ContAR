@@ -11,6 +11,7 @@ const DataAccess = require('../models/DataAccess');
 const Group = require('../models/Group');
 const Invite = require('../models/Invite');
 const { eraseGroup } = require('../utils/groupRetention');
+const { mayMediate, mayAdminister } = require('../config/roles');
 const { getAuthSecret } = require('../config/auth');
 const { verificationEmail, passwordResetEmail } = require('../emails/templates');
 const { sendMail, emailConfigured } = require('../emails/send');
@@ -47,6 +48,9 @@ function sanitizeUser(user) {
     email: user.email,
     emailVerified: autoVerifyEmail() || Boolean(user.emailVerified),
     avaturnUserId: user.avaturnUserId || '',
+    // What to show in the menus. Every route asks again.
+    isMediator: mayMediate(user),
+    isAdmin: mayAdminister(user),
     createdAt: user.createdAt,
   };
 }

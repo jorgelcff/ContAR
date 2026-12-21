@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Header from '../components/ui/Header';
 import ReachPanel from '../components/ui/ReachPanel';
+import MediatorsPanel from '../components/groups/MediatorsPanel';
 import UserListPanel from '../components/ui/UserListPanel';
 import DeleteAccountSection from '../components/ui/DeleteAccountSection';
 import { useAuth } from '../auth/AuthContext';
@@ -91,6 +92,7 @@ export default function AccountPage() {
         <ReachPanel stats={stats} onRefresh={loadStats} />
         {/* Same gate as the numbers: a non-null stats means this account is on ADMIN_EMAILS. */}
         {stats && <UserListPanel />}
+        {user?.isAdmin && <MediatorsPanel />}
 
         {/* Nome */}
         <section className="grid gap-4 border-t border-gray-700 pt-6 md:grid-cols-[14rem_1fr] md:gap-8">

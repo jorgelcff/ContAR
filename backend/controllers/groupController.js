@@ -2,11 +2,14 @@ const Consent = require('../models/Consent');
 const Group = require('../models/Group');
 const Invite = require('../models/Invite');
 const Participant = require('../models/Participant');
+const Session = require('../models/Session');
 const { decrypt, encrypt, drawParticipantCode, drawGuardianCode, hashGuardianCode } = require('../config/recording');
 const { GROUP_VERSION, renderTerm, hashTerm } = require('../consent/terms');
 const { eraseParticipant, revoke, noteGroup, DAY_MS } = require('../utils/sessionRetention');
 const { INVITE_DAYS, eraseGroup } = require('../utils/groupRetention');
 const { describeParticipants, describeMediators } = require('../utils/groupData');
+const { storiesOf } = require('../utils/groupStories');
+const { outcome } = require('../utils/sessionData');
 const { text, acceptanceGaps, requesterGaps } = require('../utils/acceptance');
 
 const MAX_GROUPS = 50;
@@ -58,12 +61,29 @@ async function createGroup(req, res) {
   return res.status(201).json({ groupId: group.groupId, name: group.name });
 }
 
+/** Below five children a total points at one of them (docs/sessoes-lgpd.md, section 3). */
+const MIN_CHILDREN = 5;
+async function totals(groupId) {
+  const sessions = await Session.find({ groupId }).select('participantId events.type').lean();
+  if (new Set(sessions.map((s) => s.participantId)).size < MIN_CHILDREN) return null;
+  return { sessions: sessions.length, completed: sessions.filter((s) => outcome(s.events) === 'story_completed').length };
+}
+
+// GET /api/groups/term — to be printed and signed.
+function getTerm(req, res) {
+  return res.json({ term: renderTerm({
+    version: GROUP_VERSION, language: req.query.language, conductor: text(req.query.conductor, 120), contact: text(req.query.contact, 120),
+  }) });
+}
+
 // GET /api/groups/:groupId
 async function getGroup(req, res) {
   const { group } = req;
-  const [participants, mediators] = await Promise.all([
+  const [participants, mediators, stories, summary] = await Promise.all([
     Participant.find({ groupId: group.groupId }).sort({ code: 1 }).lean().then((all) => describeParticipants(all)),
     describeMediators(group),
+    storiesOf(group, group.stories || []).then((found) => [...found.values()]),
+    totals(group.groupId),
   ]);
   return res.json({
     groupId: group.groupId,
@@ -74,6 +94,8 @@ async function getGroup(req, res) {
     suspended: Boolean(group.frozenAt),
     mediators,
     participants,
+    stories,
+    summary,
   });
 }
 
@@ -329,7 +351,7 @@ async function stopParticipant(req, res) {
 }
 
 module.exports = {
-  listGroups, createGroup, getGroup, renameGroup, closeGroup,
+  listGroups, createGroup, getTerm, getGroup, renameGroup, closeGroup,
   inviteMediator, joinGroup, removeMediator, offerGroup, acceptGroup,
   addParticipant, removeParticipant, inviteGuardian, cancelInvite, registerPaper, getGuardian, confirmGuardian, stopParticipant,
   storeConsent, waitAgain,

@@ -34,11 +34,15 @@ const childOf = ({ participantId, ownerId, participantCode }) => (
 );
 
 /** Stops the recording of one child, whichever of their consents is in hand. */
-function revoke(child, by) {
-  return Consent.updateMany(
+async function revoke(child, by) {
+  await Consent.updateMany(
     { ...childOf(child), revokedAt: null },
     { $set: { revokedAt: new Date(), revokedBy: by } },
   );
+  // Nothing left to use them for.
+  if (child.participantId) {
+    await Participant.updateOne({ participantId: child.participantId }, { $set: { settings: null, stories: [] } });
+  }
 }
 
 /**

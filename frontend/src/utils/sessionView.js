@@ -45,7 +45,7 @@ const CAPTIONS = {
  * before it, when there were any: "calm mode on" says more than six values.
  */
 export function describeSettings(settings, before, t, language) {
-  const usual = { calm: false, manualAdvance: false, muted: false, speechRate: 1, motionRate: 1, captions: 'author' };
+  const usual = { calm: false, manualAdvance: false, muted: false, speechRate: 1, motionRate: 1, captions: 'author', volume: 1 };
   const was = before || usual;
   const rate = (v) => `${new Intl.NumberFormat(language).format(v)}×`;
   const onOff = (v) => t(v ? 'sessionSettingOn' : 'sessionSettingOff');
@@ -56,6 +56,8 @@ export function describeSettings(settings, before, t, language) {
     speechRate: (v) => `${t('prefSpeechRate')}: ${rate(v)}`,
     motionRate: (v) => `${t('prefMotionRate')}: ${rate(v)}`,
     captions: (v) => `${t('prefCaptions')}: ${t(CAPTIONS[v])}`,
+    // Only in a child's profile: a session does not record it.
+    volume: (v) => `${t('prefVolume')}: ${Math.round(v * 100)}%`,
   };
   return Object.keys(say)
     .filter((name) => settings?.[name] !== undefined && settings[name] !== was[name])

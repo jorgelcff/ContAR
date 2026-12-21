@@ -2,11 +2,12 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Header from '../components/ui/Header';
 import ConsentTerm from '../components/sessions/ConsentTerm';
+import Progress from '../components/groups/Progress';
 import SessionTimeline from '../components/sessions/SessionTimeline';
 import WithdrawConsent from '../components/sessions/WithdrawConsent';
 import { ACTION, DANGER, FIELD, PRIMARY } from '../components/sessions/styles';
 import { guardianExport, guardianRevoke, guardianView } from '../api/sessionsApi';
-import { approximateTime, clock, download } from '../utils/sessionView';
+import { approximateTime, clock, describeSettings, download } from '../utils/sessionView';
 import '../components/sessions/sessions.css';
 
 /**
@@ -17,6 +18,8 @@ import '../components/sessions/sessions.css';
  */
 export default function GuardianPage() {
   const { t, i18n } = useTranslation();
+  // In a group there is more to see: who the mediators are, settings, stories.
+  const say = (fields) => describeSettings(fields, null, t, i18n.language);
   const [code, setCode] = useState('');
   const [data, setData] = useState(null);
   const [withdrawing, setWithdrawing] = useState(false);
@@ -96,11 +99,41 @@ export default function GuardianPage() {
               <section>
                 <h2 className="text-xl font-bold">{t('guardianChild', { code: data.participantCode })}</h2>
                 <p className="mt-1 text-gray-300">
-                  {t(data.active ? 'participantActive' : data.revokedAt ? 'participantStopped' : 'participantOldTerm')}
+                  {t(data.pending ? 'guardianPending' : data.active ? 'participantActive' : data.revokedAt ? 'participantStopped' : 'participantOldTerm')}
                   {' · '}{data.guardianName}{', '}{new Date(data.acceptedAt).toLocaleDateString(i18n.language)}
                 </p>
               </section>
-              <section>
+              {data.mediators && (
+                <section>
+                  <h2 className="text-xl font-bold">{t('guardianMediators')}</h2>
+                  <p className="mt-1 text-gray-300">{t('guardianMediatorsHint')}</p>
+                  <ul className="mt-3 flex flex-col gap-2">
+                    {data.mediators.map((m) => (
+                      <li key={`${m.name}${m.joinedAt}`} className={m.isNew ? 'border-l-4 border-amber-500 pl-3' : ''}>
+                        <b>{m.name}</b>
+                        {m.isNew && <span className="text-amber-300"> · {t('guardianMediatorNew', { date: new Date(m.joinedAt).toLocaleDateString(i18n.language) })}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              {data.progress && (
+                <section>
+                  <h2 className="text-xl font-bold">{t('progressTitle')}</h2>
+                  <Progress progress={data.progress} />
+                </section>
+              )}
+              {data.active && data.stories && (
+                <section>
+                  <h2 className="text-xl font-bold">{t('profileTitle')}</h2>
+                  <p className="mt-1 text-gray-300">{data.settings && say(data.settings).join(', ') || t('profileNone')}</p>
+                  <h2 className="mt-6 text-xl font-bold">{t('groupStories')}</h2>
+                  {data.stories.length
+                    ? <ul className="mt-1 list-disc pl-5 text-gray-300">{data.stories.map((title, i) => <li key={i}>{title || '—'}</li>)}</ul>
+                    : <p className="mt-1 text-gray-300">{t('groupStoriesNone')}</p>}
+                </section>
+              )}
+              {!data.pending && <section>
                 <h2 className="text-xl font-bold">{t('sessionsTitle')}</h2>
                 {!data.sessions.length && <p className="mt-1 text-gray-300">{t('guardianNoSessions')}</p>}
                 {data.sessions.map((s) => (
@@ -111,7 +144,7 @@ export default function GuardianPage() {
                     <SessionTimeline events={s.events} />
                   </article>
                 ))}
-              </section>
+              </section>}
               <section className="flex flex-col gap-3">
                 <h2 className="text-xl font-bold">{t('guardianTerm')}</h2>
                 <ConsentTerm term={data.term} />

@@ -1,6 +1,7 @@
 const { v4: uuidv4 } = require('uuid');
 const Scene = require('../models/Scene');
 const Story = require('../models/Story');
+const { mayOpenThroughGroup } = require('../utils/groupStories');
 const { releaseUnusedAudio } = require('../utils/audioCleanup');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -182,13 +183,16 @@ async function listScenes(req, res) {
  * The story has to belong to the scene's own owner. Any account can save a
  * story listing any scene id, so accepting just any public story would let a
  * stranger open a draft by publishing a story around it.
+ *
+ * And a mediator, while the story is assigned in a group they share with its
+ * author.
  */
 async function canReadScene(scene, userId) {
   if (!scene.ownerId) return false;
   if (userId && userId === scene.ownerId) return true;
-  return Boolean(await Story.exists({
-    ownerId: scene.ownerId, isPublic: true, 'scenes.sceneId': scene.sceneId,
-  }));
+  const stories = await Story.find({ ownerId: scene.ownerId, 'scenes.sceneId': scene.sceneId }).select('storyId isPublic').lean();
+  if (stories.some((s) => s.isPublic)) return true;
+  return mayOpenThroughGroup(userId, scene.ownerId, stories.map((s) => s.storyId));
 }
 
 // GET /api/scene/:id — the owner's, or part of a story they have published

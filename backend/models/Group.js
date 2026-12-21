@@ -13,6 +13,8 @@ const GroupSchema = new mongoose.Schema({
   name: { type: String, required: true },
   ownerId: { type: String, required: true, index: true },
   mediators: { type: [MemberSchema], default: [] },
+  // For every child in it, those who come later included.
+  stories: { type: [String], default: [] },
   // Offered to this mediator, who still has to accept.
   transferTo: { type: String, default: '' },
   // Its owner lost the role: readable, and nothing new goes in.

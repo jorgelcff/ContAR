@@ -276,9 +276,12 @@ export async function pingHealth() {
 /**
  * Removes the account and everything it owns. Irreversible, and the password
  * is required — a session is enough to change things, not to erase someone.
+ *
+ * Refused with { sharedGroups } when it would take groups other mediators work
+ * in, until told to.
  */
-export async function deleteAccount(password) {
-  const { data } = await api.delete('/auth/account', { data: { password } });
+export async function deleteAccount(password, { closeGroups = false } = {}) {
+  const { data } = await api.delete('/auth/account', { data: { password, closeGroups } });
   logoutUser();
   return data;
 }

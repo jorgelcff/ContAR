@@ -12,7 +12,7 @@ import ThemeToggle from './ThemeToggle';
  * place of the general help there — the two used to sit on screen together. */
 export default function Header({ onTour }) {
   const { t, i18n } = useTranslation();
-  const { isAuthenticated, logout } = useAuth();
+  const { isAuthenticated, user, logout } = useAuth();
   const location = useLocation();
   const [showHelp, setShowHelp] = useState(false);
   const isActive = (path) => location.pathname === path || location.pathname.startsWith(path + '/');
@@ -30,6 +30,7 @@ export default function Header({ onTour }) {
     ...(isAuthenticated ? [
       { to: '/scenes', label: t('headerScenes'), icon: 'scene' },
       { to: '/stories', label: t('headerStories'), icon: 'story' },
+      ...(user?.isMediator ? [{ to: '/groups', label: t('headerGroups'), icon: 'user' }] : []),
     ] : []),
     { to: '/ar', label: t('ar'), icon: 'cube' },
     ...(isAuthenticated ? [{ to: '/account', label: t('headerAccount'), icon: 'user' }] : []),
@@ -66,6 +67,14 @@ export default function Header({ onTour }) {
               >
                 {t("headerStories")}
               </Link>
+              {user?.isMediator && (
+                <Link
+                  to="/groups"
+                  className={navClass(isActive("/groups"))}
+                >
+                  {t("headerGroups")}
+                </Link>
+              )}
             </>
           )}
           <Link

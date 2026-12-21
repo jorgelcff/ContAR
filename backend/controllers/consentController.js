@@ -7,7 +7,9 @@ const { childOf, eraseParticipant, revoke, note, noteGroup } = require('../utils
 const { isActive, isPending, describeMediators } = require('../utils/groupData');
 const { text, acceptanceGaps, requesterGaps } = require('../utils/acceptance');
 const Group = require('../models/Group');
-const { withEvents } = require('../utils/sessionData');
+const { storiesOf } = require('../utils/groupStories');
+const Participant = require('../models/Participant');
+const { progress, withEvents } = require('../utils/sessionData');
 
 /** What a list may show: no guardian, not even that there is a name. */
 const publicFields = (consent) => ({
@@ -148,10 +150,24 @@ const NO_SUCH_CODE = { error: 'Code not found' };
  * permission was given: the law wants a change like that pointed out (LGPD,
  * art. 8º, § 6º), and there is no address to write to.
  */
-async function mediatorsFor({ groupId, confirmedAt }) {
-  const group = await Group.findOne({ groupId }).lean();
-  if (!group) return [];
+async function mediatorsFor(group, { confirmedAt }) {
   return (await describeMediators(group, { contacts: false })).map((m) => ({ ...m, isNew: m.joinedAt > confirmedAt }));
+}
+
+/** Everything kept about a child in a group, but not which group, nor that there are others. */
+async function groupFields(consent, sessions, titles) {
+  const { groupId, participantId } = consent;
+  const [group, participant] = await Promise.all([
+    Group.findOne({ groupId }).lean(), Participant.findOne({ participantId }).lean(),
+  ]);
+  if (!group || !participant) return {};
+  const assigned = await storiesOf(group, [...new Set([...participant.stories || [], ...group.stories || []])]);
+  return {
+    mediators: await mediatorsFor(group, consent),
+    settings: participant.settings || null,
+    stories: consent.revokedAt ? [] : [...assigned.values()].filter((s) => s.available).map((s) => s.title),
+    progress: progress(sessions, (storyId) => titles.get(storyId) || ''),
+  };
 }
 
 // POST /api/guardian/view — and /export, the same thing to be taken away.
@@ -177,7 +193,7 @@ async function guardianView(req, res) {
   }
   return res.json({
     ...fullFields(latest || consent),
-    ...(groupId ? { mediators: await mediatorsFor(consent) } : {}),
+    ...(groupId ? await groupFields(latest || consent, sessions, titles) : {}),
     sessions: sessions.map((s) => ({ ...withEvents(s), storyTitle: titles.get(s.storyId) || '' })),
   });
 }

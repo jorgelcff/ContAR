@@ -27,6 +27,10 @@ const ARPage            = lazy(() => import('./pages/ARPage'));
 const WelcomePage       = lazy(() => import('./pages/WelcomePage'));
 const SessionsPage      = lazy(() => import('./pages/SessionsPage'));
 const GuardianPage      = lazy(() => import('./pages/GuardianPage'));
+const InvitePage        = lazy(() => import('./pages/InvitePage'));
+const GroupsPage        = lazy(() => import('./pages/GroupsPage'));
+const GroupPage         = lazy(() => import('./pages/GroupPage'));
+const ChildPage         = lazy(() => import('./pages/ChildPage'));
 
 function RouteFallback() {
   return (
@@ -134,7 +138,11 @@ export default function App() {
           {/* Public on purpose: someone deciding whether to sign up needs to
               read it before they have an account. */}
           <Route path="/privacidade" element={<PrivacyPage />} />
+          <Route path="/groups" element={<ProtectedRoute><GroupsPage /></ProtectedRoute>} />
+          <Route path="/groups/:groupId" element={<ProtectedRoute><GroupPage /></ProtectedRoute>} />
+          <Route path="/groups/:groupId/:participantId" element={<ProtectedRoute><ChildPage /></ProtectedRoute>} />
           {/* A guardian has a code, not an account. */}
+          <Route path="/convite" element={<InvitePage />} />
           <Route path="/minha-autorizacao" element={<GuardianPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />

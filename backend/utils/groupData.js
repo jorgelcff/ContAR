@@ -1,6 +1,7 @@
 const User = require('../models/User');
 const Consent = require('../models/Consent');
 const Invite = require('../models/Invite');
+const Session = require('../models/Session');
 const { CURRENT_VERSION, GROUP_VERSION } = require('../consent/terms');
 
 /**
@@ -28,16 +29,18 @@ function statusOf(consents) {
 /** Children as a mediator sees them: codes and where each permission stands. */
 async function describeParticipants(participants, now = new Date()) {
   const ids = participants.map((p) => p.participantId);
-  const [consents, invites] = await Promise.all([
+  const [consents, invites, counts] = await Promise.all([
     Consent.find({ participantId: { $in: ids } }).sort({ acceptedAt: -1 })
       .select('participantId acceptedAt confirmedAt revokedAt term.version').lean(),
     Invite.find({ participantId: { $in: ids }, expiresAt: { $gt: now } }).select('participantId expiresAt').lean(),
+    Session.aggregate([{ $match: { participantId: { $in: ids } } }, { $group: { _id: '$participantId', n: { $sum: 1 } } }]),
   ]);
   return participants.map((p) => {
     const own = consents.filter((c) => c.participantId === p.participantId);
     return {
       participantId: p.participantId,
       code: p.code,
+      sessionCount: counts.find((c) => c._id === p.participantId)?.n || 0,
       status: statusOf(own),
       // A new acceptance can be waiting while the previous one still holds.
       toConfirm: own.some(isPending),

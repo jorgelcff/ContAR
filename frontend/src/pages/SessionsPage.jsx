@@ -4,8 +4,9 @@ import { useTranslation } from 'react-i18next';
 import Header from '../components/ui/Header';
 import ConsentForm from '../components/sessions/ConsentForm';
 import ConsentTerm from '../components/sessions/ConsentTerm';
-import SessionTimeline from '../components/sessions/SessionTimeline';
+import SessionRow from '../components/sessions/SessionRow';
 import WithdrawConsent from '../components/sessions/WithdrawConsent';
+import { RELATIONSHIPS } from '../components/sessions/fields';
 import { ACTION, DANGER, PRIMARY } from '../components/sessions/styles';
 import { getStory } from '../api/sceneApi';
 import {
@@ -14,9 +15,7 @@ import {
 } from '../api/sessionsApi';
 import { recorder } from '../store/useRecording';
 import { stripEmojis } from '../utils/text';
-import { OUTCOME_LABELS, approximateTime, clock, download } from '../utils/sessionView';
-
-const RELATIONSHIP = { mother: 'consentMother', father: 'consentFather', guardian: 'consentGuardian' };
+import { download } from '../utils/sessionView';
 
 function Participant({ participant, canRecord, playable, onStart, onRenew, onChanged }) {
   const { t, i18n } = useTranslation();
@@ -69,7 +68,7 @@ function Participant({ participant, canRecord, playable, onStart, onRenew, onCha
           <p className="text-sm text-gray-200">
             {t('consentGivenBy', {
               name: consent.guardianName || '—',
-              relationship: consent.relationship ? t(RELATIONSHIP[consent.relationship]) : '—',
+              relationship: consent.relationship ? t(RELATIONSHIPS[consent.relationship]) : '—',
               date: new Date(consent.acceptedAt).toLocaleDateString(i18n.language),
               method: t(consent.method === 'paper' ? 'consentMethodPaper' : 'consentMethodScreen'),
             })}
@@ -77,46 +76,6 @@ function Participant({ participant, canRecord, playable, onStart, onRenew, onCha
           <ConsentTerm term={consent.term} />
         </div>
       )}
-    </li>
-  );
-}
-
-function SessionRow({ session, onDeleted }) {
-  const { t, i18n } = useTranslation();
-  const [events, setEvents] = useState(null);
-  const [error, setError] = useState('');
-  const when = approximateTime(session.startedAt, i18n.language);
-
-  const toggle = async () => {
-    if (events) { setEvents(null); return; }
-    setError('');
-    try { setEvents((await getSession(session.sessionId)).events); } catch { setError(t('sessionsErrorGeneric')); }
-  };
-  const remove = async () => {
-    if (!window.confirm(t('sessionDeleteConfirm'))) return;
-    setError('');
-    try { await deleteSession(session.sessionId); onDeleted(); } catch { setError(t('sessionsErrorGeneric')); }
-  };
-
-  return (
-    <li className="flex flex-col gap-3 border-t border-gray-700 py-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="font-semibold"><span className="font-mono">{session.participantCode}</span> · {when}</p>
-          <p className="text-sm text-gray-400">
-            {t(OUTCOME_LABELS[session.outcome])}
-            {' · '}{clock(session.durationSeconds)}
-            {' · '}{t('sessionScenesCompleted', { count: session.scenesCompleted })}
-            {' · '}{t(session.mode === 'ar' ? 'sessionModeAr' : 'sessionModeBrowser')}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <button type="button" aria-expanded={Boolean(events)} onClick={toggle} className={ACTION}>{t('sessionTimeline')}</button>
-          <button type="button" onClick={remove} className={DANGER}>{t('delete')}</button>
-        </div>
-      </div>
-      {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
-      {events && <SessionTimeline events={events} />}
     </li>
   );
 }
@@ -210,7 +169,12 @@ export default function SessionsPage() {
                 <p className="mt-1 text-sm text-amber-300">{t('sessionsPartial', { shown: data.sessions.length, total: data.total })}</p>
               )}
               <ul className="mt-4">
-                {data.sessions.map((s) => <SessionRow key={s.sessionId} session={s} onDeleted={load} />)}
+                {data.sessions.map((s) => (
+                  <SessionRow
+                    key={s.sessionId} session={s} label={<span className="font-mono">{s.participantCode}</span>}
+                    loadOne={() => getSession(s.sessionId)} onDelete={async () => { await deleteSession(s.sessionId); await load(); }}
+                  />
+                ))}
               </ul>
             </section>
           </>

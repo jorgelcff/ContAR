@@ -1,5 +1,6 @@
 const express = require('express');
 const groups = require('../controllers/groupController');
+const children = require('../controllers/childController');
 const invites = require('../controllers/inviteController');
 const admin = require('../controllers/adminController');
 const { requireAuth } = require('../middleware/authMiddleware');
@@ -18,6 +19,7 @@ const groupRoutes = express.Router();
 groupRoutes.use(noStore, requireAuth);
 groupRoutes.get('/', reads(), requireMediator, groups.listGroups);
 groupRoutes.post('/', writes(), requireMediator, groups.createGroup);
+groupRoutes.get('/term', reads(), requireMediator, groups.getTerm);
 // Where a code could be guessed at, so it has a counter of its own.
 groupRoutes.post('/join', perAccountLimiter(20, 'GROUP_JOIN_RATE_LIMIT_MAX'), requireMediator, groups.joinGroup);
 
@@ -29,9 +31,12 @@ groupRoutes.post(`${group}/transfer`, writes(), requireGroup, requireOwner, requ
 groupRoutes.post(`${group}/transfer/accept`, writes(), requireGroup, requireLive, groups.acceptGroup);
 groupRoutes.post(`${group}/mediators/invite`, writes(), requireGroup, requireOwner, requireLive, groups.inviteMediator);
 groupRoutes.delete(`${group}/mediators/:userId`, writes(), requireGroup, groups.removeMediator);
+groupRoutes.post(`${group}/stories`, writes(), requireGroup, requireLive, children.assignToGroup);
+groupRoutes.delete(`${group}/stories/:storyId`, writes(), requireGroup, children.unassignFromGroup);
 groupRoutes.post(`${group}/participants`, writes(), requireGroup, requireLive, groups.addParticipant);
 
 const child = `${group}/participants/:participantId`;
+groupRoutes.get(child, reads(), requireGroup, requireParticipant, children.getChild);
 groupRoutes.delete(child, writes(), requireGroup, requireParticipant, requireOwner, groups.removeParticipant);
 groupRoutes.post(`${child}/invite`, writes(), requireGroup, requireParticipant, requireLive, groups.inviteGuardian);
 groupRoutes.delete(`${child}/invite`, writes(), requireGroup, requireParticipant, groups.cancelInvite);
@@ -39,6 +44,20 @@ groupRoutes.post(`${child}/consent`, writes(), requireGroup, requireParticipant,
 groupRoutes.get(`${child}/guardian`, reads(), requireGroup, requireParticipant, groups.getGuardian);
 groupRoutes.post(`${child}/confirm`, writes(), requireGroup, requireParticipant, requireLive, groups.confirmGuardian);
 groupRoutes.post(`${child}/revoke`, writes(), requireGroup, requireParticipant, groups.stopParticipant);
+
+// Whatever keeps something about the child asks for the permission as well.
+const allowed = [requireGroup, requireParticipant, requireLive, children.requireActive];
+groupRoutes.put(`${child}/settings`, writes(), ...allowed, children.setSettings);
+groupRoutes.post(`${child}/stories`, writes(), ...allowed, children.assignToChild);
+groupRoutes.delete(`${child}/stories/:storyId`, writes(), requireGroup, requireParticipant, children.unassignFromChild);
+groupRoutes.get(`${child}/export`, reads(), requireGroup, requireParticipant, requireOwner, children.exportChild);
+groupRoutes.post(`${child}/sessions`, writes(), ...allowed, children.createSession);
+const session = `${child}/sessions/:sessionId`;
+groupRoutes.get(session, reads(), requireGroup, requireParticipant, children.getSession);
+groupRoutes.delete(session, writes(), requireGroup, requireParticipant, requireOwner, children.deleteSession);
+// A send every ten seconds is 90 per window for each device in the room.
+groupRoutes.post(`${session}/events`, perAccountLimiter(5000, 'SESSION_EVENTS_RATE_LIMIT_MAX'),
+  requireGroup, requireParticipant, requireLive, children.addEvents);
 
 // No account here, only the code. One counter for the three. Roomier than the
 // one for the code that opens a child's records: a whole school accepting on

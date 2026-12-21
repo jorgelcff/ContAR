@@ -16,6 +16,14 @@ const SETTINGS = {
   captions: (v) => ['author', 'subtitle', 'bubble', 'none'].includes(v),
 };
 
+/** What a child's profile keeps: the same, and the volume, which is there to be applied. */
+const PROFILE = { ...SETTINGS, volume: (v) => typeof v === 'number' && v >= 0 && v <= 1 };
+
+const only = (fields, from) => Object.fromEntries(
+  Object.entries(fields).filter(([name, valid]) => valid(from?.[name])).map(([name]) => [name, from[name]]),
+);
+const cleanProfile = (settings) => only(PROFILE, settings);
+
 /**
  * One event as it may be stored, or null. Built from the known fields rather
  * than checked and passed on: anything else a client sends goes nowhere.
@@ -25,12 +33,7 @@ function cleanEvent(raw) {
   const whole = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
   if (!whole(raw.scene, MAX_SCENE) || !whole(raw.t, MAX_SECONDS)) return null;
   const event = { type: raw.type, scene: raw.scene, t: raw.t };
-  if (raw.type === 'settings') {
-    event.settings = {};
-    for (const [name, valid] of Object.entries(SETTINGS)) {
-      if (valid(raw.settings?.[name])) event.settings[name] = raw.settings[name];
-    }
-  }
+  if (raw.type === 'settings') event.settings = only(SETTINGS, raw.settings);
   return event;
 }
 
@@ -60,6 +63,34 @@ function summary(session) {
 
 const withEvents = (session) => ({ ...summary(session), events: session.events });
 
+/** The scene that comes up most, or null. A tie goes to the more recent session. */
+function mostFrequent(places) {
+  const counts = new Map();
+  for (const { storyId, scene } of places) {
+    const key = `${storyId} ${scene}`;
+    counts.set(key, { storyId, scene, count: (counts.get(key)?.count || 0) + 1 });
+  }
+  return [...counts.values()].reduce((best, place) => (place.count > (best?.count || 0) ? place : best), null);
+}
+
+/**
+ * Where a child is, told as what happened and no more: no score, nothing to
+ * compare with another child (docs/mediacao.md, section 6).
+ *
+ * @param sessions  newest first
+ */
+function progress(sessions, titleOf) {
+  const places = (type) => mostFrequent(sessions.flatMap(({ storyId, events }) => (
+    events.filter((e) => e.type === type).map(({ scene }) => ({ storyId, scene })))));
+  const titled = (place) => place && { ...place, storyTitle: titleOf(place.storyId) };
+  return {
+    sessions: sessions.length,
+    storiesCompleted: new Set(sessions.filter((s) => outcome(s.events) === 'story_completed').map((s) => s.storyId)).size,
+    pausedMostAt: titled(places('paused')),
+    leftMostAt: titled(places('abandoned')),
+  };
+}
+
 /** One row per event. Every value is a number or comes from a closed list, so none can be a formula. */
 function toCsv(sessions) {
   const names = Object.keys(SETTINGS);
@@ -72,4 +103,4 @@ function toCsv(sessions) {
   return [head, ...rows].map((row) => row.join(',')).join('\r\n');
 }
 
-module.exports = { MAX_EVENTS, cleanEvent, isFinal, summary, withEvents, toCsv };
+module.exports = { MAX_EVENTS, cleanEvent, cleanProfile, isFinal, outcome, progress, summary, withEvents, toCsv };

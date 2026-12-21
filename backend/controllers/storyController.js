@@ -3,6 +3,7 @@ const Story = require('../models/Story');
 const Session = require('../models/Session');
 const { note } = require('../utils/sessionRetention');
 const Scene = require('../models/Scene');
+const { mayOpenThroughGroup, unassignEverywhere } = require('../utils/groupStories');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -180,7 +181,8 @@ async function getPublicStory(req, res) {
     // building. Without this the "View" button on their own story list, and the
     // browser preview in the editor, both dead-ended on 404.
     const isAuthor = Boolean(req.user?.userId) && req.user.userId === story?.ownerId;
-    if (!story || (!story.isPublic && !isAuthor)) {
+    // The other exception: a mediator, for a child this draft was chosen for.
+    if (!story || (!story.isPublic && !isAuthor && !await mayOpenThroughGroup(req.user?.userId, story.ownerId, [storyId]))) {
       return res.status(404).json({ error: 'Story not found' });
     }
 
@@ -285,6 +287,8 @@ async function deleteStory(req, res) {
     if (result.deletedCount === 0) return res.status(404).json({ error: 'Story not found or not yours' });
     const { deletedCount: sessions } = await Session.deleteMany({ storyId, ownerId });
     if (sessions) await note(ownerId, 'owner', 'erase', sessions);
+    // Not the sessions of a group: those are the group's to erase, not the author's.
+    await unassignEverywhere(storyId);
     return res.json({ deleted: true });
   } catch (err) {
     console.error('deleteStory error:', err);

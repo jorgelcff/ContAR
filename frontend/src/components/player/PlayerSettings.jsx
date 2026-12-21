@@ -75,7 +75,7 @@ export default function PlayerSettings({ className = '', container }) {
               <Icon name="close" className="h-5 w-5" />
             </button>
           </div>
-          <SettingsFields id={id} />
+          <OwnSettings id={id} />
         </div>,
         place,
       )}
@@ -83,13 +83,24 @@ export default function PlayerSettings({ className = '', container }) {
   );
 }
 
-function SettingsFields({ id }) {
-  const { t, i18n } = useTranslation();
+/** Those of whoever is watching on this device. */
+function OwnSettings({ id }) {
+  const { t } = useTranslation();
   const prefs = useViewerPrefs();
   const calm = useCalm();
-  const { change } = prefs;
   // "Only on this device" is not true while a session is being recorded.
   const recording = useRecording((r) => r.status === 'armed' || r.status === 'recording');
+  return (
+    <SettingsFields id={id} prefs={prefs} calm={calm} change={prefs.change}>
+      <p>{t(recording ? 'recordingSettings' : 'prefSavedHere')}</p>
+      <button type="button" onClick={prefs.reset}>{t('prefReset')}</button>
+    </SettingsFields>
+  );
+}
+
+/** Every setting a story can be played with. Children: what comes after them. */
+export function SettingsFields({ id, prefs, calm, change, children }) {
+  const { t, i18n } = useTranslation();
   const times = (rate) => `${rate.toLocaleString(i18n.language)}×`;
 
   const rate = (key, label) => (
@@ -134,10 +145,7 @@ function SettingsFields({ id }) {
         id={`${id}-muted`} label={t('prefMute')}
         checked={prefs.muted} onChange={(muted) => change({ muted })}
       />
-      <div className="ajustes-fim">
-        <p>{t(recording ? 'recordingSettings' : 'prefSavedHere')}</p>
-        <button type="button" onClick={prefs.reset}>{t('prefReset')}</button>
-      </div>
+      {children && <div className="ajustes-fim">{children}</div>}
     </>
   );
 }

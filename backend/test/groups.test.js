@@ -77,7 +77,7 @@ describe('a group', () => {
     await as(owner, 'post', '/api/groups', { name: '   ' }).expect(400);
     await as(owner, 'post', here('/participants'), { name: 'Pedro', notes: 'TEA', code: 'PEDRO' });
     const stored = await Participant.findOne().lean();
-    expect(Object.keys(stored).sort()).toEqual(['__v', '_id', 'code', 'groupId', 'participantId', 'waitingSince']);
+    expect(Object.keys(stored).sort()).toEqual(['__v', '_id', 'code', 'groupId', 'participantId', 'settings', 'stories', 'waitingSince']);
     expect(stored.code).toMatch(/^[2-9B-DF-HJKMNP-TV-Z]{4}$/);
   });
 

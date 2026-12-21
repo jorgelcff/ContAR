@@ -7,6 +7,7 @@ const Consent = require('../models/Consent');
 const Group = require('../models/Group');
 const Invite = require('../models/Invite');
 const Participant = require('../models/Participant');
+const Session = require('../models/Session');
 const User = require('../models/User');
 const { groupRoutes, inviteRoutes, adminRoutes } = require('../routes/groupRoutes');
 const { GROUP_VERSION } = require('../consent/terms');
@@ -37,6 +38,7 @@ const P = `${G}/participants/:p`;
 const ROUTES = [
   ['get', '/api/groups', MEDIATORS],
   ['post', '/api/groups', MEDIATORS, { name: 'Terça' }],
+  ['get', '/api/groups/term', MEDIATORS],
   // Let in, and told the code is no good: the role was enough to ask.
   ['post', '/api/groups/join', [401, 403, 'asked', 'asked', 'asked', 'asked', 'asked', 403], { code: 'BBBB-BBBB-BBBB' }],
   ['get', G, ANYONE_IN],
@@ -56,6 +58,17 @@ const ROUTES = [
   ['get', `${P}/guardian`, [...OUTSIDE, 403, 'ok', 'ok', 404]],
   ['post', `${P}/confirm`, [...OUTSIDE, 403, 'ok', 'ok', 404], { isGuardian: true, consentId: ':c' }],
   ['post', `${P}/revoke`, ANYONE_IN],
+  ['post', `${G}/stories`, ANYONE_IN, { storyId: ':story' }],
+  ['delete', `${G}/stories/:story`, ANYONE_IN],
+  ['get', P, ANYONE_IN],
+  ['put', `${P}/settings`, ANYONE_IN, { settings: { calm: true } }],
+  ['post', `${P}/stories`, ANYONE_IN, { storyId: ':story' }],
+  ['delete', `${P}/stories/:story`, ANYONE_IN],
+  ['get', `${P}/export`, OWNER_ONLY],
+  ['post', `${P}/sessions`, ANYONE_IN, { storyId: ':story', mode: 'browser', childAssent: 'yes' }],
+  ['get', `${P}/sessions/:sitting`, ANYONE_IN],
+  ['delete', `${P}/sessions/:sitting`, OWNER_ONLY],
+  ['post', `${P}/sessions/:sitting/events`, ANYONE_IN, { from: 0, events: [{ type: 'paused', scene: 0, t: 1 }] }],
   ['get', '/api/admin/mediators', ADMIN],
   ['put', '/api/admin/role', ADMIN, { email: ':author', role: 'author' }],
   // Not suspended, so not even an admin finds it.
@@ -72,7 +85,7 @@ const call = (user, method, path, body) => {
   return body ? req.send(body) : req;
 };
 
-/** A group with everyone in it, and one child whose permission waits to be confirmed. */
+/** A group with everyone in it, a story, and one child: allowed on paper, recorded once, and with a renewal waiting to be confirmed. */
 async function world() {
   const who = {
     nobody: null,
@@ -97,14 +110,23 @@ async function world() {
 
   const base = `/api/groups/${group.groupId}/participants`;
   const child = (await call(who.inviter, 'post', base)).body;
-  const { code } = (await call(who.inviter, 'post', `${base}/${child.participantId}/invite`, asking)).body;
+  const itsPath = `${base}/${child.participantId}`;
+  await call(who.owner, 'post', `${itsPath}/consent`, { ...asking, ...accepted, guardianChecked: true }).expect(201);
+  // A published story of someone else's: assigning it depends on nothing but being in.
+  const { storyId } = (await call(who.author, 'post', '/api/story', { metadata: { title: 'A praia' }, scenes: [] })).body;
+  await call(who.author, 'put', `/api/story/${storyId}/publish`, { isPublic: true }).expect(200);
+  await call(who.owner, 'post', `/api/groups/${group.groupId}/stories`, { storyId }).expect(201);
+  const { sessionId } = (await call(who.owner, 'post', `${itsPath}/sessions`, { storyId, mode: 'browser', childAssent: 'yes' }).expect(201)).body;
+  const { code } = (await call(who.inviter, 'post', `${itsPath}/invite`, asking)).body;
   await request(app).post('/api/invites/accept').send({ ...accepted, code }).expect(201);
-  const consent = await Consent.findOne({ participantId: child.participantId }).lean();
-  return { who, group, child, consent, elsewhere, stranger };
+  const consent = await Consent.findOne({ participantId: child.participantId, method: 'screen' }).lean();
+  return { who, group, child, consent, elsewhere, stranger, storyId, sessionId };
 }
 
 const fill = (value, w) => JSON.parse(JSON.stringify(value ?? null)
   .replaceAll(':g', w.group.groupId)
+  .replaceAll(':story', w.storyId)
+  .replaceAll(':sitting', w.sessionId)
   .replaceAll(':p', w.child.participantId)
   .replaceAll(':member', w.who.member.userId)
   .replaceAll(':author', w.who.author.email)
@@ -112,7 +134,7 @@ const fill = (value, w) => JSON.parse(JSON.stringify(value ?? null)
 
 /** Everything the routes could have changed. */
 const everything = async () => JSON.stringify(await Promise.all(
-  [Group, Participant, Consent, Invite, User].map((model) => model.find().sort({ _id: 1 }).lean()),
+  [Group, Participant, Consent, Invite, User, Session].map((model) => model.find().sort({ _id: 1 }).lean()),
 ));
 
 beforeEach(() => {
@@ -127,9 +149,9 @@ describe('who may use the groups', () => {
         Object.keys(route.methods).map((method) => `${method} ${base}${route.path === '/' ? '' : route.path}`)
       ))));
     const listed = ROUTES.map(([method, path]) => `${method} ${path}`
-      .replace(':member', ':userId').replace(':g', ':groupId').replace(/:p(?=\/|$)/, ':participantId'));
+      .replace(':member', ':userId').replace(':story', ':storyId').replace(':sitting', ':sessionId').replace(':g', ':groupId').replace(/:p(?=\/|$)/, ':participantId'));
     expect(listed.sort()).toEqual(real.sort());
-    expect(real.length).toBeGreaterThan(15);
+    expect(real.length).toBeGreaterThan(30);
   });
 
   it.each(ROUTES)('%s %s', async (method, path, expected, body) => {
@@ -149,7 +171,7 @@ describe('who may use the groups', () => {
       const { status, body: answer } = await call(w.who[name], method, fill(path, w), fill(body, w));
       if (expected[i] === 'asked') expect([status, answer.error], name).toEqual([404, 'Invite not found']);
       // The one before them may have used it up already; being refused is something else.
-      else expect([200, 201, 404, 409], name).toContain(status);
+      else expect([200, 201, 404, 409, 410], name).toContain(status);
     }
   }, 30_000);
 

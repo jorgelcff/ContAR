@@ -127,7 +127,7 @@ Com o convite a distância, ninguém pergunta à criança na hora do aceite. A p
 ### Um mediador sai ou é removido
 - Perde o acesso no pedido seguinte ao servidor. Uma sessão que ele esteja conduzindo para de ser gravada, e a história continua.
 - As sessões, os ajustes e as crianças ficam no grupo.
-- As histórias dele que não são públicas deixam de estar atribuídas. O grupo é avisado.
+- As histórias dele que não são públicas deixam de abrir para o grupo e aparecem na lista como "História indisponível".
 - O nome dele sai da página do responsável.
 - **Limite:** arquivos já baixados ficam com quem baixou. Por isso só o dono exporta, e o sistema anota a exportação.
 
@@ -162,7 +162,7 @@ A história aberta **mantém os ajustes até o fim**. Trocar ritmo e som no meio
 | Ninguém confirma o aceite | Enquanto isso, o código recebido não abre nenhum registro. O aceite é apagado em 30 dias |
 | Responsável perde o código | O mediador faz um novo convite. O código antigo deixa de valer quando o novo aceite é confirmado |
 | 6 meses sem sessões | Criança, ajustes e autorização são apagados, como hoje |
-| Autor apaga a história | A atribuição some; as sessões ficam como "História removida" |
+| Autor apaga a história | A atribuição some; as sessões ficam como "História indisponível" |
 | Autor tira a história do ar | Quem não é o autor deixa de poder abri-la; o painel mostra "Indisponível" |
 
 ## 6. O que o mediador faz
@@ -178,6 +178,8 @@ O mediador atribui a uma criança ou ao grupo inteiro. Só valem:
 - **histórias próprias não publicadas**. Todos os mediadores do grupo podem abri-las, mas não editar.
 
 A segunda opção é importante: uma história feita para uma criança pode conter o nome ou a foto dela, e obrigar a publicar exporia isso a qualquer pessoa com o link.
+
+Se o autor sai do grupo, ou alguém de fora despublica a história dele, ela deixa de abrir ali e aparece como "História indisponível", sem o título. Continua na lista para alguém perceber e trocar.
 
 ### Progresso
 - Por criança: sessões, histórias concluídas, a cena em que mais pausou, onde parou, e a linha do tempo atual.
@@ -281,7 +283,7 @@ Aprovadas em 21/12/2026, todas como recomendado.
 
 ## 11. Entrega sugerida da etapa B
 
-Em três PRs, para você conseguir revisar cada um. O caminho antigo, por história, sai no segundo, junto com a tela que o substitui:
+Em três PRs, para você conseguir revisar cada um. O caminho antigo, por história, sai no terceiro, junto com a sessão mediada que o substitui:
 1. **Papéis, grupos, convites e permissões**, com os testes. Sem painel ainda.
 2. **Painel do mediador e página do responsável**, com ajustes, histórias e progresso.
 3. **Sessão mediada**, no navegador, na RA e por QR code.

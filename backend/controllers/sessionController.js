@@ -4,17 +4,16 @@ const Story = require('../models/Story');
 const User = require('../models/User');
 const { mayRecord } = require('../config/recording');
 const { isActive } = require('../utils/groupData');
-const { SESSION_MONTHS, addMonths, note } = require('../utils/sessionRetention');
-const { MAX_EVENTS, cleanEvent, isFinal, summary, withEvents, toCsv } = require('../utils/sessionData');
+const { note } = require('../utils/sessionRetention');
+const { summary, withEvents, toCsv } = require('../utils/sessionData');
+const { NO_CONSENT, startSession, appendEvents } = require('../utils/recordingFlow');
 
 const LIST_LIMIT = 200;
-const HOUR_MS = 60 * 60 * 1000;
 
 async function activeConsent(consentId, ownerId) {
   const consent = await Consent.findOne({ consentId: String(consentId || ''), ownerId, participantCode: { $ne: '' } }).lean();
   return isActive(consent) ? consent : null;
 }
-const NO_CONSENT = { error: 'There is no active consent for this participant' };
 
 // GET /api/sessions/access — may this account record, and is there anything to look at?
 async function getAccess(req, res) {
@@ -30,70 +29,24 @@ async function getAccess(req, res) {
 // POST /api/sessions
 async function createSession(req, res) {
   const ownerId = req.user.userId;
-  const { mode, consentId, appVersion } = req.body || {};
+  const { consentId } = req.body || {};
   const storyId = String(req.body?.storyId || '');
-  if (!['browser', 'ar'].includes(mode)) return res.status(400).json({ error: 'Invalid mode' });
   const [story, consent] = await Promise.all([Story.exists({ storyId, ownerId }), activeConsent(consentId, ownerId)]);
   if (!story) return res.status(404).json({ error: 'Story not found' });
   if (!consent) return res.status(403).json(NO_CONSENT);
 
-  // The hour, not the minute: the exact time could be matched to a timetable.
-  const startedAt = new Date(Math.floor(Date.now() / HOUR_MS) * HOUR_MS);
-  const session = await Session.create({
-    ownerId,
-    storyId,
-    participantCode: consent.participantCode,
-    consentId: consent.consentId,
-    mode,
-    appVersion: typeof appVersion === 'string' && /^[\w.]{1,40}$/.test(appVersion) ? appVersion : '',
-    startedAt,
-    endedAt: startedAt,
-    expiresAt: addMonths(startedAt, SESSION_MONTHS),
+  return startSession(req, res, {
+    storyId, consent, belongsTo: { ownerId }, activeConsent: () => activeConsent(consentId, ownerId),
   });
-  // Withdrawn while this was being written: the erasing had nothing to find yet.
-  if (!await activeConsent(consentId, ownerId)) {
-    await Session.deleteOne({ _id: session._id });
-    return res.status(403).json(NO_CONSENT);
-  }
-  await Consent.updateOne({ consentId: consent.consentId }, { $set: { lastSessionAt: startedAt } });
-  return res.status(201).json({ sessionId: session._id });
 }
 
-/**
- * POST /api/sessions/:id/events — { from, events }.
- *
- * `from` is how many events the player already knows are stored. A send whose
- * answer got lost is repeated, and without it the same pause would count twice.
- */
-async function addEvents(req, res) {
+// POST /api/sessions/:id/events
+function addEvents(req, res) {
   const ownerId = req.user.userId;
-  const { from, events: sent } = req.body || {};
-  if (!Number.isInteger(from) || from < 0 || !Array.isArray(sent) || !sent.length || sent.length > 500) {
-    return res.status(400).json({ error: 'Invalid events' });
-  }
-  const events = sent.map(cleanEvent);
-  if (events.includes(null)) return res.status(400).json({ error: 'Invalid events' });
-
-  const session = await Session.findOne({ _id: String(req.params.id), ownerId }).lean();
-  if (!session) return res.status(404).json({ error: 'Session not found' });
-  // Asked every time, so withdrawing stops a session that is still open.
-  if (!await activeConsent(session.consentId, ownerId)) return res.status(403).json(NO_CONSENT);
-
-  const stored = session.events.length;
-  if (from > stored) return res.status(409).json({ error: 'Events missing in between', count: stored });
-  const fresh = events.slice(stored - from);
-  if (!fresh.length) return res.json({ count: stored });
-  if (isFinal(session.events[stored - 1])) return res.status(410).json({ error: 'Session already ended' });
-  if (stored + fresh.length > MAX_EVENTS) return res.status(413).json({ error: 'Too many events' });
-
-  const last = Math.max(...fresh.map((e) => e.t)) * 1000;
-  const { modifiedCount } = await Session.updateOne(
-    // Its size again: two sends at once must not both go in.
-    { _id: session._id, ownerId, events: { $size: stored } },
-    { $push: { events: { $each: fresh } }, $max: { endedAt: new Date(session.startedAt.getTime() + last) } },
-  );
-  if (!modifiedCount) return res.status(409).json({ error: 'Session changed meanwhile' });
-  return res.json({ count: stored + fresh.length });
+  return appendEvents(req, res, {
+    filter: { _id: String(req.params.id), ownerId },
+    activeConsent: (session) => activeConsent(session.consentId, ownerId),
+  });
 }
 
 const ofStory = (req) => ({ ownerId: req.user.userId, storyId: String(req.query.storyId || '') });

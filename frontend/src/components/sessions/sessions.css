@@ -1,0 +1,12 @@
+/* The term and the guardian's code are printed; the app around them is not. The
+ * dark theme prints as white on white, so the colours are set here too. */
+@media print {
+  :root:has(.imprimir) { color-scheme: light; }
+  :root:has(.imprimir), body:has(.imprimir), body:has(.imprimir) * { background: #fff !important; }
+  body:has(.imprimir) * { visibility: hidden; }
+  body:has(.imprimir) .imprimir,
+  body:has(.imprimir) .imprimir * {
+    visibility: visible; color: #000 !important; border-color: #999 !important;
+  }
+  .imprimir { position: absolute; inset: 0 0 auto; padding: 0; }
+}

@@ -6,7 +6,8 @@ import { preloadPresets } from '../utils/animationLibrary';
 import { baseLanguage, narrationLanguages, pickNarration } from '../utils/narration';
 import { ADVANCE_ON_NARRATION, normalizeAdvanceOn, readingSeconds, sceneAdvanceMs } from '../utils/sceneAdvance';
 import { classifyViewerError } from '../utils/viewerError';
-import { useViewerPrefs } from '../store/useViewerPrefs';
+import { useCalm, useViewerPrefs } from '../store/useViewerPrefs';
+import { recorder } from '../store/useRecording';
 
 // How long a scene will wait for a narration file before giving up on it.
 const NARRATION_WAIT_LIMIT_MS = 12000;
@@ -48,7 +49,8 @@ export default function usePlayback(storyId, {
   // The scene is over and the next has not begun: there is a note to read in
   // between, or it is the visitor who says when to go on.
   const [isWaiting, setIsWaiting] = useState(false);
-  const { speechRate, volume, muted, manualAdvance } = useViewerPrefs();
+  const { speechRate, motionRate, captions, volume, muted, manualAdvance } = useViewerPrefs();
+  const calm = useCalm();
   const [progress, setProgress] = useState(0);
   const [narrationUnavailable, setNarrationUnavailable] = useState(false);
   const elapsedRef = useRef(0);
@@ -112,8 +114,36 @@ export default function usePlayback(storyId, {
   const needsLanguageChoice = offeredLanguages.length > 0
     && !offeredLanguages.includes(baseLanguage(narrationLanguage));
 
+  // ── What a recorded session is told ───────────────────────────
+  // Nothing, for every visitor who was not asked and did not agree: the
+  // recorder ignores it all unless it was armed for this story.
+  const record = (type, settings) => recorder.record(storyId, type, index, settings);
+
+  const settings = JSON.stringify({ calm, manualAdvance, muted, speechRate, motionRate, captions });
+  const recordedSettings = useRef('');
+  const recordSettings = () => {
+    if (recordedSettings.current === settings) return;
+    recordedSettings.current = settings;
+    record('settings', JSON.parse(settings));
+  };
+  useEffect(() => {
+    if (!hasStarted) return undefined;
+    // Once the slider rests: what was chosen, not every step on the way there.
+    const timer = setTimeout(recordSettings, 800);
+    return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasStarted, settings]);
+
+  const recordedScene = useRef('');
+  useEffect(() => {
+    if (!hasStarted || !ready || recordedScene.current === sceneKey) return;
+    recordedScene.current = sceneKey;
+    record('scene_started');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasStarted, ready, sceneKey]);
+
   // ── Moving between scenes ─────────────────────────────────────
-  const goTo = (position) => {
+  const moveTo = (position) => {
     const target = Math.max(0, Math.min(position, scenes.length - 1));
     if (target === index) return;
     elapsedRef.current = 0;
@@ -126,6 +156,14 @@ export default function usePlayback(storyId, {
     }
     setIndex(target);
   };
+  // The visitor's own move, as opposed to the story moving on.
+  const goTo = (position) => {
+    const target = Math.max(0, Math.min(position, scenes.length - 1));
+    if (target < index) record('went_back');
+    // After a scene has ended, the next one is not a skip.
+    else if (target > index + (isWaiting ? 1 : 0)) record('scene_skipped');
+    moveTo(target);
+  };
   const isLastScene = index >= scenes.length - 1;
   // The author's note between this scene and the next.
   const transitionNote = isLastScene ? '' : String(entry?.transitionText || '').trim();
@@ -135,19 +173,21 @@ export default function usePlayback(storyId, {
     setIsPlaying(false);
     setIsWaiting(false);
     setHasFinished(true);
+    record('story_completed');
   };
   // Past the last scene there is only the end, and only once it has played.
   const next = () => (isLastScene && isWaiting ? finish() : goTo(index + 1));
   const prev = () => goTo(index - 1);
 
   const endScene = () => {
+    record('scene_completed');
     if (manualAdvance || transitionNote) {
       elapsedRef.current = 0;
       setProgress(100);
       setIsPlaying(false);
       setIsWaiting(true);
     } else if (isLastScene) finish();
-    else goTo(index + 1);
+    else moveTo(index + 1);
   };
 
   // A note goes by itself once there has been time to read it, unless this
@@ -277,6 +317,7 @@ export default function usePlayback(storyId, {
     else voice.unlock();
     onUnlock?.();
     if (inLanguage) setNarrationLanguage(inLanguage);
+    recordSettings();
     setHasStarted(true);
     setIsPlaying(true);
   };
@@ -294,6 +335,7 @@ export default function usePlayback(storyId, {
   const togglePlay = () => {
     // Playing on from the end of a scene is hearing it again, from its start.
     if (hasFinished || isWaiting) voice.stop();
+    record(hasFinished || isWaiting ? 'replayed' : isPlaying ? 'paused' : 'resumed');
     setHasFinished(false);
     setIsWaiting(false);
     setIsPlaying((playing) => !playing);

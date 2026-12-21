@@ -2,6 +2,7 @@ import React, { lazy, Suspense } from 'react';
 import PrivacyPage from './pages/PrivacyPage';
 import ErrorBoundary from './components/ui/ErrorBoundary';
 import { GuestProvider } from './auth/GuestContext';
+import RecordingGuard from './components/sessions/RecordingGuard';
 import ReconnectingScreen from './components/ui/ReconnectingScreen';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 // Landing and login stay eager: they are the first thing an anonymous visitor
@@ -24,6 +25,8 @@ const AccountPage       = lazy(() => import('./pages/AccountPage'));
 const StoryViewerPage   = lazy(() => import('./pages/StoryViewerPage'));
 const ARPage            = lazy(() => import('./pages/ARPage'));
 const WelcomePage       = lazy(() => import('./pages/WelcomePage'));
+const SessionsPage      = lazy(() => import('./pages/SessionsPage'));
+const GuardianPage      = lazy(() => import('./pages/GuardianPage'));
 
 function RouteFallback() {
   return (
@@ -77,6 +80,7 @@ export default function App() {
       <BrowserRouter basename={routerBasename} useTransitions={false}>
         {/* Inside the router, so the fallback's "back to start" is a real
             navigation and not a full page load. */}
+        <RecordingGuard />
         <ErrorBoundary>
         <Suspense fallback={<RouteFallback />}>
         <Routes>
@@ -87,6 +91,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <StoriesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/stories/:storyId/sessions"
+            element={
+              <ProtectedRoute>
+                <SessionsPage />
               </ProtectedRoute>
             }
           />
@@ -122,6 +134,8 @@ export default function App() {
           {/* Public on purpose: someone deciding whether to sign up needs to
               read it before they have an account. */}
           <Route path="/privacidade" element={<PrivacyPage />} />
+          {/* A guardian has a code, not an account. */}
+          <Route path="/minha-autorizacao" element={<GuardianPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route

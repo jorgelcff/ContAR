@@ -37,6 +37,20 @@ export default function PrivacyPage() {
 
           <section>
             <h2 className="text-sm font-semibold uppercase tracking-wide text-cyan-300">
+              {t('privacySessionsTitle')}
+            </h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-gray-300">
+              <Trans
+                i18nKey="privacySessionsBody"
+                components={{
+                  page: <Link to="/minha-autorizacao" className="font-medium text-cyan-300 underline-offset-4 hover:underline" />,
+                }}
+              />
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-cyan-300">
               {t('privacyDeleteTitle')}
             </h2>
             <p className="mt-1.5 text-sm leading-relaxed text-gray-300">

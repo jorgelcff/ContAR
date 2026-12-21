@@ -16,6 +16,8 @@ import { calmPreset, captionMode } from '../utils/viewerPrefs';
 import PlayerSettings from '../components/player/PlayerSettings';
 import PlayerPrompt from '../components/player/PlayerPrompt';
 import SceneSteps from '../components/player/SceneSteps';
+import RecordingNotice from '../components/sessions/RecordingNotice';
+import { useIsGuided } from '../store/useRecording';
 import { stripEmojis, linkifyText } from '../utils/text';
 import './viewer.css';
 
@@ -40,6 +42,9 @@ export default function StoryViewerPage() {
   const [fullscreen, setFullscreen]     = useState(false);
 
   const calm = useCalm();
+  // In a recorded session the screen is in a child's hands, on an adult's
+  // account: nothing on it leads out of the story.
+  const guided = useIsGuided(id);
   const { motionRate, captions, manualAdvance } = useViewerPrefs();
   const playback = usePlayback(id, {
     voice: voiceFromAudio(audio),
@@ -180,7 +185,8 @@ export default function StoryViewerPage() {
   // ── Render ────────────────────────────────────────────────────
   return (
     <div className="flex flex-col h-dvh bg-gray-900 text-white overflow-hidden">
-      {!fullscreen && (loading || error || !opening) && (
+      <RecordingNotice storyId={id} className="relative z-50 shrink-0" />
+      {!fullscreen && !guided && (loading || error || !opening) && (
         <div className="hidden md:block shrink-0">
           <Header />
         </div>
@@ -255,11 +261,11 @@ export default function StoryViewerPage() {
                 <span className="w-11 text-right tabular-nums">{scaleLabel}</span>
               </label>
               <PlayerSettings className="ml-2" />
-              <Link to={arHref}
+              {!guided && <Link to={arHref}
                 className="flex min-h-11 items-center gap-2 rounded-full border border-gray-500 px-4 font-semibold text-gray-100 hover:bg-gray-700">
                 <Icon name="cube" className="h-4 w-4" />
                 {t('viewerOpenAr')}
-              </Link>
+              </Link>}
             </div>
           </div>
           )}
@@ -277,9 +283,13 @@ export default function StoryViewerPage() {
               // title card has to keep its own taps to itself.
               <div className="abertura ar-dark" onClick={(e) => e.stopPropagation()}>
                 <div className="abertura-topo">
-                  <Link to="/" aria-label="ContAR">
+                  {guided ? (
                     <img src={`${import.meta.env.BASE_URL}logo/contar-logo-negativo.svg`} alt="ContAR" />
-                  </Link>
+                  ) : (
+                    <Link to="/" aria-label="ContAR">
+                      <img src={`${import.meta.env.BASE_URL}logo/contar-logo-negativo.svg`} alt="ContAR" />
+                    </Link>
+                  )}
                   <div className="flex items-center gap-2">
                     {privateBadge}
                     {!needsLanguageChoice && languagePicker}
@@ -295,15 +305,17 @@ export default function StoryViewerPage() {
                       <button onClick={restart} className="abertura-botao">
                         {t('viewerWatchAgain')}
                       </button>
-                      <Link to={arHref} className="abertura-botao-linha">{t('viewerOpenAr')}</Link>
+                      {!guided && <Link to={arHref} className="abertura-botao-linha">{t('viewerOpenAr')}</Link>}
                     </div>
                     {/* The moment someone has just watched a whole story is the
                         one moment they might want to make one. Into the editor,
                         not a sign-up form: they can change the words and hear it
                         before being asked for anything. */}
                     <p className="abertura-nota">
-                      {t('viewerMakeYourOwnHint')}{' '}
-                      <Link to="/experimentar">{t('viewerMakeYourOwn')}</Link>
+                      {guided ? t('recordingHandBack') : t('viewerMakeYourOwnHint')}{' '}
+                      {guided
+                        ? <Link to={`/stories/${id}/sessions`} replace>{t('recordingBackToSessions')}</Link>
+                        : <Link to="/experimentar">{t('viewerMakeYourOwn')}</Link>}
                     </p>
                   </div>
                 ) : (
@@ -325,7 +337,7 @@ export default function StoryViewerPage() {
                           {t('viewerStart')}
                         </button>
                       )}
-                      <Link to={arHref} className="abertura-botao-linha">{t('viewerOpenAr')}</Link>
+                      {!guided && <Link to={arHref} className="abertura-botao-linha">{t('viewerOpenAr')}</Link>}
                     </div>
                     <p className="abertura-nota" role="status">
                       {avatarSettled
@@ -379,11 +391,11 @@ export default function StoryViewerPage() {
                     <Icon name="skip-forward" className="h-5 w-5" />
                   </button>
                 </div>
-                <Link to={arHref} aria-label={t('viewerOpenAr')}
+                {!guided && <Link to={arHref} aria-label={t('viewerOpenAr')}
                   className="flex min-h-12 items-center gap-1.5 justify-self-end rounded-full border border-gray-500 px-3 font-semibold text-gray-100">
                   <Icon name="cube" className="h-4 w-4" />
                   AR
-                </Link>
+                </Link>}
                 </>}
               </div>
             </div>

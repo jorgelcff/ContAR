@@ -3,8 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import usePlayback from './usePlayback';
 import { getPublicStory, getScene } from '../api/sceneApi';
 import { useViewerPrefs } from '../store/useViewerPrefs';
+import { recorder } from '../store/useRecording';
 
 vi.mock('../api/sceneApi', () => ({ getPublicStory: vi.fn(), getScene: vi.fn() }));
+vi.mock('../store/useRecording', () => ({ recorder: { record: vi.fn() } }));
 vi.mock('../utils/animationLibrary', () => ({ preloadPresets: vi.fn() }));
 
 const spoken = { text: 'Olá', audioUrl: 'https://cdn/pt.mp3', language: 'pt' };
@@ -259,5 +261,70 @@ describe('usePlayback', () => {
       await story.do((p) => p.next());
       expect(story.now).toMatchObject({ isWaiting: false, hasFinished: true });
     });
+  });
+});
+
+describe('what a recorded session is told', () => {
+  const told = () => recorder.record.mock.calls.map(([, type, scene]) => `${type} ${scene}`);
+
+  it('is every scene, by itself, to the end', async () => {
+    const story = await mount([timed(5), timed(5)]);
+    expect(told()).toEqual([]);
+    await story.do((p) => p.start());
+    // In two: a new scene only begins once React has drawn it.
+    await story.wait(5200);
+    await story.wait(5200);
+    expect(told()).toEqual([
+      'settings 0', 'scene_started 0', 'scene_completed 0', 'scene_started 1', 'scene_completed 1', 'story_completed 1',
+    ]);
+    expect(recorder.record.mock.calls[0]).toEqual(['story', 'settings', 0, {
+      calm: false, manualAdvance: false, muted: false, speechRate: 1, motionRate: 1, captions: 'author',
+    }]);
+  });
+
+  it('tells what the visitor did from what the story did', async () => {
+    const story = await mount([timed(5), timed(5), timed(5)]);
+    await story.do((p) => p.start());
+    recorder.record.mockClear();
+    await story.do((p) => p.togglePlay());
+    await story.do((p) => p.togglePlay());
+    await story.do((p) => p.next());
+    await story.do((p) => p.prev());
+    await story.do((p) => p.prev()); // already on the first one
+    await story.do((p) => p.goTo(2));
+    await story.do((p) => p.next()); // already on the last one
+    expect(told()).toEqual([
+      'paused 0', 'resumed 0', 'scene_skipped 0', 'scene_started 1', 'went_back 1', 'scene_started 0', 'scene_skipped 0', 'scene_started 2',
+    ]);
+  });
+
+  it('does not call going on when asked to a skip', async () => {
+    await prefer({ manualAdvance: true });
+    const story = await mount([timed(5), timed(5)]);
+    await story.do((p) => p.start());
+    await story.wait(5200);
+    await story.do((p) => p.togglePlay()); // hear it again
+    await story.wait(5200);
+    await story.do((p) => p.next());
+    await story.wait(5200);
+    await story.do((p) => p.next());
+    expect(told()).toEqual([
+      'settings 0', 'scene_started 0', 'scene_completed 0', 'replayed 0', 'scene_completed 0', 'scene_started 1', 'scene_completed 1',
+      'story_completed 1',
+    ]);
+  });
+
+  it('is a setting once the slider rests, not every step of the way', async () => {
+    const story = await mount([timed(60)]);
+    await story.do((p) => p.start());
+    recorder.record.mockClear();
+    for (const speechRate of [0.9, 0.8, 0.7]) {
+      await prefer({ speechRate });
+      await story.wait(100);
+    }
+    await prefer({ volume: 0.2 });
+    await story.wait(3000);
+    expect(told()).toEqual(['settings 0']);
+    expect(recorder.record.mock.calls[0][3].speechRate).toBe(0.7);
   });
 });

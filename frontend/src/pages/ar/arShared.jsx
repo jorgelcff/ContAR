@@ -6,6 +6,7 @@ import { calmPreset, captionMode } from '../../utils/viewerPrefs';
 import PlayerSettings from '../../components/player/PlayerSettings';
 import PlayerPrompt from '../../components/player/PlayerPrompt';
 import SceneSteps from '../../components/player/SceneSteps';
+import RecordingNotice from '../../components/sessions/RecordingNotice';
 import i18n from '../../i18n';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -359,6 +360,7 @@ export function StoryOverlay({ story, storyId, compact = false, onStart, contain
           </button>
           )}
           <PlayerSettings container={container} className="mx-auto mt-4" />
+          <RecordingNotice storyId={storyId} className="mt-4 rounded-lg text-left" />
         </div>
       </div>
     );
@@ -366,6 +368,7 @@ export function StoryOverlay({ story, storyId, compact = false, onStart, contain
 
   return (
     <div className={`pointer-events-auto ${compact ? 'absolute top-16 left-3 right-3 z-25' : ''} rounded-xl border border-white/10 bg-gray-900/80 px-3 py-2.5 backdrop-blur-sm`}>
+      <RecordingNotice storyId={storyId} className="mb-2 rounded-lg" />
       <SceneSteps playback={story} className="passos-ar" />
       <div className="flex items-center gap-2">
         {/* Deciding takes the transport's place: below it, it would cover the face. */}

@@ -9,9 +9,9 @@ import i18n from '../i18n';
 const configuredApiBase = String(import.meta.env.VITE_API_BASE_URL || '')
   .trim()
   .replace(/\/+$/, '');
-const apiBaseUrl = configuredApiBase ? `${configuredApiBase}/api` : '/api';
+export const apiBaseUrl = configuredApiBase ? `${configuredApiBase}/api` : '/api';
 
-const api = axios.create({ baseURL: apiBaseUrl });
+export const api = axios.create({ baseURL: apiBaseUrl });
 export const AUTH_TOKEN_KEY = 'auth:token';
 export const AVATURN_LAST_SESSION_URL_KEY = 'avaturn:lastSessionUrl';
 export const AVATURN_LAST_SESSION_TOKEN_KEY = 'avaturn:lastSessionToken';

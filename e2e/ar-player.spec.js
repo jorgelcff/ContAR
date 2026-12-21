@@ -27,13 +27,13 @@ async function publishStory(request, scenes) {
   });
   const { storyId } = await story.json();
   await request.put(`${API_BASE}/api/story/${storyId}/publish`, { headers, data: { isPublic: true } });
-  return storyId;
+  return { storyId, headers, token: user.token };
 }
 
 test.describe('A story in quick AR', () => {
   test('moves on by itself, and a pause holds it', async ({ page, request }) => {
     test.setTimeout(90_000);
-    const storyId = await publishStory(request, [
+    const { storyId } = await publishStory(request, [
       { text: 'Primeira fala', advanceOn: 'time', durationSeconds: 6 },
       { text: 'Segunda fala', advanceOn: 'time', durationSeconds: 60 },
     ]);
@@ -51,5 +51,26 @@ test.describe('A story in quick AR', () => {
     await expect(caption('Segunda fala')).toBeVisible({ timeout: 15_000 });
     await page.getByRole('button', { name: /voltar à cena anterior/i }).click();
     await expect(caption('Primeira fala')).toBeVisible();
+  });
+
+  test('is recorded the same way as in the browser, when a guardian agreed', async ({ page, request }) => {
+    test.setTimeout(90_000);
+    const { storyId, headers, token } = await publishStory(request, [{ text: 'Uma fala', advanceOn: 'time', durationSeconds: 3 }]);
+    await page.addInitScript((t) => localStorage.setItem('auth:token', t), token);
+    await request.post(`${API_BASE}/api/consents`, {
+      headers,
+      data: {
+        guardianName: 'Maria', relationship: 'mother', conductor: 'Ana', contact: 'ana@example.com', method: 'screen', language: 'pt',
+        termVersion: '1.0', acceptsRecording: true, acceptsHealthData: true, guardianChecked: true, childAssent: 'yes',
+      },
+    });
+    await page.goto(`/stories/${storyId}/sessions`);
+    await page.getByRole('button', { name: 'Iniciar em RA' }).click();
+    await expect(page.getByText(/Será registrado como/)).toBeVisible();
+    await page.getByRole('button', { name: /iniciar história/i }).click();
+    await expect(page.getByText(/^Registrando/)).toBeVisible({ timeout: 30_000 });
+    const recorded = async () => (await (await request.get(`${API_BASE}/api/sessions?storyId=${storyId}`, { headers })).json()).sessions[0];
+    await expect.poll(async () => (await recorded())?.outcome, { timeout: 40_000 }).toBe('story_completed');
+    expect((await recorded()).mode).toBe('ar');
   });
 });

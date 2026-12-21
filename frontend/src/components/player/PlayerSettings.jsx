@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import Icon from '../ui/Icon';
 import { useCalm, useViewerPrefs } from '../../store/useViewerPrefs';
+import { useRecording } from '../../store/useRecording';
 import { CAPTION_MODES, RATE_MAX, RATE_MIN, RATE_STEP } from '../../utils/viewerPrefs';
 import './player.css';
 
@@ -87,6 +88,8 @@ function SettingsFields({ id }) {
   const prefs = useViewerPrefs();
   const calm = useCalm();
   const { change } = prefs;
+  // "Only on this device" is not true while a session is being recorded.
+  const recording = useRecording((r) => r.status === 'armed' || r.status === 'recording');
   const times = (rate) => `${rate.toLocaleString(i18n.language)}×`;
 
   const rate = (key, label) => (
@@ -132,7 +135,7 @@ function SettingsFields({ id }) {
         checked={prefs.muted} onChange={(muted) => change({ muted })}
       />
       <div className="ajustes-fim">
-        <p>{t('prefSavedHere')}</p>
+        <p>{t(recording ? 'recordingSettings' : 'prefSavedHere')}</p>
         <button type="button" onClick={prefs.reset}>{t('prefReset')}</button>
       </div>
     </>

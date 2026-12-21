@@ -18,5 +18,12 @@ export default defineConfig(({ mode }) => {
   return {
     base,
     plugins: [react(), tailwindcss()],
+    // Which build a recorded session was played on (docs/sessoes-lgpd.md). The
+    // moment of the build, because the Docker image has no git to ask.
+    define: {
+      'import.meta.env.VITE_APP_VERSION': JSON.stringify(
+        env.VITE_APP_VERSION || new Date().toISOString().slice(0, 16).replace(/[-T]/g, '.').replace(':', ''),
+      ),
+    },
   };
 });

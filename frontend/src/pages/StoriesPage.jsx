@@ -5,6 +5,7 @@ import Icon from '../components/ui/Icon';
 import StoryQrModal from '../components/ui/StoryQrModal';
 import CoverCard, { CoverCardSkeleton } from '../components/ui/CoverCard';
 import { listStories, saveStory, deleteStory, sceneCoverUrl } from '../api/sceneApi';
+import { getSessionAccess } from '../api/sessionsApi';
 import { timeAgo } from '../utils/timeAgo';
 import { useSceneStore } from '../store/useSceneStore';
 import { useTranslation } from 'react-i18next';
@@ -12,8 +13,9 @@ import { useTranslation } from 'react-i18next';
 const PRIMARY = 'inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg bg-cyan-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-cyan-600 disabled:opacity-50';
 const ACTION = 'inline-flex min-h-10 items-center gap-2 rounded-lg border border-gray-600 px-3.5 text-sm font-medium text-gray-200 transition-colors hover:bg-gray-800';
 
-function StoryCard({ story, onDelete, deleting }) {
+function StoryCard({ story, onDelete, deleting, hasSessions }) {
   const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const id = encodeURIComponent(story.storyId);
@@ -37,6 +39,7 @@ function StoryCard({ story, onDelete, deleting }) {
         badge={story.isPublic ? '' : t('storiesCardDraft')}
         menu={[
           ...(story.isPublic ? [{ label: t('lpCopyLink'), icon: 'link', onSelect: handleCopy }] : []),
+          ...(hasSessions ? [{ label: t('sessionsTitle'), icon: 'story', onSelect: () => navigate(`/stories/${id}/sessions`) }] : []),
           {
             label: t('delete'), icon: 'trash', danger: true,
             disabled: deleting === story.storyId,
@@ -108,6 +111,12 @@ export default function StoriesPage() {
 
   useEffect(() => { load(); }, [load]);
 
+  // Only for the few accounts that may record, or that once did.
+  const [hasSessions, setHasSessions] = useState(false);
+  useEffect(() => {
+    getSessionAccess().then((a) => setHasSessions(a.enabled || a.hasData)).catch(() => {});
+  }, []);
+
   // Focus title input when form opens
   useEffect(() => {
     if (showCreate) setTimeout(() => titleRef.current?.focus(), 50);
@@ -136,7 +145,7 @@ export default function StoriesPage() {
   };
 
   const handleDelete = async (storyId, title) => {
-    if (!window.confirm(t('storiesDeleteConfirm', { title: title || '' }))) return;
+    if (!window.confirm(t(hasSessions ? 'storiesDeleteConfirmSessions' : 'storiesDeleteConfirm', { title: title || '' }))) return;
     setDeleting(storyId);
     try {
       await deleteStory(storyId);
@@ -238,6 +247,7 @@ export default function StoriesPage() {
                   story={story}
                   onDelete={handleDelete}
                   deleting={deleting}
+                  hasSessions={hasSessions}
                 />
               ))}
             </div>

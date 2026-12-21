@@ -17,6 +17,8 @@ import { voiceFromAudio } from '../hooks/narrationVoice';
 import { useCalm, useViewerPrefs } from '../store/useViewerPrefs';
 import { calmPreset, captionMode } from '../utils/viewerPrefs';
 import PlayerSettings from '../components/player/PlayerSettings';
+import RecordingNotice from '../components/sessions/RecordingNotice';
+import { useIsGuided } from '../store/useRecording';
 import PlayerPrompt from '../components/player/PlayerPrompt';
 import SceneSteps from '../components/player/SceneSteps';
 import { createNarrationMouth } from '../utils/narrationMouth';
@@ -1256,6 +1258,7 @@ function ThreeJsFallbackScene({ modelUrl, storyId, language = '', narrativeAudio
   const audio = useAudio();
   const [scale, setScale] = useState(1);
   const [avatarReport, setAvatarReport] = useState({ status: 'loading', url: '' });
+  const guided = useIsGuided(storyId);
   const playback = usePlayback(storyId, {
     voice: voiceFromAudio(audio),
     language,
@@ -1295,7 +1298,8 @@ function ThreeJsFallbackScene({ modelUrl, storyId, language = '', narrativeAudio
 
   return (
     <div className="relative flex flex-col h-dvh bg-gray-950 text-white overflow-hidden">
-      <Header />
+      <RecordingNotice storyId={storyId} className="relative z-40 shrink-0" />
+      {!guided && <Header />}
       <div className="shrink-0 border-b border-gray-800 bg-gray-900 px-4 py-3 flex items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">

@@ -19,6 +19,7 @@ import {
   resolveScenePosePreset,
   saveScale,
   useARStory,
+  useARViewer,
 } from './arShared';
 
 const PLACEMENT_DISTANCE = 1.8;
@@ -50,10 +51,7 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
   const sentenceTimelineRef = useRef([]);
   // Lip sync
   const lipSyncRef = useRef(null);
-  const audioCtxRef = useRef(null);
-  const analyserRef = useRef(null);
   const [narrationMouth] = useState(createNarrationMouth);
-  const webAudioInitRef = useRef(false);
   const deviceOrientation = useDeviceOrientation();
 
   const [arActive, setArActive] = useState(false);
@@ -71,9 +69,12 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
 
   const cameraSupported = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
   const effectiveModelUrl = resolveSceneAvatarUrl(story, storyId, modelUrl);
-  const effectivePosePreset = resolveScenePosePreset(story, storyId, posePreset);
+  const viewer = useARViewer(poseRigRef, {
+    posePreset: resolveScenePosePreset(story, storyId, posePreset),
+    displayMode: resolveSceneDisplayMode(story, storyId, displayMode),
+  });
+  const { motionRef, posePreset: effectivePosePreset, displayMode: effectiveDisplayMode } = viewer;
   effectivePoseRef.current = effectivePosePreset;
-  const effectiveDisplayMode = resolveSceneDisplayMode(story, storyId, displayMode);
   const narrationText = storyId
     // The chosen language's text. This read the original's text directly, so
     // a visitor hearing a translation read the subtitle in another language.
@@ -90,23 +91,6 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
     : EMPTY_SENTENCE_TIMELINE;
   sentenceTimelineRef.current = sentenceTimeline;
 
-  // Set up Web Audio API once (must be called in a user-gesture handler)
-  const initWebAudio = () => {
-    if (webAudioInitRef.current || !story.audioRef.current) return;
-    try {
-      const ctx = new AudioContext();
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 512;
-      const src = ctx.createMediaElementSource(story.audioRef.current);
-      src.connect(analyser);
-      analyser.connect(ctx.destination);
-      audioCtxRef.current = ctx;
-      analyserRef.current = analyser;
-      webAudioInitRef.current = true;
-      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-    } catch { /* audio context blocked or already connected */ }
-  };
-
   // Toggle playback of the narration saved in the editor (non-story mode).
   const toggleSpeech = () => {
     const el = story.audioRef.current;
@@ -116,7 +100,7 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
       setSpeechPlaying(false);
       return;
     }
-    initWebAudio();
+    story.connectAudio();
     if (el.src !== narrativeAudioUrl) {
       el.src = narrativeAudioUrl;
       el.load();
@@ -268,7 +252,7 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
       // Lip sync from the narration — see utils/narrationMouth.js for why this
       // no longer reads the live analyser alone (silent on iPhone).
       if (lipSyncRef.current?.hasMouth) {
-        const mouthOpen = narrationMouth.level(story.audioRef.current, analyserRef.current);
+        const mouthOpen = narrationMouth.level(story.audioRef.current, story.analyserRef.current);
         if (mouthOpen > 0) lipSyncRef.current.setMouthOpen(mouthOpen);
         else lipSyncRef.current.resetMouth();
       }
@@ -345,7 +329,7 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
         // Pose/animation rig — apply the scene's pose, then load shared
         // animation clips and re-apply (so walk/dance/etc. animate).
         poseRigRef.current?.dispose();
-        const rig = new ARPoseRig(gltf, model);
+        const rig = new ARPoseRig(gltf, model, motionRef.current);
         poseRigRef.current = rig;
         if (lipSyncRef.current) lipSyncRef.current.dispose();
         lipSyncRef.current = createARLipSync(model, rig.boneMapper);
@@ -364,7 +348,7 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
         setError(err?.message || 'Failed to load model');
       }
     );
-  }, [effectiveModelUrl]);
+  }, [motionRef, effectiveModelUrl]);
 
   // Re-apply the pose when the scene's pose changes without the model changing
   // (e.g. advancing to a story scene that reuses the same avatar).
@@ -392,7 +376,7 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
       <video ref={videoRef} playsInline muted autoPlay className="absolute inset-0 h-full w-full object-cover" />
 
       {/* Transparent Three.js canvas on top of the camera feed */}
-      <div ref={containerRef} className="absolute inset-0" />
+      <div ref={containerRef} className={`absolute inset-0 ${viewer.calm ? 'palco-calmo' : ''}`} />
 
       <div className="absolute inset-x-0 top-0 z-20">
         <Header />
@@ -404,7 +388,7 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
         storyId={storyId}
         compact
         onStart={(inLanguage) => {
-          story.start({ inLanguage, onUnlock: initWebAudio });
+          story.start({ inLanguage });
           startPseudoAr();
         }}
       />

@@ -1,0 +1,107 @@
+const { test, expect, registerUser } = require('./fixtures');
+const { API_BASE } = require('./config');
+
+/** A published story of silent, timed scenes. */
+async function publishStory(request, texts, { seconds = 4, displayMode = 'bubble' } = {}) {
+  const user = await registerUser(request);
+  const headers = { Authorization: `Bearer ${user.token}` };
+  const scenes = [];
+  for (const [order, text] of texts.entries()) {
+    const res = await request.post(`${API_BASE}/api/scene`, {
+      headers,
+      data: {
+        metadata: { title: `Cena ${order + 1}` },
+        content: {
+          avatar: { modelUrl: '/default_model.glb', posePreset: 'speaker' },
+          narrative: { text, language: 'pt', displayMode },
+        },
+      },
+    });
+    scenes.push({ sceneId: (await res.json()).sceneId, order, durationSeconds: seconds, advanceOn: 'time' });
+  }
+  const story = await request.post(`${API_BASE}/api/story`, {
+    headers, data: { metadata: { title: 'História tranquila' }, scenes },
+  });
+  const { storyId } = await story.json();
+  await request.put(`${API_BASE}/api/story/${storyId}/publish`, { headers, data: { isPublic: true } });
+  return `/story/${storyId}`;
+}
+
+const gear = (page) => page.getByRole('button', { name: 'Ajustes para assistir' }).locator('visible=true');
+const start = (page) => page.getByRole('button', { name: /começar/i }).click();
+
+test.describe('Viewing settings', () => {
+  test('are reached, changed and left with the keyboard, and are still there next time', async ({ page, request }) => {
+    test.setTimeout(60_000);
+    const url = await publishStory(request, ['Uma fala']);
+    await page.goto(url);
+    await gear(page).focus();
+    await page.keyboard.press('Enter');
+    const panel = page.getByRole('dialog', { name: 'Ajustes para assistir' });
+    await expect(panel).toBeFocused();
+
+    await page.keyboard.press('Tab'); // close
+    await page.keyboard.press('Tab'); // calm mode
+    await expect(panel.getByRole('switch', { name: 'Modo calmo' })).toBeFocused();
+    await page.keyboard.press('Space');
+    await panel.getByRole('slider', { name: 'Velocidade da fala' }).focus();
+    await page.keyboard.press('ArrowLeft');
+    await panel.getByText('Sem texto').click();
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await expect(gear(page)).toBeFocused();
+
+    await page.reload();
+    await gear(page).click();
+    await expect(panel.getByRole('switch', { name: 'Modo calmo' })).toBeChecked();
+    await expect(panel.getByText('0,9×')).toBeVisible();
+    await expect(panel.getByRole('radio', { name: 'Sem texto' })).toBeChecked();
+    await panel.getByRole('button', { name: 'Voltar ao padrão' }).click();
+    await expect(panel.getByRole('switch', { name: 'Modo calmo' })).not.toBeChecked();
+  });
+
+  test('the visitor’s choice of text wins over the author’s', async ({ page, request }) => {
+    test.setTimeout(60_000);
+    await page.goto(await publishStory(request, ['Fala em balão'], { seconds: 60 }));
+    await start(page);
+    await expect(page.getByTestId('narration-bubble')).toBeVisible({ timeout: 30_000 });
+    await gear(page).click();
+    await page.getByText('Legenda', { exact: true }).click();
+    await expect(page.getByTestId('narration-caption')).toBeVisible();
+    await expect(page.getByTestId('narration-bubble')).toHaveCount(0);
+    await page.getByText('Sem texto', { exact: true }).click();
+    await expect(page.getByTestId('narration-caption')).toHaveCount(0);
+  });
+
+  test('with manual advance nothing goes on until the button, not even a tap on the stage', async ({ page, request }) => {
+    test.setTimeout(90_000);
+    await page.addInitScript(() => localStorage.setItem('contar:viewer-prefs', JSON.stringify({ manualAdvance: true })));
+    await page.goto(await publishStory(request, ['Primeira', 'Segunda']));
+    await start(page);
+    const goOn = page.getByRole('button', { name: 'Próxima cena' });
+    await expect(goOn).toBeFocused({ timeout: 40_000 });
+    await page.waitForTimeout(6000);
+    await page.locator('canvas').first().click({ position: { x: 30, y: 300 } });
+    await expect(page.getByText(/^1\/2$/)).toBeVisible();
+
+    await goOn.focus();
+    await page.keyboard.press('Space');
+    await expect(page.getByText(/^2\/2$/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Terminar a história' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(/^fim$/i)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Terminar a história' }).click();
+    await expect(page.getByText(/^fim$/i)).toBeVisible();
+  });
+
+  test('a device that asks for less motion starts in calm mode, and can say no', async ({ page, request }) => {
+    test.setTimeout(60_000);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(await publishStory(request, ['Uma fala']));
+    await expect(page.locator('.palco-calmo')).toBeVisible();
+    await gear(page).click();
+    const calm = page.getByRole('switch', { name: 'Modo calmo' });
+    await expect(calm).toBeChecked();
+    await calm.click();
+    await expect(page.locator('.palco-calmo')).toHaveCount(0);
+  });
+});

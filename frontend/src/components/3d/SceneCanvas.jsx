@@ -241,6 +241,10 @@ export default function SceneCanvas({
   // The stage as a title card: the urucum disc behind the narrator, who steps
   // aside to leave room for the words laid over the canvas.
   opening = false,
+  // What whoever is watching asked for, on top of the author's animSpeed —
+  // see AnimationController.setPace and setCalm.
+  pace = 1,
+  calm = false,
   // Receives a function that photographs the narrator for the scene's cover.
   coverCaptureRef,
 }) {
@@ -300,6 +304,22 @@ export default function SceneCanvas({
   const jawGuideTimerRef = useRef(null);
   const captureCoverRef = useRef(null);
   useImperativeHandle(coverCaptureRef, () => () => captureCoverRef.current?.() ?? null, []);
+  // How animations run, for the current controller and for the one the next
+  // avatar brings: a model that finished loading after these were set used to
+  // play at its own speed, looping, whatever the scene said.
+  const motionRef = useRef({});
+  useEffect(() => {
+    const motion = { timeScale: animSpeed ?? 1, loopOnce: animLoopOnce ?? false, pace, calm };
+    const changedLoop = motionRef.current.loopOnce !== motion.loopOnce;
+    motionRef.current = motion;
+    const controller = animControllerRef.current;
+    if (!controller) return;
+    controller.setTimeScale(motion.timeScale);
+    controller.setPace(pace);
+    controller.setCalm(calm);
+    // Setting it again would restart the clip.
+    if (changedLoop) controller.setLoopOnce(motion.loopOnce);
+  }, [animSpeed, animLoopOnce, pace, calm]);
   const openingRef = useRef(opening);
   useEffect(() => { openingRef.current = opening; }, [opening]);
   const [jawPlacementMode, setJawPlacementMode] = useState(false);
@@ -615,7 +635,7 @@ export default function SceneCanvas({
     const stillness = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const composeStage = (delta) => {
       const target = openingRef.current ? 1 : 0;
-      openness = stillness || Math.abs(target - openness) < 0.002
+      openness = stillness || motionRef.current.calm || Math.abs(target - openness) < 0.002
         ? target
         : THREE.MathUtils.damp(openness, target, 5, delta);
       disc.visible = openness > 0;
@@ -1359,6 +1379,11 @@ export default function SceneCanvas({
           animController.addClips([idleClipRef.current]);
         }
         animControllerRef.current = animController;
+        const motion = motionRef.current;
+        animController.setTimeScale(motion.timeScale);
+        animController.setLoopOnce(motion.loopOnce);
+        animController.setPace(motion.pace);
+        animController.setCalm(motion.calm);
 
         // Store VRM instance (null for non-VRM GLB models like Avaturn)
         vrmRef.current = gltf.userData.vrm || null;
@@ -1531,11 +1556,6 @@ export default function SceneCanvas({
     return () => { active = false; };
   }, [posePreset]);
 
-  // ── Animation speed ─────────────────────────────────────────
-  useEffect(() => {
-    animControllerRef.current?.setTimeScale(animSpeed ?? 1);
-  }, [animSpeed]);
-
   // ── Narration text (drives the speaker gesture layer's sentence-by-sentence
   // accents — see AnimationController.setNarrationText) ───────────────────
   useEffect(() => {
@@ -1547,11 +1567,6 @@ export default function SceneCanvas({
   useEffect(() => {
     animControllerRef.current?.setNarrationTimeline(sentenceTimeline);
   }, [sentenceTimeline]);
-
-  // ── Animation loop mode ──────────────────────────────────────
-  useEffect(() => {
-    animControllerRef.current?.setLoopOnce(animLoopOnce ?? false);
-  }, [animLoopOnce]);
 
   // ── VRM expression ───────────────────────────────────────────
   useEffect(() => {

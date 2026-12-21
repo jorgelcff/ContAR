@@ -57,3 +57,13 @@
 @media (max-width: 480px) {
   .abertura-acoes > * { width: 100%; }
 }
+
+/* The go-on button stands beside the narrator. On a phone it takes the place
+ * of the transport bar instead, and only floats when full screen hides that. */
+.decisao-palco { position: absolute; z-index: 30; right: clamp(1.5rem, 6vw, 6rem); top: 50%; translate: 0 -50%; }
+@media (max-width: 899px), (orientation: portrait) {
+  .decisao-palco { inset: auto 1rem 8rem; translate: none; }
+}
+@media (max-width: 767px) {
+  .decisao-larga { display: none; }
+}

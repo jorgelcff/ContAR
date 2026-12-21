@@ -6,6 +6,7 @@ import { preloadPresets } from '../utils/animationLibrary';
 import { baseLanguage, narrationLanguages, pickNarration } from '../utils/narration';
 import { ADVANCE_ON_NARRATION, normalizeAdvanceOn, sceneAdvanceMs } from '../utils/sceneAdvance';
 import { classifyViewerError } from '../utils/viewerError';
+import { useViewerPrefs } from '../store/useViewerPrefs';
 
 // How long a scene will wait for a narration file before giving up on it.
 const NARRATION_WAIT_LIMIT_MS = 12000;
@@ -44,6 +45,9 @@ export default function usePlayback(storyId, {
   const [hasStarted, setHasStarted] = useState(false); // needs a tap first
   const [isPlaying, setIsPlaying] = useState(false);
   const [hasFinished, setHasFinished] = useState(false);
+  // The scene is over and it is the visitor who says when to go on.
+  const [isWaiting, setIsWaiting] = useState(false);
+  const { speechRate, volume, muted, manualAdvance } = useViewerPrefs();
   const [progress, setProgress] = useState(0);
   const [narrationUnavailable, setNarrationUnavailable] = useState(false);
   const elapsedRef = useRef(0);
@@ -63,6 +67,7 @@ export default function usePlayback(storyId, {
         setHasStarted(false);
         setIsPlaying(false);
         setHasFinished(false);
+        setIsWaiting(false);
       })
       .catch((err) => {
         if (active) setLoaded({ key: loadKey, story: null, scenes: [], error: classifyViewerError(err) });
@@ -113,20 +118,33 @@ export default function usePlayback(storyId, {
     elapsedRef.current = 0;
     setProgress(0);
     setHasFinished(false);
+    // A scene that had ended was not paused: the story goes on from there.
+    if (isWaiting) {
+      setIsWaiting(false);
+      setIsPlaying(true);
+    }
     setIndex(target);
   };
-  const next = () => goTo(index + 1);
+  const isLastScene = index >= scenes.length - 1;
+  const finish = () => {
+    elapsedRef.current = 0;
+    setProgress(100);
+    setIsPlaying(false);
+    setIsWaiting(false);
+    setHasFinished(true);
+  };
+  // Past the last scene there is only the end, and only once it has played.
+  const next = () => (isLastScene && isWaiting ? finish() : goTo(index + 1));
   const prev = () => goTo(index - 1);
 
   const endScene = () => {
-    elapsedRef.current = 0;
-    if (index >= scenes.length - 1) {
+    if (manualAdvance) {
+      elapsedRef.current = 0;
       setProgress(100);
       setIsPlaying(false);
-      setHasFinished(true);
-      return;
-    }
-    next();
+      setIsWaiting(true);
+    } else if (isLastScene) finish();
+    else goTo(index + 1);
   };
 
   // ── The narration ─────────────────────────────────────────────
@@ -155,6 +173,11 @@ export default function usePlayback(storyId, {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasStarted, isPlaying, ready, sceneState, narration.audioUrl]);
 
+  useEffect(() => {
+    voice.setOutput({ rate: speechRate, volume: muted ? 0 : volume });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [speechRate, volume, muted]);
+
   useEffect(() => () => { voice.stop(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── The clock ─────────────────────────────────────────────────
@@ -170,12 +193,17 @@ export default function usePlayback(storyId, {
   const followsVoice = Boolean(narration.audioUrl)
     && normalizeAdvanceOn(entry?.advanceOn) === ADVANCE_ON_NARRATION;
 
+  // The clock runs at the speed of the voice, so whoever slows the speech down
+  // still hears the whole line. A silent scene is read: slower speech asks for
+  // more time there too, but faster speech does not make anyone read faster.
+  const pace = narration.audioUrl ? speechRate : Math.min(1, speechRate);
+
   useEffect(() => {
     if (!isPlaying || !ready || durationMs === null) return undefined;
     let last = performance.now();
     const count = () => {
       const now = performance.now();
-      elapsedRef.current += now - last;
+      elapsedRef.current += (now - last) * pace;
       last = now;
     };
     const timer = setInterval(() => {
@@ -191,7 +219,7 @@ export default function usePlayback(storyId, {
     }, TICK_MS);
     return () => { count(); clearInterval(timer); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isPlaying, ready, durationMs, sceneKey, scenes.length, followsVoice]);
+  }, [isPlaying, ready, durationMs, sceneKey, scenes.length, followsVoice, pace, manualAdvance]);
 
   // ── Warm the next scene ───────────────────────────────────────
   const nextSceneId = scenes[index + 1]?.sceneId;
@@ -246,14 +274,16 @@ export default function usePlayback(storyId, {
     elapsedRef.current = 0;
     setProgress(0);
     setHasFinished(false);
+    setIsWaiting(false);
     setIndex(0);
     setIsPlaying(true);
   };
 
   const togglePlay = () => {
-    // Playing on from the end is hearing the last scene again, from its start.
-    if (hasFinished) voice.stop();
+    // Playing on from the end of a scene is hearing it again, from its start.
+    if (hasFinished || isWaiting) voice.stop();
     setHasFinished(false);
+    setIsWaiting(false);
     setIsPlaying((playing) => !playing);
   };
 
@@ -261,7 +291,7 @@ export default function usePlayback(storyId, {
     story, scenes, loading, error,
     reload: () => setReloadKey((key) => key + 1),
     index, currentScene, ready, progress,
-    hasStarted, isPlaying, hasFinished,
+    hasStarted, isPlaying, isWaiting, hasFinished, isLastScene,
     start, restart, next, prev, togglePlay,
     narration, narrationLanguage, setNarrationLanguage, offeredLanguages, needsLanguageChoice,
   };

@@ -24,6 +24,7 @@ export function applyPosePreset(
   externalClips = {},
 ) {
   const raw = String(posePreset || "idle");
+  animationController?.easeFromCurrentPose?.();
 
   // Direct selection of an animation embedded in the model: "clip:<exact name>".
   // Names are matched case-sensitively (they can contain dots/parens, e.g.

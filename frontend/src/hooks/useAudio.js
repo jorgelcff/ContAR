@@ -24,6 +24,17 @@ export const DEFAULT_LIP_SYNC_CONFIG = {
 };
 
 /**
+ * Speaks slower or faster without going deeper or squeakier. The default rate
+ * is set as well because loading a new file resets the current one to it.
+ */
+export function applyPlaybackRate(el, rate) {
+  el.preservesPitch = true;
+  el.webkitPreservesPitch = true;
+  el.defaultPlaybackRate = rate;
+  el.playbackRate = rate;
+}
+
+/**
  * useAudio — manages audio playback and real-time analysis for lip sync.
  *
  * Supports:
@@ -77,6 +88,9 @@ export default function useAudio({ onAudioBlob } = {}) {
   const gainNodeRef = useRef(null);
   const compressorRef = useRef(null);
   const audioElRef = useRef(null);
+  // After the analyser, so turning the sound down never stills the mouth.
+  const outputGainRef = useRef(null);
+  const outputRef = useRef({ rate: 1, volume: 1 });
   const sourceNodeRef = useRef(null);
 
   // Recording refs
@@ -109,7 +123,11 @@ export default function useAudio({ onAudioBlob } = {}) {
 
       gainNode.connect(compressor);
       compressor.connect(analyser);
-      analyser.connect(ctx.destination);
+      const outputGain = ctx.createGain();
+      outputGain.gain.value = outputRef.current.volume;
+      analyser.connect(outputGain);
+      outputGain.connect(ctx.destination);
+      outputGainRef.current = outputGain;
 
       audioCtxRef.current = ctx;
       gainNodeRef.current = gainNode;
@@ -480,6 +498,7 @@ export default function useAudio({ onAudioBlob } = {}) {
 
         const el = new Audio(url);
         el.crossOrigin = 'anonymous';
+        applyPlaybackRate(el, outputRef.current.rate);
         el.addEventListener(
           'loadedmetadata',
           () => {
@@ -517,6 +536,13 @@ export default function useAudio({ onAudioBlob } = {}) {
     }
     setIsPlaying(false);
     setAudioCurrentTime(0);
+  }
+
+  // How the listener wants to hear it: speed (keeping the pitch) and volume.
+  function setOutput({ rate, volume }) {
+    outputRef.current = { rate, volume };
+    if (audioElRef.current) applyPlaybackRate(audioElRef.current, rate);
+    if (outputGainRef.current) outputGainRef.current.gain.value = volume;
   }
 
   // Seconds of the clip still to be heard; 0 when it is not playing.
@@ -582,7 +608,7 @@ export default function useAudio({ onAudioBlob } = {}) {
 
         // Reconnect analyser → destination for playback
         try {
-          analyserRef.current.connect(audioCtxRef.current.destination);
+          analyserRef.current.connect(outputGainRef.current);
         } catch { /* ignore */ }
 
         setUrl(URL.createObjectURL(blob));
@@ -634,6 +660,7 @@ export default function useAudio({ onAudioBlob } = {}) {
     pause,
     stop,
     remainingSeconds,
+    setOutput,
     reset,
     startRecording,
     stopRecording,

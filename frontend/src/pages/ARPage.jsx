@@ -14,6 +14,10 @@ import { getScene } from '../api/sceneApi';
 import useAudio from '../hooks/useAudio';
 import usePlayback from '../hooks/usePlayback';
 import { voiceFromAudio } from '../hooks/narrationVoice';
+import { useCalm, useViewerPrefs } from '../store/useViewerPrefs';
+import { calmPreset, captionMode } from '../utils/viewerPrefs';
+import PlayerSettings from '../components/player/PlayerSettings';
+import PlayerPrompt from '../components/player/PlayerPrompt';
 import { createNarrationMouth } from '../utils/narrationMouth';
 import PseudoARScene from './ar/PseudoARScene';
 import {
@@ -33,6 +37,7 @@ import {
   resolveScenePosePreset,
   saveScale,
   useARStory,
+  useARViewer,
 } from './ar/arShared';
 
 const SceneCanvas = lazy(() => import('../components/3d/SceneCanvas'));
@@ -70,10 +75,7 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
   const scaleRef = useRef(initialScale);
   // Lip sync
   const lipSyncRef = useRef(null);
-  const audioCtxRef = useRef(null);
-  const analyserRef = useRef(null);
   const [narrationMouth] = useState(createNarrationMouth);
-  const webAudioInitRef = useRef(false);
   const [supported, setSupported] = useState(null);
   const [arActive, setArActive] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -95,9 +97,12 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
     language,
   });
   const effectiveModelUrl = resolveSceneAvatarUrl(story, storyId, modelUrl);
-  const effectivePosePreset = resolveScenePosePreset(story, storyId, posePreset);
+  const viewer = useARViewer(poseRigRef, {
+    posePreset: resolveScenePosePreset(story, storyId, posePreset),
+    displayMode: resolveSceneDisplayMode(story, storyId, displayMode),
+  });
+  const { motionRef, posePreset: effectivePosePreset, displayMode: effectiveDisplayMode } = viewer;
   effectivePoseRef.current = effectivePosePreset;
-  const effectiveDisplayMode = resolveSceneDisplayMode(story, storyId, displayMode);
   const narrationText = storyId
     ? (story.hasStarted ? story.narration.text : '')
     : (narrativeText || '');
@@ -114,25 +119,6 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
     [modelUrl, initialScale, storyId, sceneId, language]
   );
 
-  // Set up Web Audio API once (must be called in a user-gesture handler)
-  const initWebAudio = () => {
-    if (webAudioInitRef.current || !story.audioRef.current) return;
-    try {
-      const ctx = new AudioContext();
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 512;
-      const src = ctx.createMediaElementSource(story.audioRef.current);
-      src.connect(analyser);
-      analyser.connect(ctx.destination);
-      audioCtxRef.current = ctx;
-      analyserRef.current = analyser;
-      webAudioInitRef.current = true;
-      // AudioContext can start (or remain) suspended on Android — without
-      // resuming it here, audio.play() advances silently with no sound.
-      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-    } catch { /* audio context blocked or already connected */ }
-  };
-
   // Toggle playback of the narration saved in the editor (non-story mode).
   // Reuses the hidden <audio> element from useARStory and the same
   // AudioContext/analyser used for story lip sync.
@@ -144,7 +130,7 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
       setSpeechPlaying(false);
       return;
     }
-    initWebAudio();
+    story.connectAudio();
     if (el.src !== narrativeAudioUrl) {
       el.src = narrativeAudioUrl;
       el.load();
@@ -426,7 +412,7 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
       // Lip sync from the narration — see utils/narrationMouth.js for why this
       // no longer reads the live analyser alone (silent on iPhone).
       if (lipSyncRef.current?.hasMouth) {
-        const mouthOpen = narrationMouth.level(story.audioRef.current, analyserRef.current);
+        const mouthOpen = narrationMouth.level(story.audioRef.current, story.analyserRef.current);
         if (mouthOpen > 0) lipSyncRef.current.setMouthOpen(mouthOpen);
         else lipSyncRef.current.resetMouth();
       }
@@ -511,7 +497,7 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
         // Pose/animation rig — apply the scene's pose, then load shared
         // animation clips and re-apply (so walk/dance/etc. animate).
         poseRigRef.current?.dispose();
-        const rig = new ARPoseRig(gltf, model);
+        const rig = new ARPoseRig(gltf, model, motionRef.current);
         poseRigRef.current = rig;
         if (lipSyncRef.current) lipSyncRef.current.dispose();
         lipSyncRef.current = createARLipSync(model, rig.boneMapper);
@@ -531,7 +517,7 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
         setError(err?.message || 'Failed to load model');
       }
     );
-  }, [effectiveModelUrl, t]);
+  }, [motionRef, effectiveModelUrl, t]);
 
   // Re-apply the pose when the scene's pose changes without the model changing.
   useEffect(() => {
@@ -577,7 +563,7 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
       {/* Hidden audio element for story playback */}
       <audio ref={story.audioRef} crossOrigin="anonymous" preload="auto" className="hidden" />
 
-      <div ref={containerRef} className="absolute inset-0" />
+      <div ref={containerRef} className={`absolute inset-0 ${viewer.calm ? 'palco-calmo' : ''}`} />
 
       <div ref={overlayRef} className="absolute inset-0 z-10 pointer-events-none">
         <div className="absolute inset-x-0 top-0 z-20 pointer-events-auto">
@@ -589,11 +575,12 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
           story={story}
           storyId={storyId}
           compact
+          container={overlayRef}
           onStart={(inLanguage) => {
             // Single tap: unlock narration audio AND start the WebXR session.
             // Both must happen synchronously in this click handler — AR session
             // start requires transient user activation.
-            story.start({ inLanguage, onUnlock: initWebAudio });
+            story.start({ inLanguage });
             startArSession();
           }}
         />
@@ -686,7 +673,7 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
               // its splash: the avatar could be placed and moved, and narration
               // never began. Both have to happen in this one gesture — audio
               // unlock and requestSession each need the user activation.
-              if (storyId && !story.hasStarted) story.start({ onUnlock: initWebAudio });
+              if (storyId && !story.hasStarted) story.start();
               return startArSession();
             }}
             disabled={starting}
@@ -1268,10 +1255,7 @@ function ThreeJsFallbackScene({ modelUrl, storyId, language = '', narrativeAudio
   const audio = useAudio();
   const [scale, setScale] = useState(1);
   const [avatarReport, setAvatarReport] = useState({ status: 'loading', url: '' });
-  const {
-    story: storyMeta, scenes, index, currentScene, narration, hasStarted, isPlaying,
-    start, next, prev, togglePlay,
-  } = usePlayback(storyId, {
+  const playback = usePlayback(storyId, {
     voice: voiceFromAudio(audio),
     language,
     isReady: (scene) => {
@@ -1279,6 +1263,12 @@ function ThreeJsFallbackScene({ modelUrl, storyId, language = '', narrativeAudio
       return !url || (avatarReport.url === url && avatarReport.status !== 'loading');
     },
   });
+  const {
+    story: storyMeta, scenes, index, currentScene, narration, hasStarted, isPlaying,
+    start, next, prev, togglePlay,
+  } = playback;
+  const calm = useCalm();
+  const { motionRate, captions } = useViewerPrefs();
 
   const hiroHref = buildQueryUrl('/ar', { mode: 'marker', modelUrl: modelUrl || '/default_model.glb', useHiro: '1' });
 
@@ -1291,7 +1281,8 @@ function ThreeJsFallbackScene({ modelUrl, storyId, language = '', narrativeAudio
   }, [storyId, narrativeAudioUrl, narrativeText]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const avatarUrl = currentScene?.content?.avatar?.modelUrl || modelUrl;
-  const posePreset = currentScene?.content?.avatar?.posePreset || 'idle';
+  const authoredPose = currentScene?.content?.avatar?.posePreset || 'idle';
+  const posePreset = calm ? calmPreset(authoredPose) : authoredPose;
   const speechText = (storyId ? narration.text : narrativeText) || '';
 
   const toggleNarration = () => {
@@ -1334,11 +1325,12 @@ function ThreeJsFallbackScene({ modelUrl, storyId, language = '', narrativeAudio
               <Icon name="play" className="w-4 h-4" />
               {t('arStartStory')}
             </button>
+            <PlayerSettings className="mx-auto mt-4" />
           </div>
         </div>
       )}
 
-      <div className="flex-1 overflow-hidden">
+      <div className={`flex-1 overflow-hidden ${calm ? 'palco-calmo' : ''}`}>
         <Suspense fallback={
           <div className="flex h-full items-center justify-center bg-gray-900">
             <div className="flex flex-col items-center gap-4">
@@ -1358,7 +1350,9 @@ function ThreeJsFallbackScene({ modelUrl, storyId, language = '', narrativeAudio
               posePreset={posePreset}
               speechText={speechText}
               sentenceTimeline={audio.sentenceTimeline}
-              textDisplayMode={currentScene?.content?.narrative?.displayMode || 'bubble'}
+              textDisplayMode={captionMode(captions, currentScene?.content?.narrative?.displayMode || 'bubble')}
+              pace={motionRate}
+              calm={calm}
               visemeTimeline={audio.visemeTimeline}
               audioCurrentTime={audio.audioCurrentTime}
               isSpeaking={audio.isSpeaking || audio.isPlaying}
@@ -1379,7 +1373,7 @@ function ThreeJsFallbackScene({ modelUrl, storyId, language = '', narrativeAudio
           <div className="h-1 bg-gray-700 rounded-full overflow-hidden mb-2">
             <div className="h-full bg-cyan-400" style={{ width: `${(index / Math.max(1, scenes.length - 1)) * 100}%` }} />
           </div>
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
             <button onClick={prev} aria-label={t('viewerPrev')} disabled={index === 0}
               className="flex-1 py-2 flex items-center justify-center rounded-lg bg-gray-700 text-xs text-white disabled:opacity-40">
               <Icon name="skip-back" className="w-4 h-4" />
@@ -1392,7 +1386,9 @@ function ThreeJsFallbackScene({ modelUrl, storyId, language = '', narrativeAudio
               className="flex-1 py-2 flex items-center justify-center rounded-lg bg-gray-700 text-xs text-white disabled:opacity-40">
               <Icon name="skip-forward" className="w-4 h-4" />
             </button>
+            <PlayerSettings />
           </div>
+          <PlayerPrompt playback={playback} inRow className="mt-3" />
         </div>
       )}
 

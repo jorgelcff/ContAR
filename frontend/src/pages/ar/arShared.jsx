@@ -1,7 +1,12 @@
 /* eslint-disable react-refresh/only-export-components */
 import usePlayback from '../../hooks/usePlayback';
 import { useElementVoice } from '../../hooks/narrationVoice';
+import { useCalm, useViewerPrefs } from '../../store/useViewerPrefs';
+import { calmPreset, captionMode } from '../../utils/viewerPrefs';
+import PlayerSettings from '../../components/player/PlayerSettings';
+import PlayerPrompt from '../../components/player/PlayerPrompt';
 import i18n from '../../i18n';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import Icon from '../../components/ui/Icon';
 import * as THREE from 'three';
@@ -158,7 +163,7 @@ export function createARLipSync(model, boneMapper) {
 // so an AR scene can animate/pose the avatar exactly like the editor 3D view.
 // Host must call update(delta) each frame and dispose() on teardown.
 export class ARPoseRig {
-  constructor(gltf, model) {
+  constructor(gltf, model, motion = {}) {
     this.model = model;
     this.boneMapper = BoneMapper.fromGLTF(gltf);
     this.avatarClips = Array.isArray(gltf.animations) ? [...gltf.animations] : [];
@@ -166,6 +171,13 @@ export class ARPoseRig {
     this.externalClips = {};
     this.controller = new AnimationController(model, this.avatarClips, this.boneMapper);
     this.preset = 'idle';
+    this.setMotion(motion);
+  }
+
+  // How the person watching wants it to move — see useARViewer.
+  setMotion({ pace = 1, calm = false }) {
+    this.controller?.setPace(pace);
+    this.controller?.setCalm(calm);
   }
 
   apply(preset) {
@@ -263,9 +275,35 @@ export function createAvatarGLTFLoader() {
 // and in surface AR placed on a surface by the visitor's tap. Hosts with
 // nothing to wait for leave it at its default.
 export function useARStory(storyId, { ready = true, language = '' } = {}) {
-  const [voice, audioRef] = useElementVoice();
+  const { voice, audioRef, analyserRef, connect } = useElementVoice();
   const playback = usePlayback(storyId, { voice, isReady: () => ready, language });
-  return { ...playback, audioRef };
+  return {
+    ...playback,
+    audioRef,
+    // Loudness of the narration, for the mouth; null until connectAudio().
+    analyserRef,
+    connectAudio: connect,
+    start: (options) => playback.start({ ...options, onUnlock: connect }),
+  };
+}
+
+// The visitor's preferences, applied to an AR scene: the pose and caption mode
+// to use instead of the authored ones, and how the avatar moves. motionRef is
+// for a rig created later, when the model finishes loading.
+export function useARViewer(poseRigRef, { posePreset, displayMode }) {
+  const calm = useCalm();
+  const { motionRate: pace, captions } = useViewerPrefs();
+  const motionRef = useRef({ pace, calm });
+  useEffect(() => {
+    motionRef.current = { pace, calm };
+    poseRigRef.current?.setMotion(motionRef.current);
+  }, [poseRigRef, pace, calm]);
+  return {
+    calm,
+    motionRef,
+    posePreset: calm ? calmPreset(posePreset) : posePreset,
+    displayMode: captionMode(captions, displayMode),
+  };
 }
 
 // ── Story player overlay (shared UI across modes) ─────────────────────────────
@@ -279,7 +317,8 @@ function languageName(lang) {
   }
 }
 
-export function StoryOverlay({ story, storyId, compact = false, onStart }) {
+// `container`: where the settings panel goes — see PlayerSettings.
+export function StoryOverlay({ story, storyId, compact = false, onStart, container }) {
   const { t } = useTranslation();
   if (!storyId || !story.story) return null;
 
@@ -318,6 +357,7 @@ export function StoryOverlay({ story, storyId, compact = false, onStart }) {
             {t('arStartStory')}
           </button>
           )}
+          <PlayerSettings container={container} className="mx-auto mt-4" />
         </div>
       </div>
     );
@@ -339,7 +379,7 @@ export function StoryOverlay({ story, storyId, compact = false, onStart }) {
           style={{ width: `${((story.index) / Math.max(1, story.scenes.length - 1)) * 100}%` }}
         />
       </div>
-      <div className="flex gap-2">
+      <div className="flex items-center gap-2">
         <button onClick={story.prev} aria-label={t('viewerPrev')} disabled={story.index === 0}
           className="flex-1 py-1.5 flex items-center justify-center rounded-lg bg-gray-700 hover:bg-gray-600 text-xs text-white disabled:opacity-40">
           <Icon name="skip-back" className="w-4 h-4" />
@@ -352,7 +392,9 @@ export function StoryOverlay({ story, storyId, compact = false, onStart }) {
           className="flex-1 py-1.5 flex items-center justify-center rounded-lg bg-gray-700 hover:bg-gray-600 text-xs text-white disabled:opacity-40">
           <Icon name="skip-forward" className="w-4 h-4" />
         </button>
+        <PlayerSettings container={container} />
       </div>
+      <PlayerPrompt playback={story} inRow className="mt-3" />
     </div>
   );
 }

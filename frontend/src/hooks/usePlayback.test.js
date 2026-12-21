@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import usePlayback from './usePlayback';
 import { getPublicStory, getScene } from '../api/sceneApi';
+import { useViewerPrefs } from '../store/useViewerPrefs';
 
 vi.mock('../api/sceneApi', () => ({ getPublicStory: vi.fn(), getScene: vi.fn() }));
 vi.mock('../utils/animationLibrary', () => ({ preloadPresets: vi.fn() }));
@@ -12,7 +13,7 @@ const silent = { text: 'Olá', language: 'pt' };
 function fakeVoice(over = {}) {
   return {
     duration: 0, loadsBeforeStart: true,
-    load: vi.fn(), play: vi.fn(), pause: vi.fn(), stop: vi.fn(), unlock: vi.fn(),
+    load: vi.fn(), play: vi.fn(), pause: vi.fn(), stop: vi.fn(), unlock: vi.fn(), setOutput: vi.fn(),
     remaining: vi.fn(() => 0), ...over,
   };
 }
@@ -42,7 +43,8 @@ async function mount(scenes, options = {}) {
   };
 }
 
-beforeEach(() => { vi.useFakeTimers(); });
+beforeEach(() => { vi.useFakeTimers(); useViewerPrefs.getState().reset(); });
+const prefer = (prefs) => act(async () => { useViewerPrefs.getState().change(prefs); });
 afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); });
 
 const timed = (seconds, narrative = silent) => ({ advanceOn: 'time', durationSeconds: seconds, narrative });
@@ -169,5 +171,57 @@ describe('usePlayback', () => {
     await act(async () => { view.result.current.reload(); await vi.advanceTimersByTimeAsync(0); });
     expect(view.result.current.error).toBe('');
     expect(view.result.current.story).toBeTruthy();
+  });
+
+  describe('as the person watching prefers', () => {
+    it('gives slower speech the time it now takes, even changed halfway', async () => {
+      const story = await mount([timed(10, spoken), timed(5)]);
+      await story.do((p) => p.start());
+      await story.wait(5000);
+      await prefer({ speechRate: 0.5 });
+      expect(story.voice.setOutput).toHaveBeenLastCalledWith({ rate: 0.5, volume: 1 });
+      await story.wait(9500);
+      expect(story.now.index).toBe(0);
+      await story.wait(800);
+      expect(story.now.index).toBe(1);
+    });
+
+    it('never hurries the reading of a silent scene', async () => {
+      await prefer({ speechRate: 1.5 });
+      const story = await mount([timed(6), timed(5)]);
+      await story.do((p) => p.start());
+      await story.wait(5800);
+      expect(story.now.index).toBe(0);
+    });
+
+    it('mutes without forgetting the volume', async () => {
+      await prefer({ volume: 0.4, muted: true });
+      const story = await mount([timed(5)]);
+      expect(story.voice.setOutput).toHaveBeenLastCalledWith({ rate: 1, volume: 0 });
+      await prefer({ muted: false });
+      expect(story.voice.setOutput).toHaveBeenLastCalledWith({ rate: 1, volume: 0.4 });
+    });
+
+    it('goes on only when asked to, the end included', async () => {
+      await prefer({ manualAdvance: true });
+      const story = await mount([timed(5), timed(5)]);
+      await story.do((p) => p.start());
+      await story.wait(5200);
+      await story.wait(600000);
+      expect(story.now).toMatchObject({ index: 0, isWaiting: true, isPlaying: false });
+
+      // Hearing it again is a whole scene again, and waits again.
+      await story.do((p) => p.togglePlay());
+      expect(story.now).toMatchObject({ isWaiting: false, isPlaying: true });
+      await story.wait(5200);
+      expect(story.now).toMatchObject({ index: 0, isWaiting: true });
+
+      await story.do((p) => p.next());
+      expect(story.now).toMatchObject({ index: 1, isWaiting: false, isPlaying: true });
+      await story.wait(5200);
+      expect(story.now).toMatchObject({ isWaiting: true, isLastScene: true, hasFinished: false });
+      await story.do((p) => p.next());
+      expect(story.now).toMatchObject({ isWaiting: false, hasFinished: true });
+    });
   });
 });

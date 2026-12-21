@@ -11,6 +11,10 @@ import ViewerError from '../components/ui/ViewerError';
 import useAudio from '../hooks/useAudio';
 import usePlayback from '../hooks/usePlayback';
 import { voiceFromAudio } from '../hooks/narrationVoice';
+import { useCalm, useViewerPrefs } from '../store/useViewerPrefs';
+import { calmPreset, captionMode } from '../utils/viewerPrefs';
+import PlayerSettings from '../components/player/PlayerSettings';
+import PlayerPrompt from '../components/player/PlayerPrompt';
 import { stripEmojis, linkifyText } from '../utils/text';
 import './viewer.css';
 
@@ -34,13 +38,9 @@ export default function StoryViewerPage() {
   const [scale, setScale]               = useState(1);
   const [fullscreen, setFullscreen]     = useState(false);
 
-  const {
-    story, scenes: storyScenes, loading, error, reload,
-    index, currentScene: sceneData, ready: avatarSettled, progress: sceneProgress,
-    hasStarted, isPlaying, hasFinished,
-    start, restart, next, prev, togglePlay,
-    narration, setNarrationLanguage, offeredLanguages, needsLanguageChoice,
-  } = usePlayback(id, {
+  const calm = useCalm();
+  const { motionRate, captions, manualAdvance } = useViewerPrefs();
+  const playback = usePlayback(id, {
     voice: voiceFromAudio(audio),
     sourceTag,
     preloadAvatar: true,
@@ -51,6 +51,13 @@ export default function StoryViewerPage() {
       return !url || (avatarReport.url === url && avatarReport.status !== 'loading');
     },
   });
+  const {
+    story, scenes: storyScenes, loading, error, reload,
+    index, currentScene: sceneData, ready: avatarSettled, progress: sceneProgress,
+    hasStarted, isPlaying, isWaiting, hasFinished,
+    start, restart, next, prev, togglePlay,
+    narration, setNarrationLanguage, offeredLanguages, needsLanguageChoice,
+  } = playback;
 
   // True once loading has run long enough to be a sleeping server waking up
   // rather than an ordinary fetch.
@@ -80,6 +87,10 @@ export default function StoryViewerPage() {
   useEffect(() => {
     if (!hasStarted) return;
     const handleKeyDown = (e) => {
+      // A focused control keeps its own keys: space presses the button it is
+      // on, and arrows move through a list, not through the story.
+      if (e.target.closest?.('input, select, textarea')) return;
+      if (e.key === ' ' && e.target.closest?.('button, a')) return;
       switch (e.key) {
         case 'ArrowRight':
         case 'ArrowDown':
@@ -119,6 +130,18 @@ export default function StoryViewerPage() {
   // Before the first play and after the last scene the canvas is a title card:
   // the narrator on stage with the words beside them, and none of the player.
   const opening = !hasStarted || hasFinished;
+  const authoredPose = sceneData?.content?.avatar?.posePreset || 'idle';
+  const posePreset = calm ? calmPreset(authoredPose) : authoredPose;
+
+  // In calm mode a change of character, and the title card giving way to the
+  // story, come up out of the dark stage instead of cutting.
+  const stageRef = useRef(null);
+  const avatarLoading = avatarReport.status === 'loading';
+  useEffect(() => {
+    if (!calm || avatarLoading) return;
+    stageRef.current?.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 1200, easing: 'ease-out' });
+  }, [calm, opening, avatarLoading, avatarReport.url]);
+
   const title = stripEmojis(story?.metadata?.title) || t('appTitle');
   const privateBadge = story && story.isPublic === false && (
     // The author can open an unpublished story, so say so — otherwise this URL
@@ -233,8 +256,9 @@ export default function StoryViewerPage() {
                   className="w-24 accent-cyan-400" />
                 <span className="w-11 text-right tabular-nums">{scaleLabel}</span>
               </label>
+              <PlayerSettings className="ml-2" />
               <Link to={arHref}
-                className="ml-2 flex min-h-11 items-center gap-2 rounded-full border border-gray-500 px-4 font-semibold text-gray-100 hover:bg-gray-700">
+                className="flex min-h-11 items-center gap-2 rounded-full border border-gray-500 px-4 font-semibold text-gray-100 hover:bg-gray-700">
                 <Icon name="cube" className="h-4 w-4" />
                 {t('viewerOpenAr')}
               </Link>
@@ -245,7 +269,9 @@ export default function StoryViewerPage() {
           {/* Canvas area */}
           <div
             className={`flex-1 overflow-hidden relative ${fullscreen || opening ? '' : 'pb-24 md:pb-0'}`}
-            onClick={() => { if (hasStarted) next(); }}
+            // Whoever turned on "only when I say so" means the button, not a hand
+            // that brushed the screen.
+            onClick={() => { if (hasStarted && !manualAdvance) next(); }}
           >
 
             {opening && (
@@ -259,6 +285,7 @@ export default function StoryViewerPage() {
                   <div className="flex items-center gap-2">
                     {privateBadge}
                     {!needsLanguageChoice && languagePicker}
+                    <PlayerSettings />
                   </div>
                 </div>
 
@@ -324,6 +351,8 @@ export default function StoryViewerPage() {
               </div>
             )}
 
+            <PlayerPrompt playback={playback} className={`decisao-palco ${fullscreen ? '' : 'decisao-larga'}`} />
+
             {/* Fullscreen toggle */}
             {!opening && <button
               onClick={(e) => { e.stopPropagation(); setFullscreen((v) => !v); }}
@@ -342,6 +371,10 @@ export default function StoryViewerPage() {
               onClick={(e) => e.stopPropagation()}>
               {/* No scene counter here: the marks over the canvas already say it. */}
               <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm">
+                <PlayerSettings className="justify-self-start" />
+                {isWaiting ? (
+                  <PlayerPrompt playback={playback} inRow className="col-span-2" />
+                ) : <>
                 <div className="col-start-2 flex items-center gap-3">
                   <button onClick={prev} disabled={index <= 0}
                     aria-label={t('viewerPrev')}
@@ -363,12 +396,13 @@ export default function StoryViewerPage() {
                   <Icon name="cube" className="h-4 w-4" />
                   AR
                 </Link>
+                </>}
               </div>
             </div>
             )}
 
             {/* Scene canvas */}
-            <div className="h-full w-full origin-center transition-transform duration-300"
+            <div ref={stageRef} className={`h-full w-full origin-center transition-transform duration-300 ${calm ? 'palco-calmo' : ''}`}
               style={{ transform: opening ? undefined : `scale(${scale})` }}>
               {sceneData ? (
                 sceneData?.content?.avatar?.modelUrl ? (
@@ -388,12 +422,14 @@ export default function StoryViewerPage() {
                       <SceneCanvas
                         avatarUrl={sceneData.content.avatar.modelUrl}
                         transform={transform}
-                        posePreset={sceneData?.content?.avatar?.posePreset || 'idle'}
+                        posePreset={posePreset}
                         // Nobody is speaking over the title card.
                         speechText={opening ? '' : narration.text}
                         opening={opening}
                         sentenceTimeline={narration.sentenceTimeline}
-                        textDisplayMode={sceneData?.content?.narrative?.displayMode || 'bubble'}
+                        textDisplayMode={captionMode(captions, sceneData?.content?.narrative?.displayMode || 'bubble')}
+                        pace={motionRate}
+                        calm={calm}
                         vrmaUrl={sceneData?.content?.avatar?.vrmaUrl || ''}
                         animSpeed={sceneData?.content?.avatar?.animSpeed ?? 1}
                         animLoopOnce={Boolean(sceneData?.content?.avatar?.animLoopOnce)}

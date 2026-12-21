@@ -14,6 +14,12 @@ import {
 const FULL_RETARGET_MIN_ANGLE = THREE.MathUtils.degToRad(45);
 const FULL_RETARGET_MIN_BONES = 3;
 
+// Calm mode. Slow enough that an idle sway stops drawing the eye, not so slow
+// that it looks frozen; gestures at a third of the neutral presenter's.
+const CALM_PACE = 0.6;
+const CALM_GESTURE_GAIN = 0.35;
+const CALM_EASE_SECONDS = 1.5;
+
 const getBoneName = (trackName) => trackName.split('.')[0];
 const getProperty = (trackName) => trackName.split('.')[1];
 
@@ -187,6 +193,13 @@ export class AnimationController {
     // internal clock, via setNarrationTime(). See setNarrationTimeline().
     this._narrationRealPlan = null;
     this._narrationRealTime = 0;
+
+    // ── What the person watching asked for ────────────────────
+    // Apart from _timeScale, which is the author's and only reaches clips.
+    this._pace = 1;
+    this._calm = false;
+    this._posed = false;
+    this._easing = null;
 
     // Bind-pose local rotation of every bone, snapshotted before a single clip
     // has run. Retargeting needs it: Mixamo quaternions are authored against
@@ -732,13 +745,75 @@ export class AnimationController {
     this._narrationRealTime = Number.isFinite(sec) ? sec : 0;
   }
 
+  /** How fast everything moves — clips and gestures alike — for this viewer. */
+  setPace(pace) {
+    this._pace = Math.max(0.1, Math.min(4, Number(pace) || 1));
+  }
+
+  /**
+   * Calm mode: the least movement that still reads as someone alive, and no
+   * pose that snaps into the next. For viewers who find motion overwhelming,
+   * or whose device asks for less of it.
+   */
+  setCalm(calm) {
+    this._calm = Boolean(calm);
+  }
+
+  /**
+   * Called before a pose replaces another. In calm mode the change is spread
+   * over a second and a half; otherwise it lands at once, as it always has.
+   * The first pose never eases: it would start from the bind pose, arms out.
+   */
+  easeFromCurrentPose() {
+    const ease = this._calm && this._posed;
+    this._posed = true;
+    this._easing = ease ? { from: this._readPose(), target: null, elapsed: 0 } : null;
+  }
+
+  _readPose() {
+    const bones = [];
+    this._model.traverse((node) => {
+      if (node.isBone) bones.push({ node, quaternion: node.quaternion.clone(), y: node.position.y });
+    });
+    return bones;
+  }
+
   update(delta) {
-    this._mixer.update(delta);
+    // The layers below build each frame on the one before, so they must find
+    // the pose they left, not the blend that was drawn from it.
+    const easing = this._easing;
+    easing?.target?.forEach(({ node, quaternion, y }) => {
+      node.quaternion.copy(quaternion);
+      node.position.y = y;
+    });
+
+    // An author's fast-forward is exactly what calm mode is there to undo.
+    const calming = this._calm ? CALM_PACE / Math.max(1, this._timeScale) : 1;
+    const paced = delta * this._pace * calming;
+    this._mixer.update(paced);
     this._groundClamp();
-    this._updateCircularMotion(delta);
+    this._updateCircularMotion(paced);
     this._updateBlink(delta);
     this._updateBreathing(delta);
-    this._updateSpeakerGestures(delta);
+    this._updateSpeakerGestures(paced);
+
+    if (easing) this._drawEasing(easing, delta);
+  }
+
+  _drawEasing(easing, delta) {
+    easing.elapsed += delta;
+    const t = Math.min(1, easing.elapsed / CALM_EASE_SECONDS);
+    if (t >= 1) {
+      this._easing = null;
+      return;
+    }
+    easing.target = this._readPose();
+    const k = t * t * (3 - 2 * t);
+    easing.from.forEach(({ node, quaternion, y }, i) => {
+      const target = easing.target[i];
+      node.quaternion.copy(quaternion).slerp(target.quaternion, k);
+      node.position.y = y + (target.y - y) * k;
+    });
   }
 
   dispose() {
@@ -995,7 +1070,9 @@ export class AnimationController {
     // timing (setNarrationTimeline + setNarrationTime), when present, takes
     // priority and needs no clock of its own — it's told the actual time.
     this._narrationClock += delta;
-    const target = this._narrationRealPlan
+    const target = this._calm
+      ? NEUTRAL_VARIATION
+      : this._narrationRealPlan
       ? variationAt(this._narrationRealPlan, this._narrationRealTime)
       : this._narrationPlan
         ? variationAt(this._narrationPlan, this._narrationClock)
@@ -1005,7 +1082,9 @@ export class AnimationController {
     this._narrationVariation.tempoMul += (target.tempoMul - this._narrationVariation.tempoMul) * smoothing;
     this._narrationVariation.lateralBias += (target.lateralBias - this._narrationVariation.lateralBias) * smoothing;
 
-    const style = this._speakerStyle;
+    const style = this._calm
+      ? { ...this._speakerStyle, gain: Math.min(this._speakerStyle.gain, CALM_GESTURE_GAIN), lateral: 0 }
+      : this._speakerStyle;
     // Hard ceiling regardless of inputs: keeps the gesture layer inside the
     // "arms never reach full span" bound the presenter-stance tests pin for
     // every style, even when a narration accent stacks on top of speaker_wide

@@ -98,6 +98,60 @@ const TERMS = {
   },
 };
 
+/**
+ * For a child in a group (docs/mediacao.md): the settings are kept too, and the
+ * group's mediators see it, not one person. Everything not named here is word
+ * for word what 1.0 says.
+ */
+const GROUP_VERSION = '2.0';
+
+const GROUP_CHANGES = {
+  pt: {
+    title: 'Autorização para acompanhar o uso de histórias',
+    what: ['O que será guardado', 'Os ajustes que ajudam a criança (ritmo, legenda, volume, modo calmo e avanço manual), as histórias indicadas para ela e, em cada sessão, a história usada, o dia e a hora aproximada, a duração, as cenas vistas, as pausas, as repetições e os ajustes.'],
+    why: 'Abrir as histórias já do jeito que a criança prefere e acompanhar como ela as usa.',
+    who: ['Quem pode ver', 'Os mediadores do grupo da criança. Na sua página você vê sempre quem são. Se alguém entrar, a página avisa em destaque, e você pode retirar esta autorização. A equipe técnica do ContAR só acessa se for necessário para manter ou corrigir o sistema. Não vendemos, não usamos em publicidade e não repassamos os registros a outras pessoas. Resultados divulgados não identificam ninguém.'],
+    not: ['O que isto não é', 'Uma avaliação ou um diagnóstico da criança.'],
+    checks: ['Sou mãe, pai ou responsável legal e autorizo o que está descrito acima.'],
+  },
+  en: {
+    title: 'Permission to follow the use of stories',
+    what: ['What will be kept', 'The settings that help the child (pace, captions, volume, calm mode and moving on by hand), the stories chosen for them and, for each session, the story used, the day and approximate time, how long it lasted, the scenes seen, pauses, repeats and settings.'],
+    why: 'To open the stories the way the child prefers and to follow how they use them.',
+    who: ['Who can see it', 'The mediators of the child’s group. Your page always shows who they are. If someone joins, the page points it out and you can withdraw this permission. ContAR’s technical team only has access when needed to maintain or fix the system. We do not sell the records, use them for advertising or pass them on to others. Published results identify no one.'],
+    not: ['What this is not', 'An assessment or a diagnosis of the child.'],
+    checks: ['I am the mother, father or legal guardian and I authorise what is described above.'],
+  },
+  es: {
+    title: 'Autorización para acompañar el uso de historias',
+    what: ['Qué se guardará', 'Los ajustes que ayudan al niño o la niña (ritmo, subtítulos, volumen, modo tranquilo y avance manual), las historias elegidas para él o ella y, en cada sesión, la historia usada, el día y la hora aproximada, la duración, las escenas vistas, las pausas, las repeticiones y los ajustes.'],
+    why: 'Abrir las historias como el niño o la niña prefiere y acompañar cómo las usa.',
+    who: ['Quién puede verlo', 'Los mediadores del grupo del niño o la niña. En su página siempre ve quiénes son. Si entra alguien, la página lo destaca y puede retirar esta autorización. El equipo técnico de ContAR solo accede si es necesario para mantener o corregir el sistema. No vendemos los registros, no los usamos en publicidad ni los pasamos a otras personas. Los resultados publicados no identifican a nadie.'],
+    not: ['Qué no es esto', 'Una evaluación ni un diagnóstico del niño o la niña.'],
+    checks: ['Soy madre, padre o responsable legal y autorizo lo descrito arriba.'],
+  },
+  fr: {
+    title: 'Autorisation de suivre l’utilisation des histoires',
+    what: ['Ce qui sera conservé', 'Les réglages qui aident l’enfant (rythme, sous-titres, volume, mode calme et passage manuel), les histoires choisies pour lui et, à chaque séance, l’histoire utilisée, le jour et l’heure approximative, la durée, les scènes vues, les pauses, les répétitions et les réglages.'],
+    why: 'Ouvrir les histoires comme l’enfant les préfère et suivre la façon dont il les utilise.',
+    who: ['Qui peut les voir', 'Les médiateurs du groupe de l’enfant. Votre page indique toujours qui ils sont. Si quelqu’un arrive, la page le signale clairement et vous pouvez retirer cette autorisation. L’équipe technique de ContAR n’y accède que si c’est nécessaire pour entretenir ou corriger le système. Nous ne vendons pas les données, ne les utilisons pas pour la publicité et ne les transmettons à personne d’autre. Les résultats publiés n’identifient personne.'],
+    not: ['Ce que ce n’est pas', 'Une évaluation ou un diagnostic de l’enfant.'],
+    checks: ['Je suis la mère, le père ou le responsable légal et j’autorise ce qui est décrit ci-dessus.'],
+  },
+};
+
+TERMS[GROUP_VERSION] = Object.fromEntries(LANGUAGES.map((language) => {
+  const base = TERMS['1.0'][language];
+  const { title, why, what, who, not, checks } = GROUP_CHANGES[language];
+  const [asking, purpose, , never, notice, name, , ...rest] = base.sections;
+  return [language, {
+    title,
+    sections: [asking, [purpose[0], why], what, never, notice, not, name, who, ...rest],
+    checks: [checks[0], base.checks[1]],
+    child: base.child,
+  }];
+}));
+
 const termLanguage = (language) => {
   const base = String(language || '').toLowerCase().split('-')[0];
   return LANGUAGES.includes(base) ? base : 'pt';
@@ -122,4 +176,4 @@ function renderTerm({ version = CURRENT_VERSION, language, conductor, contact })
 
 const hashTerm = (rendered) => crypto.createHash('sha256').update(JSON.stringify(rendered)).digest('hex');
 
-module.exports = { CURRENT_VERSION, LANGUAGES, TERMS, renderTerm, hashTerm };
+module.exports = { CURRENT_VERSION, GROUP_VERSION, LANGUAGES, TERMS, renderTerm, hashTerm };

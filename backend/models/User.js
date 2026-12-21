@@ -12,6 +12,11 @@ const UserSchema = new mongoose.Schema({
   // works from any device/browser instead of only the one that created them
   // (the SDK itself only ever hands back an id — it has no per-account concept).
   avaturnUserId:           { type: String,  default: '' },
+  // What the account may do with children's groups. There is no 'admin' here on
+  // purpose: that is ADMIN_EMAILS, out of reach of any bug in a route.
+  role:                    { type: String,  enum: ['author', 'mediator'], default: 'author' },
+  roleChangedAt:           { type: Date,    default: null },
+  roleChangedBy:           { type: String,  default: '' },
   createdAt:               { type: Date,    default: Date.now },
 });
 

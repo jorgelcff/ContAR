@@ -21,7 +21,10 @@ const SessionSchema = new mongoose.Schema({
   // Not an ObjectId: that carries the second it was made in, which is exactly
   // what rounding startedAt to the hour is there to leave out.
   _id: { type: String, default: () => crypto.randomUUID() },
-  ownerId: { type: String, required: true },
+  // One account's, or a group's (docs/mediacao.md).
+  ownerId: { type: String, default: undefined },
+  groupId: { type: String, default: undefined },
+  participantId: { type: String, default: undefined, index: true },
   storyId: { type: String, required: true },
   participantCode: { type: String, required: true },
   consentId: { type: String, required: true, index: true },

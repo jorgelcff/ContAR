@@ -3,13 +3,11 @@ const Session = require('../models/Session');
 const Story = require('../models/Story');
 const { encrypt, decrypt, drawParticipantCode, drawGuardianCode, hashGuardianCode } = require('../config/recording');
 const { CURRENT_VERSION, renderTerm, hashTerm } = require('../consent/terms');
-const { eraseParticipant, revoke, note } = require('../utils/sessionRetention');
+const { childOf, eraseParticipant, revoke, note, noteGroup } = require('../utils/sessionRetention');
+const { isActive, isPending, describeMediators } = require('../utils/groupData');
+const { text, acceptanceGaps, requesterGaps } = require('../utils/acceptance');
+const Group = require('../models/Group');
 const { withEvents } = require('../utils/sessionData');
-
-const text = (value, max) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '');
-
-/** Active: not withdrawn, and for the text in force today. */
-const isActive = (consent) => Boolean(consent) && !consent.revokedAt && consent.term.version === CURRENT_VERSION;
 
 /** What a list may show: no guardian, not even that there is a name. */
 const publicFields = (consent) => ({
@@ -48,14 +46,9 @@ async function createConsent(req, res) {
   const conductor = text(body.conductor, 120);
   const contact = text(body.contact, 120);
   const missing = [
-    !guardianName && 'guardianName',
-    !conductor && 'conductor',
-    !contact && 'contact',
-    !['mother', 'father', 'guardian'].includes(body.relationship) && 'relationship',
+    ...acceptanceGaps(body),
+    ...requesterGaps(body),
     !['screen', 'paper'].includes(body.method) && 'method',
-    // Each on its own, and strictly true: a generic "I agree" is void (LGPD, art. 8º, § 4º).
-    body.acceptsRecording !== true && 'acceptsRecording',
-    body.acceptsHealthData !== true && 'acceptsHealthData',
     // Reasonable effort to check it really is the guardian (art. 14, § 5º).
     body.guardianChecked !== true && 'guardianChecked',
     !['yes', 'not_possible'].includes(body.childAssent) && 'childAssent',
@@ -150,22 +143,41 @@ async function byGuardianCode(req) {
 
 const NO_SUCH_CODE = { error: 'Code not found' };
 
+/**
+ * Who sees the child's records now. Marked when they came in after the
+ * permission was given: the law wants a change like that pointed out (LGPD,
+ * art. 8º, § 6º), and there is no address to write to.
+ */
+async function mediatorsFor({ groupId, confirmedAt }) {
+  const group = await Group.findOne({ groupId }).lean();
+  if (!group) return [];
+  return (await describeMediators(group, { contacts: false })).map((m) => ({ ...m, isNew: m.joinedAt > confirmedAt }));
+}
+
 // POST /api/guardian/view — and /export, the same thing to be taken away.
 async function guardianView(req, res) {
   const consent = await byGuardianCode(req);
   if (!consent) return res.status(404).json(NO_SUCH_CODE);
-  const { ownerId, participantCode } = consent;
+  // Whoever has the link may not be the guardian, and until a mediator says so
+  // this must not open what an earlier permission let be recorded.
+  if (isPending(consent)) return res.json({ ...fullFields(consent), pending: true, sessions: [] });
+  const { ownerId, groupId } = consent;
+  const child = childOf(consent);
   const [sessions, latest] = await Promise.all([
-    Session.find({ ownerId, participantCode }).sort({ startedAt: -1 }).lean(),
+    Session.find(child).sort({ startedAt: -1 }).lean(),
     // An older code still opens the page after a renewal; say what holds now.
-    Consent.findOne({ ownerId, participantCode }).sort({ acceptedAt: -1 }).lean(),
+    Consent.findOne({ ...child, ...(groupId ? { confirmedAt: { $ne: null } } : {}) }).sort({ acceptedAt: -1 }).lean(),
   ]);
-  const stories = await Story.find({ ownerId, storyId: { $in: [...new Set(sessions.map((s) => s.storyId))] } })
+  const stories = await Story.find({ ...(groupId ? {} : { ownerId }), storyId: { $in: [...new Set(sessions.map((s) => s.storyId))] } })
     .select('storyId metadata.title').lean();
   const titles = new Map(stories.map((s) => [s.storyId, s.metadata?.title || '']));
-  if (req.path === '/export') await note(ownerId, 'guardian', 'export', sessions.length);
+  if (req.path === '/export') {
+    if (groupId) await noteGroup(groupId, 'guardian', 'export', { sessions: sessions.length });
+    else await note(ownerId, 'guardian', 'export', sessions.length);
+  }
   return res.json({
     ...fullFields(latest || consent),
+    ...(groupId ? { mediators: await mediatorsFor(consent) } : {}),
     sessions: sessions.map((s) => ({ ...withEvents(s), storyTitle: titles.get(s.storyId) || '' })),
   });
 }
@@ -174,9 +186,14 @@ async function guardianView(req, res) {
 async function guardianRevoke(req, res) {
   const consent = await byGuardianCode(req);
   if (!consent) return res.status(404).json(NO_SUCH_CODE);
+  // Not confirmed yet: it may take itself back, and nothing else.
+  if (isPending(consent)) {
+    await Consent.deleteOne({ consentId: consent.consentId });
+    return res.json({ revoked: true, erased: 0 });
+  }
   return res.json(await withdraw(consent, 'guardian', req.body?.keepSessions));
 }
 
 module.exports = {
-  isActive, getTerm, createConsent, listConsents, getConsent, revokeConsent, guardianView, guardianRevoke,
+  getTerm, createConsent, listConsents, getConsent, revokeConsent, guardianView, guardianRevoke,
 };

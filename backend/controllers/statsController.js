@@ -1,20 +1,9 @@
 const User = require('../models/User');
 const Scene = require('../models/Scene');
 const Story = require('../models/Story');
+const { isAdmin } = require('../config/roles');
 
-/**
- * Who is allowed to see the reach numbers. Comma-separated addresses in
- * ADMIN_EMAILS; with none set nobody qualifies, so an unconfigured deployment
- * exposes nothing rather than everything.
- */
-function isAdmin(email) {
-  const allowed = String(process.env.ADMIN_EMAILS || '')
-    .split(',')
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  return allowed.length > 0 && allowed.includes(String(email || '').toLowerCase());
-}
-
+// Only ADMIN_EMAILS sees the reach numbers; with none set, nobody does.
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TREND_DAYS = 30;
 

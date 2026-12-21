@@ -3,7 +3,7 @@ const Session = require('../models/Session');
 const Story = require('../models/Story');
 const User = require('../models/User');
 const { mayRecord } = require('../config/recording');
-const { isActive } = require('./consentController');
+const { isActive } = require('../utils/groupData');
 const { SESSION_MONTHS, addMonths, note } = require('../utils/sessionRetention');
 const { MAX_EVENTS, cleanEvent, isFinal, summary, withEvents, toCsv } = require('../utils/sessionData');
 

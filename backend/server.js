@@ -6,6 +6,7 @@ getAuthSecret(); // fail fast in production if AUTH_JWT_SECRET is missing/insecu
 
 const app = require('./app');
 const { scheduleSweep } = require('./utils/sessionRetention');
+const { sweepGroups } = require('./utils/groupRetention');
 
 const PORT = process.env.PORT || 3001;
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/avaturn3d';
@@ -15,7 +16,7 @@ mongoose
   .connect(MONGODB_URI)
   .then(() => {
     console.log('Connected to MongoDB');
-    scheduleSweep();
+    scheduleSweep(sweepGroups);
   })
   .catch((err) =>
     console.warn('MongoDB connection failed (running without DB):', err.message)

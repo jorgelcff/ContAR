@@ -1,6 +1,6 @@
 # Mediação: papéis, grupos e acompanhamento
 
-**Situação:** desenho para revisão, de 21/12/2026. Nenhum código foi escrito. As escolhas que dependem de você estão na [seção 10](#10-decisões).
+**Situação:** desenho aprovado em 21/12/2026, com todas as recomendações da [seção 10](#10-decisões). O código vem em três partes ([seção 11](#11-entrega-sugerida-da-etapa-b)). **A coleta ainda não está liberada:** falta definir quem é o controlador dos dados e se é pesquisa.
 
 Este documento continua [sessoes-lgpd.md](sessoes-lgpd.md). Tudo o que está lá segue valendo: criança só como código sorteado, nada gravado sem autorização, hora arredondada, guarda de 6 meses, nenhum texto livre nas sessões. Também não substitui a revisão do CEP nem do encarregado de dados da UFPE.
 
@@ -159,6 +159,7 @@ A história aberta **mantém os ajustes até o fim**. Trocar ritmo e som no meio
 | Caso | O que acontece |
 |---|---|
 | Convite vence ou é recusado | Nada foi gravado. O código vazio sai em 7 dias |
+| Ninguém confirma o aceite | Enquanto isso, o código recebido não abre nenhum registro. O aceite é apagado em 30 dias |
 | Responsável perde o código | O mediador faz um novo convite. O código antigo deixa de valer quando o novo aceite é confirmado |
 | 6 meses sem sessões | Criança, ajustes e autorização são apagados, como hoje |
 | Autor apaga a história | A atribuição some; as sessões ficam como "História removida" |
@@ -201,7 +202,7 @@ O aviso "Registrando" e o botão de parar continuam em todos os casos.
 A página "Minha autorização" cresce, com o mesmo código:
 - o progresso da criança e a linha do tempo;
 - os ajustes guardados e as histórias atribuídas;
-- **quem são os mediadores hoje**, com destaque para quem entrou depois da última visita;
+- **quem são os mediadores hoje**, com destaque para quem entrou depois da autorização;
 - o termo aceito.
 
 Progresso e ajustes são **só leitura**. Continuam os botões para baixar, apagar e retirar a autorização: são direitos previstos em lei (LGPD, arts. 8º, § 5º, e 18).
@@ -259,6 +260,8 @@ Também com teste:
 
 ## 10. Decisões
 
+Aprovadas em 21/12/2026, todas como recomendado.
+
 | # | Decisão | Recomendação |
 |---|---|---|
 | 1 | Quem libera mediadores? | Você, como admin, depois de conferir quem é. Cadastro aberto deixaria qualquer pessoa reunir dados de crianças |
@@ -272,13 +275,13 @@ Também com teste:
 | 9 | Quem exporta e apaga? | Só o dono e o responsável |
 
 ### Ainda impedem a coleta
-Vêm da etapa anterior e agora pesam mais:
+**Pendentes em 21/12/2026.** Vêm da etapa anterior e agora pesam mais:
 - **É pesquisa?** Então o CEP aprova antes, e o termo 2.0 é só ponto de partida.
 - **Quem é o controlador?** Com escolas e clínicas, cada uma pode ser a controladora das suas crianças, e o ContAR, o operador que segue as instruções dela (LGPD, art. 39). Isso pede um acordo escrito com cada instituição. É a pergunta mais importante para levar ao encarregado de dados da UFPE.
 
 ## 11. Entrega sugerida da etapa B
 
-Em três PRs, para você conseguir revisar cada um:
+Em três PRs, para você conseguir revisar cada um. O caminho antigo, por história, sai no segundo, junto com a tela que o substitui:
 1. **Papéis, grupos, convites e permissões**, com os testes. Sem painel ainda.
 2. **Painel do mediador e página do responsável**, com ajustes, histórias e progresso.
 3. **Sessão mediada**, no navegador, na RA e por QR code.

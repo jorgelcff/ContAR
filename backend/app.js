@@ -11,6 +11,7 @@ const mediaRoutes = require('./routes/mediaRoutes');
 const boneMapRoutes = require('./routes/boneMapRoutes');
 const statsRoutes = require('./routes/statsRoutes');
 const { sessionRoutes, consentRoutes, guardianRoutes } = require('./routes/sessionRoutes');
+const { groupRoutes, inviteRoutes, adminRoutes } = require('./routes/groupRoutes');
 
 const app = express();
 const TRUST_PROXY = process.env.TRUST_PROXY || '1';
@@ -52,6 +53,9 @@ app.use('/api/stats', statsRoutes);
 app.use('/api/sessions', sessionRoutes);
 app.use('/api/consents', consentRoutes);
 app.use('/api/guardian', guardianRoutes);
+app.use('/api/groups', groupRoutes);
+app.use('/api/invites', inviteRoutes);
+app.use('/api/admin', adminRoutes);
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));

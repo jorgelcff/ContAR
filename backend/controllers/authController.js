@@ -8,6 +8,9 @@ const Story = require('../models/Story');
 const Session = require('../models/Session');
 const Consent = require('../models/Consent');
 const DataAccess = require('../models/DataAccess');
+const Group = require('../models/Group');
+const Invite = require('../models/Invite');
+const { eraseGroup } = require('../utils/groupRetention');
 const { getAuthSecret } = require('../config/auth');
 const { verificationEmail, passwordResetEmail } = require('../emails/templates');
 const { sendMail, emailConfigured } = require('../emails/send');
@@ -377,6 +380,22 @@ async function deleteAccount(req, res) {
     if (!ok) return res.status(401).json({ error: 'Senha incorreta' });
 
     const ownerId = String(user._id);
+    const groups = await Group.find({ ownerId }).lean();
+    // Closing them erases children other people are working with, so it is asked
+    // for by name and not a side effect.
+    const shared = groups.filter((g) => g.mediators.length > 1).length;
+    if (shared && req.body.closeGroups !== true) {
+      return res.status(409).json({ error: 'Passe seus grupos a outro mediador ou confirme que quer encerrá-los.', sharedGroups: shared });
+    }
+    for (const group of groups) await eraseGroup(group, 'owner', ownerId);
+    const groupIds = groups.map((g) => g.groupId);
+    // With the account goes also what closing a group leaves: the proofs name
+    // whoever asked for the permission.
+    await Consent.deleteMany({ groupId: { $in: groupIds } });
+    await DataAccess.deleteMany({ groupId: { $in: groupIds } });
+    await Group.updateMany({ 'mediators.userId': ownerId }, { $pull: { mediators: { userId: ownerId } } });
+    await Group.updateMany({ transferTo: ownerId }, { $set: { transferTo: '' } });
+    await Invite.deleteMany({ invitedBy: ownerId });
     // Content first: an account removed before its rows would leave them
     // ownerless and no longer reachable by owner.
     //

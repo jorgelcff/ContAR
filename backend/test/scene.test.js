@@ -67,7 +67,7 @@ describe('POST /api/scene', () => {
     expect(hijack.status).toBe(403);
 
     // The scene is untouched and still the owner's.
-    const after = await request(app).get(`/api/scene/${sceneId}`);
+    const after = await request(app).get(`/api/scene/${sceneId}`).set('Authorization', owner.authHeader);
     expect(after.body.metadata.title).toBe('Test Scene');
 
     const ownerList = await request(app).get('/api/scene').set('Authorization', owner.authHeader);
@@ -115,7 +115,7 @@ describe('GET /api/scene/:id', () => {
       .send({ ...sampleScene, sceneId, baseUpdatedAt: updatedAt, metadata: { title: 'From tab B' } });
 
     expect(stale.status).toBe(409);
-    const after = await request(app).get(`/api/scene/${sceneId}`);
+    const after = await request(app).get(`/api/scene/${sceneId}`).set('Authorization', user.authHeader);
     expect(after.body.metadata.title).toBe('From tab A');
   });
 
@@ -129,16 +129,70 @@ describe('GET /api/scene/:id', () => {
     expect(res.status).toBe(200);
   });
 
-  it('is public — no auth required to view a scene', async () => {
-    const user = await createAuthedUser();
-    const created = await request(app)
-      .post('/api/scene')
-      .set('Authorization', user.authHeader)
-      .send(sampleScene);
+  // The id alone used to open any scene, drafts included.
+  describe('who may read it', () => {
+    async function sceneBy(user) {
+      const res = await request(app).post('/api/scene').set('Authorization', user.authHeader).send(sampleScene);
+      return res.body.sceneId;
+    }
+    async function storyBy(user, sceneId, isPublic) {
+      const res = await request(app).post('/api/story').set('Authorization', user.authHeader)
+        .send({ metadata: { title: 'S' }, scenes: [{ sceneId, order: 0 }] });
+      const done = await request(app).put(`/api/story/${res.body.storyId}/publish`)
+        .set('Authorization', user.authHeader).send({ isPublic });
+      expect(done.status).toBe(200);
+      return res.body.storyId;
+    }
+    const read = (sceneId, user) => {
+      const req = request(app).get(`/api/scene/${sceneId}`);
+      return user ? req.set('Authorization', user.authHeader) : req;
+    };
 
-    const res = await request(app).get(`/api/scene/${created.body.sceneId}`);
-    expect(res.status).toBe(200);
-    expect(res.body.sceneId).toBe(created.body.sceneId);
+    it('lets the owner read a draft, and nobody else', async () => {
+      const owner = await createAuthedUser();
+      const sceneId = await sceneBy(owner);
+      expect((await read(sceneId, owner)).status).toBe(200);
+      expect((await read(sceneId)).status).toBe(404);
+      expect((await read(sceneId, await createAuthedUser())).status).toBe(404);
+    });
+
+    it('gives a draft the same answer as a scene that does not exist', async () => {
+      const sceneId = await sceneBy(await createAuthedUser());
+      const draft = await read(sceneId);
+      const missing = await read('11111111-1111-4111-8111-111111111111');
+      expect(draft.body).toEqual(missing.body);
+    });
+
+    it('opens to everyone while a story of the owner using it is published', async () => {
+      const owner = await createAuthedUser();
+      const sceneId = await sceneBy(owner);
+      const storyId = await storyBy(owner, sceneId, false);
+      expect((await read(sceneId)).status).toBe(404);
+
+      const publish = (isPublic) => request(app).put(`/api/story/${storyId}/publish`)
+        .set('Authorization', owner.authHeader).send({ isPublic });
+      await publish(true);
+      expect((await read(sceneId)).status).toBe(200);
+      await publish(false);
+      expect((await read(sceneId)).status).toBe(404);
+    });
+
+    it('cannot be opened by publishing a story around someone else\'s scene', async () => {
+      const owner = await createAuthedUser();
+      const stranger = await createAuthedUser();
+      const sceneId = await sceneBy(owner);
+      await storyBy(stranger, sceneId, true);
+      expect((await read(sceneId)).status).toBe(404);
+      expect((await read(sceneId, stranger)).status).toBe(404);
+    });
+
+    it('treats a stale token as no token', async () => {
+      const owner = await createAuthedUser();
+      const sceneId = await sceneBy(owner);
+      await storyBy(owner, sceneId, true);
+      const res = await request(app).get(`/api/scene/${sceneId}`).set('Authorization', 'Bearer stale');
+      expect(res.status).toBe(200);
+    });
   });
 
   it('returns 404 for a well-formed but unknown UUID', async () => {
@@ -195,7 +249,7 @@ describe('DELETE /api/scene/:id', () => {
     expect(res.status).toBe(200);
     expect(res.body.deleted).toBe(true);
 
-    const getRes = await request(app).get(`/api/scene/${created.body.sceneId}`);
+    const getRes = await request(app).get(`/api/scene/${created.body.sceneId}`).set('Authorization', user.authHeader);
     expect(getRes.status).toBe(404);
   });
 });
@@ -218,7 +272,7 @@ describe('narration in more than one language', () => {
       .set('Authorization', user.authHeader)
       .send(body);
     expect(res.status).toBe(200);
-    const stored = await request(app).get(`/api/scene/${res.body.sceneId}`);
+    const stored = await request(app).get(`/api/scene/${res.body.sceneId}`).set('Authorization', user.authHeader);
     return stored.body.content.narrative;
   }
 
@@ -285,7 +339,7 @@ describe('narration in more than one language', () => {
       .send(withTranslations({ en: { text: 'Hello' } }));
     const { sceneId } = created.body;
 
-    const added = await request(app).get(`/api/scene/${sceneId}`);
+    const added = await request(app).get(`/api/scene/${sceneId}`).set('Authorization', user.authHeader);
     expect(added.body.content.narrative.translations.en.text).toBe('Hello');
 
     await request(app)
@@ -293,7 +347,7 @@ describe('narration in more than one language', () => {
       .set('Authorization', user.authHeader)
       .send({ sceneId, ...withTranslations({}) });
 
-    const after = await request(app).get(`/api/scene/${sceneId}`);
+    const after = await request(app).get(`/api/scene/${sceneId}`).set('Authorization', user.authHeader);
     expect(stored(after.body.content.narrative)).toEqual({});
   });
 
@@ -314,7 +368,7 @@ describe('narration in more than one language', () => {
       .send({ content: { narrative: { text: 'Uma cena antiga', audioUrl: 'https://cdn/old.mp3' } } });
     expect(res.status).toBe(200);
 
-    const saved = await request(app).get(`/api/scene/${res.body.sceneId}`);
+    const saved = await request(app).get(`/api/scene/${res.body.sceneId}`).set('Authorization', user.authHeader);
     expect(saved.body.content.narrative.text).toBe('Uma cena antiga');
     expect(saved.body.content.narrative.language).toBe('');
     expect(stored(saved.body.content.narrative)).toEqual({});
@@ -338,7 +392,7 @@ describe('sentence timeline (narration gesture sync)', () => {
       .set('Authorization', user.authHeader)
       .send(body);
     expect(res.status).toBe(200);
-    const stored = await request(app).get(`/api/scene/${res.body.sceneId}`);
+    const stored = await request(app).get(`/api/scene/${res.body.sceneId}`).set('Authorization', user.authHeader);
     return stored.body.content.narrative;
   }
 
@@ -385,7 +439,7 @@ describe('sentence timeline (narration gesture sync)', () => {
       .post('/api/scene')
       .set('Authorization', user.authHeader)
       .send({ content: { narrative: { text: 'Uma cena antiga', audioUrl: 'https://cdn/old.mp3' } } });
-    const saved = await request(app).get(`/api/scene/${res.body.sceneId}`);
+    const saved = await request(app).get(`/api/scene/${res.body.sceneId}`).set('Authorization', user.authHeader);
     expect(saved.body.content.narrative.sentenceTimeline).toEqual([]);
   });
 });
@@ -427,7 +481,7 @@ describe('scene cover', () => {
     await request(app).post('/api/scene').set('Authorization', user.authHeader).send({ ...sampleScene, sceneId });
 
     expect((await request(app).get(`/api/scene/${sceneId}/thumbnail`)).status).toBe(200);
-    expect((await request(app).get(`/api/scene/${sceneId}`)).body.thumbnail).toBeUndefined();
+    expect((await request(app).get(`/api/scene/${sceneId}`).set('Authorization', user.authHeader)).body.thumbnail).toBeUndefined();
   });
 
   it('is refused from anyone else, and when it is not a small picture', async () => {

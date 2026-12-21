@@ -1,5 +1,6 @@
 const { v4: uuidv4 } = require('uuid');
 const Scene = require('../models/Scene');
+const Story = require('../models/Story');
 const { releaseUnusedAudio } = require('../utils/audioCleanup');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -173,7 +174,24 @@ async function listScenes(req, res) {
   }
 }
 
-// GET /api/scene/:id — load a scene by ID (public)
+/**
+ * Who may read a scene: its owner, or anyone once its owner publishes a story
+ * that uses it. The id alone used to be enough, so a draft was readable by
+ * whoever had ever seen its address.
+ *
+ * The story has to belong to the scene's own owner. Any account can save a
+ * story listing any scene id, so accepting just any public story would let a
+ * stranger open a draft by publishing a story around it.
+ */
+async function canReadScene(scene, userId) {
+  if (!scene.ownerId) return false;
+  if (userId && userId === scene.ownerId) return true;
+  return Boolean(await Story.exists({
+    ownerId: scene.ownerId, isPublic: true, 'scenes.sceneId': scene.sceneId,
+  }));
+}
+
+// GET /api/scene/:id — the owner's, or part of a story they have published
 async function getScene(req, res) {
   try {
     const id = safeString(req.params.id);
@@ -182,7 +200,11 @@ async function getScene(req, res) {
     }
 
     const scene = await Scene.findOne({ sceneId: id });
-    if (!scene) return res.status(404).json({ error: 'Scene not found' });
+    // The same answer for a private scene as for none, as with stories: a
+    // stranger must not learn from it that the draft exists.
+    if (!scene || !(await canReadScene(scene, req.user?.userId))) {
+      return res.status(404).json({ error: 'Scene not found' });
+    }
     res.json(scene);
   } catch (err) {
     console.error('getScene error:', err);
@@ -217,7 +239,8 @@ async function setThumbnail(req, res) {
 }
 
 // GET /api/scene/:id/thumbnail — as an image, so the browser caches it and only
-// fetches the covers that scroll into view. As public as the scene itself.
+// fetches the covers that scroll into view. Open to whoever has the id, unlike
+// the scene: an <img> cannot send the owner's token, and the lists need these.
 async function getThumbnail(req, res) {
   try {
     const id = safeString(req.params.id);

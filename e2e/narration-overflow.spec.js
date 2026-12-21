@@ -30,6 +30,8 @@ test.describe('Long narration stays inside the viewport', () => {
       const user = await registerUser(request);
       const sceneId = await sceneWith(request, user.token, mode);
 
+      // A draft opens only for its author.
+      await page.addInitScript((t) => localStorage.setItem('auth:token', t), user.token);
       await page.goto(`/scene/${sceneId}`);
       const overlay = page.getByTestId(testId);
       await expect(overlay).toBeVisible({ timeout: 30_000 });

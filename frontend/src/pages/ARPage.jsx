@@ -838,9 +838,13 @@ export default function ARPage() {
   // useARStory already fetches each story scene via getScene().
   const effectiveSceneId = storyId ? '' : sceneId;
   const [fetchedScene, setFetchedScene] = useState(null);
+  // The scene exists but is not ours to read: a draft opened from its QR code
+  // on a phone that is not signed in. Said, or it would just be a mute avatar.
+  const [sceneIsPrivate, setSceneIsPrivate] = useState(false);
   const [prevEffectiveSceneId, setPrevEffectiveSceneId] = useState(effectiveSceneId);
   if (effectiveSceneId !== prevEffectiveSceneId) {
     setPrevEffectiveSceneId(effectiveSceneId);
+    setSceneIsPrivate(false);
     if (!effectiveSceneId) setFetchedScene(null);
   }
   useEffect(() => {
@@ -848,7 +852,11 @@ export default function ARPage() {
     let active = true;
     getScene(effectiveSceneId)
       .then((d) => { if (active) setFetchedScene(d); })
-      .catch(() => { if (active) setFetchedScene(null); });
+      .catch((err) => {
+        if (!active) return;
+        setFetchedScene(null);
+        setSceneIsPrivate(err?.response?.status === 404);
+      });
     return () => { active = false; };
   }, [effectiveSceneId]);
 
@@ -1036,6 +1044,10 @@ export default function ARPage() {
               {t('arDefaultAvatarTitle')}. <Link to="/editor" className="font-semibold underline underline-offset-4">{t('arOpenEditor')}</Link>
             </p>
           ) : null}
+
+          {sceneIsPrivate && (
+            <p role="status" className="max-w-2xl text-amber-300">{t('arScenePrivate')}</p>
+          )}
 
           {/* Share with smartphone — pointless on the phone itself, which is
               where anyone who scanned a QR code already is. */}

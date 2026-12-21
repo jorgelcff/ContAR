@@ -24,6 +24,8 @@ test.describe('Scene playback settings persist', () => {
     });
     const { sceneId } = await res.json();
 
+    // A draft opens only for its author.
+    await page.addInitScript((t) => localStorage.setItem('auth:token', t), user.token);
     await page.goto(`/scene/${sceneId}`);
     await expect(page.getByTestId('narration-caption')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('narration-bubble')).toHaveCount(0);
@@ -40,6 +42,8 @@ test.describe('Scene playback settings persist', () => {
     });
     const { sceneId } = await res.json();
 
+    // A draft opens only for its author.
+    await page.addInitScript((t) => localStorage.setItem('auth:token', t), user.token);
     await page.goto(`/scene/${sceneId}`);
     await expect(page.locator('canvas').first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('button', { name: /Ossos/ })).toHaveCount(0);

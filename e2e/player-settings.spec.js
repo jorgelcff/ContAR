@@ -1,5 +1,6 @@
 const { test, expect, registerUser } = require('./fixtures');
 const { API_BASE } = require('./config');
+const AxeBuilder = require('@axe-core/playwright').default;
 
 /** A published story of silent, timed scenes. */
 async function publishStory(request, texts, { seconds = 4, displayMode = 'bubble', note = '' } = {}) {
@@ -78,7 +79,7 @@ test.describe('Viewing settings', () => {
     await page.addInitScript(() => localStorage.setItem('contar:viewer-prefs', JSON.stringify({ manualAdvance: true })));
     await page.goto(await publishStory(request, ['Primeira', 'Segunda']));
     await start(page);
-    const goOn = page.getByRole('button', { name: 'Próxima cena' });
+    const goOn = page.getByRole('button', { name: 'Próxima cena', exact: true });
     await expect(goOn).toBeFocused({ timeout: 40_000 });
     await page.waitForTimeout(6000);
     await page.locator('canvas').first().click({ position: { x: 30, y: 300 } });
@@ -97,7 +98,7 @@ test.describe('Viewing settings', () => {
     test.setTimeout(60_000);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(await publishStory(request, ['Uma fala']));
-    await expect(page.locator('.palco-calmo')).toBeVisible();
+    await expect(page.locator('.palco-calmo')).toBeVisible({ timeout: 30_000 });
     await gear(page).click();
     const calm = page.getByRole('switch', { name: 'Modo calmo' });
     await expect(calm).toBeChecked();
@@ -121,4 +122,23 @@ test.describe('Knowing what comes next', () => {
     await expect(page.getByText('Cena 3 de 3', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Cena 3 de 3' })).toHaveAttribute('aria-current', 'step');
   });
+});
+
+test.describe('The player to assistive technology', () => {
+  for (const theme of ['light', 'dark']) {
+    test(`axe finds nothing wrong with the settings, the scenes or the prompt — ${theme}`, async ({ page, request }) => {
+      test.setTimeout(90_000);
+      await page.addInitScript((value) => {
+        localStorage.setItem('contar:theme', value);
+        localStorage.setItem('contar:viewer-prefs', JSON.stringify({ manualAdvance: true }));
+      }, theme);
+      await page.goto(await publishStory(request, ['Primeira', 'Segunda']));
+      await start(page);
+      await expect(page.getByRole('button', { name: 'Próxima cena', exact: true })).toBeVisible({ timeout: 40_000 });
+      await gear(page).click();
+      const { violations } = await new AxeBuilder({ page })
+        .include('.ajustes').include('.passos').include('.decisao-palco').analyze();
+      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual([]);
+    });
+  }
 });

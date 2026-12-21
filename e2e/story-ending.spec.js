@@ -56,15 +56,15 @@ test.describe('When a story ends', () => {
 
     await page.goto(`/story/${storyId}`);
     await page.getByRole('button', { name: /iniciar|começar/i }).first().click();
-    await expect(page.getByText('1/2', { exact: true })).toBeVisible();
+    await expect(page.getByText('Cena 1 de 2', { exact: true })).toBeVisible();
 
     // Skip to the end with the controls rather than waiting out 60 seconds.
     await page.getByRole('button', { name: /próx/i }).first().click();
-    await expect(page.getByText('2/2', { exact: true })).toBeVisible();
+    await expect(page.getByText('Cena 2 de 2', { exact: true })).toBeVisible();
     await expect(page.getByText(/^fim$/i)).toBeVisible({ timeout: 20000 });
 
     await page.getByRole('button', { name: /assistir de novo/i }).click();
     await expect(page.getByText(/^fim$/i)).toHaveCount(0);
-    await expect(page.getByText('1/2', { exact: true })).toBeVisible();
+    await expect(page.getByText('Cena 1 de 2', { exact: true })).toBeVisible();
   });
 });

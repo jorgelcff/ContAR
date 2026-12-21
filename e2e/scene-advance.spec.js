@@ -117,4 +117,35 @@ test.describe('When a scene gives way to the next', () => {
 
     await expect(page.getByText('Cena 2 de 2', { exact: true })).toBeVisible({ timeout: 25000 });
   });
+
+  test('slower speech plays slower, keeps its pitch, and gets the time it needs', async ({ page, request }) => {
+    test.setTimeout(60_000);
+    const user = await registerUser(request);
+    const storyId = await buildStory(request, user.token, { advanceOn: 'narration', durationSeconds: 1 });
+    await page.route('**/narration.wav', (r) => r.fulfill({
+      body: silentWav(4), contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' },
+    }));
+    await page.addInitScript((token) => {
+      localStorage.setItem('auth:token', token);
+      localStorage.setItem('contar:viewer-prefs', JSON.stringify({ speechRate: 0.5, muted: true }));
+      // The narration never enters the page, so keep hold of it as it is made.
+      const Real = window.Audio;
+      window.Audio = function Audio(src) { window.narration = new Real(src); return window.narration; };
+    }, user.token);
+    await page.goto(`/story/${storyId}`);
+    await page.getByRole('button', { name: /começar|iniciar|start/i }).first().click();
+
+    // Four seconds of speech at half speed is eight. At its own pace the scene
+    // would have been over after 5.2.
+    await page.waitForFunction(() => window.narration?.currentTime > 0.1);
+    await page.waitForTimeout(6500);
+    const now = await page.evaluate(() => ({
+      rate: window.narration.playbackRate, pitch: window.narration.preservesPitch, at: window.narration.currentTime,
+    }));
+    expect(now).toMatchObject({ rate: 0.5, pitch: true });
+    expect(now.at).toBeGreaterThan(2.5);
+    expect(now.at).toBeLessThan(4);
+    await expect(page.getByText('Cena 1 de 2', { exact: true })).toBeVisible();
+    await expect(page.getByText('Cena 2 de 2', { exact: true })).toBeVisible({ timeout: 8000 });
+  });
 });

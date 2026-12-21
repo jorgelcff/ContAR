@@ -241,6 +241,9 @@ export default function SceneCanvas({
   // The stage as a title card: the urucum disc behind the narrator, who steps
   // aside to leave room for the words laid over the canvas.
   opening = false,
+  // Pixels at the top of the canvas covered by something laid over it. The
+  // narrator is framed below them, so there is room left for the bubble.
+  headroom = 0,
   // What whoever is watching asked for, on top of the author's animSpeed —
   // see AnimationController.setPace and setCalm.
   pace = 1,
@@ -322,6 +325,8 @@ export default function SceneCanvas({
   }, [animSpeed, animLoopOnce, pace, calm]);
   const openingRef = useRef(opening);
   useEffect(() => { openingRef.current = opening; }, [opening]);
+  const headroomRef = useRef(headroom);
+  useEffect(() => { headroomRef.current = headroom; }, [headroom]);
   const [jawPlacementMode, setJawPlacementMode] = useState(false);
   const [jawOffset, setJawOffset] = useState({ x: 0, y: 0, z: 0 });
   const [jawRadius, setJawRadius] = useState(0.05);
@@ -639,7 +644,8 @@ export default function SceneCanvas({
         ? target
         : THREE.MathUtils.damp(openness, target, 5, delta);
       disc.visible = openness > 0;
-      if (!openness) {
+      const covered = headroomRef.current;
+      if (!openness && !covered) {
         if (camera.view?.enabled) camera.clearViewOffset();
         return;
       }
@@ -652,11 +658,17 @@ export default function SceneCanvas({
       // sides of the screen and under the logo.
       const wide = w > h * 1.1;
       const back = wide ? 0 : 0.35 * openness;
+      // While playing: the same picture, fitted into what is left below.
+      // The head sits about a fifth of the way down that, which on a small
+      // phone is less than the three lines of text a bubble needs.
+      const forBubble = Math.max(0, 132 - 0.2 * (h - covered));
+      const top = covered ? Math.min(covered + forBubble, 0.4 * h) * (1 - openness) : 0;
+      const fit = h / (h - top);
       camera.setViewOffset(
         w, h,
-        wide ? -0.2 * w * openness : (-back / 2) * w,
-        wide ? 0 : (0.2 * openness - back / 2) * h,
-        w * (1 + back), h * (1 + back),
+        (wide ? -0.2 * w * openness : (-back / 2) * w) - ((fit - 1) / 2) * w,
+        (wide ? 0 : (0.2 * openness - back / 2) * h) - top * fit,
+        w * (fit + back), h * (fit + back),
       );
     };
 
@@ -1838,6 +1850,7 @@ export default function SceneCanvas({
           avatarRef={avatarRef}
           camera={renderCtx.camera}
           renderer={renderCtx.renderer}
+          headroom={headroom}
         />
       )}
       {textDisplayMode === "subtitle" && speechText && (

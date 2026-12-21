@@ -142,6 +142,7 @@ export default function StoryViewerPage() {
   // In calm mode a change of character, and the title card giving way to the
   // story, come up out of the dark stage instead of cutting.
   const stageRef = useRef(null);
+  const [stepsHeight, setStepsHeight] = useState(0);
   const avatarLoading = avatarReport.status === 'loading';
   useEffect(() => {
     if (!calm || avatarLoading) return;
@@ -349,7 +350,7 @@ export default function StoryViewerPage() {
               </div>
             )}
 
-            {!opening && <SceneSteps playback={playback} slim={fullscreen} className="passos-palco" />}
+            {!opening && <SceneSteps playback={playback} slim={fullscreen} onHeight={setStepsHeight} className="passos-palco" />}
 
             <PlayerPrompt playback={playback} className={transitionNote ? 'passagem-palco' : `decisao-palco ${fullscreen ? '' : 'decisao-larga'}`} />
 
@@ -426,6 +427,7 @@ export default function StoryViewerPage() {
                         // Nobody is speaking over the title card.
                         speechText={opening ? '' : narration.text}
                         opening={opening}
+                        headroom={opening ? 0 : stepsHeight}
                         sentenceTimeline={narration.sentenceTimeline}
                         textDisplayMode={captionMode(captions, sceneData?.content?.narrative?.displayMode || 'bubble')}
                         pace={motionRate}

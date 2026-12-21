@@ -311,8 +311,8 @@ const en = {
   scenesErrorDelete: "Error deleting scene",
 
   // ── Story viewer ───────────────────────────────────────────────────────────
-  viewerPrev: "Prev",
-  viewerNext: "Next",
+  viewerPrev: "Back to the previous scene",
+  viewerNext: "Skip to the next scene",
   viewerSceneNotFound: "Scene not found.",
   viewerPreparing: "Preparing scene…",
   viewerWait: "Wait a moment",
@@ -896,6 +896,11 @@ const en = {
   playerHearAgain: "Hear it again",
   playerScenes: "Scenes of the story",
   playerSceneOf: "Scene {{current}} of {{total}}",
+  playerFullscreen: "Full screen",
+  playerExitFullscreen: "Leave full screen",
+  playerNoAvatarHint: "Open this scene in the editor, choose an avatar and save it again.",
+  arNoWebxr: "This device does not support this kind of augmented reality. Use Quick AR, which works here.",
+  arScenePrivate: "This scene is not in a published story yet, so only its author can see it. Sign in with the author's account, or publish a story that uses it.",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1193,8 +1198,8 @@ const pt = {
     'Excluir a cena "{{title}}"? Esta ação não pode ser desfeita.',
   scenesErrorLoad: "Erro ao carregar cenas",
   scenesErrorDelete: "Erro ao excluir cena",
-  viewerPrev: "Ant.",
-  viewerNext: "Próx.",
+  viewerPrev: "Voltar à cena anterior",
+  viewerNext: "Pular para a próxima cena",
   viewerSceneNotFound: "Cena não encontrada.",
   viewerPreparing: "Preparando a cena…",
   viewerWait: "Aguarde um momento",
@@ -1779,6 +1784,11 @@ const pt = {
   playerHearAgain: "Ouvir de novo",
   playerScenes: "Cenas da história",
   playerSceneOf: "Cena {{current}} de {{total}}",
+  playerFullscreen: "Tela cheia",
+  playerExitFullscreen: "Sair da tela cheia",
+  playerNoAvatarHint: "Abra esta cena no editor, escolha um avatar e salve de novo.",
+  arNoWebxr: "Este aparelho não tem suporte a esse tipo de realidade aumentada. Use a AR Rápida, que funciona nele.",
+  arScenePrivate: "Esta cena ainda não está em uma história publicada, então só quem criou consegue ver. Entre com a conta de quem criou ou publique uma história que use a cena.",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2048,8 +2058,8 @@ const es = {
   scenesDeleteConfirm: '¿Eliminar la escena "{{title}}"? Esta acción no se puede deshacer.',
   scenesErrorLoad: 'Error al cargar escenas',
   scenesErrorDelete: 'Error al eliminar escena',
-  viewerPrev: 'Ant.',
-  viewerNext: 'Sig.',
+  viewerPrev: "Volver a la escena anterior",
+  viewerNext: "Saltar a la siguiente escena",
   viewerSceneNotFound: 'Escena no encontrada.',
   viewerPreparing: 'Preparando la escena…',
   viewerWait: 'Espera un momento',
@@ -2558,6 +2568,11 @@ const es = {
   playerHearAgain: "Escuchar otra vez",
   playerScenes: "Escenas de la historia",
   playerSceneOf: "Escena {{current}} de {{total}}",
+  playerFullscreen: "Pantalla completa",
+  playerExitFullscreen: "Salir de pantalla completa",
+  playerNoAvatarHint: "Abre esta escena en el editor, elige un avatar y guárdala de nuevo.",
+  arNoWebxr: "Este dispositivo no admite este tipo de realidad aumentada. Usa la AR Rápida, que sí funciona aquí.",
+  arScenePrivate: "Esta escena aún no está en una historia publicada, así que solo quien la creó puede verla. Entra con la cuenta de quien la creó o publica una historia que la use.",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2827,8 +2842,8 @@ const fr = {
   scenesDeleteConfirm: 'Supprimer la scène "{{title}}" ? Cette action est irréversible.',
   scenesErrorLoad: 'Erreur lors du chargement des scènes',
   scenesErrorDelete: 'Erreur lors de la suppression de la scène',
-  viewerPrev: 'Préc.',
-  viewerNext: 'Suiv.',
+  viewerPrev: "Revenir à la scène précédente",
+  viewerNext: "Passer à la scène suivante",
   viewerSceneNotFound: 'Scène introuvable.',
   viewerPreparing: 'Préparation de la scène…',
   viewerWait: 'Attendez un moment',
@@ -3337,6 +3352,11 @@ const fr = {
   playerHearAgain: "Réécouter",
   playerScenes: "Scènes de l'histoire",
   playerSceneOf: "Scène {{current}} sur {{total}}",
+  playerFullscreen: "Plein écran",
+  playerExitFullscreen: "Quitter le plein écran",
+  playerNoAvatarHint: "Ouvrez cette scène dans l'éditeur, choisissez un avatar et enregistrez-la à nouveau.",
+  arNoWebxr: "Cet appareil ne prend pas en charge ce type de réalité augmentée. Utilisez l’AR Rapide, qui fonctionne ici.",
+  arScenePrivate: "Cette scène ne fait pas encore partie d'une histoire publiée : seul son auteur peut la voir. Connectez-vous avec le compte de l'auteur ou publiez une histoire qui l'utilise.",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -3387,5 +3407,8 @@ i18n.on("languageChanged", (language) => {
     // Ignore unavailable localStorage.
   }
 });
+
+// For the test that keeps the four languages in step.
+export { resources };
 
 export default i18n;

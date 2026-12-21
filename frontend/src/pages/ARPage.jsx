@@ -200,7 +200,7 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
         setError(t('arCameraDenied'));
       } else if (err?.name === 'NotSupportedError') {
         setHitTestUnsupported(true);
-        setError('Este dispositivo não suporta sessões de Realidade Aumentada (WebXR). Use a AR Rápida, que funciona neste aparelho.');
+        setError(t('arNoWebxr'));
       } else {
         setError(t('arSessionFailed', { error: err?.message || err?.name || '—' }));
       }
@@ -1336,8 +1336,8 @@ function ThreeJsFallbackScene({ modelUrl, storyId, language = '', narrativeAudio
           <div className="flex h-full items-center justify-center bg-gray-900">
             <div className="flex flex-col items-center gap-4">
               <div className="h-12 w-12 animate-spin rounded-full border-4 border-cyan-400 border-t-transparent" />
-              <p className="text-sm text-cyan-200 font-medium">Preparando o palco 3D...</p>
-              <p className="text-xs text-gray-500">Isso pode levar alguns segundos</p>
+              <p className="text-sm text-cyan-200 font-medium">{t('viewerPreparing')}</p>
+              <p className="text-xs text-gray-500">{t('viewerWait')}</p>
             </div>
           </div>
         }>

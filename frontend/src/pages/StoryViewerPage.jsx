@@ -345,7 +345,7 @@ export default function StoryViewerPage() {
             {!opening && <button
               onClick={(e) => { e.stopPropagation(); setFullscreen((v) => !v); }}
               className="md:hidden absolute top-2 right-3 z-30 rounded-full bg-gray-900/60 border border-white/20 w-10 h-10 flex items-center justify-center text-white text-lg backdrop-blur-sm active:bg-gray-900/80"
-              aria-label={fullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
+              aria-label={t(fullscreen ? 'playerExitFullscreen' : 'playerFullscreen')}
             >
               {fullscreen
                 ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -437,7 +437,7 @@ export default function StoryViewerPage() {
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-14 h-14 text-gray-600"><path d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4Zm-7 7a7 7 0 0 1 14 0"/></svg>
                     <p className="text-gray-300 font-medium">{t('noAvatarInScene')}</p>
                     <p className="text-xs text-gray-400 max-w-xs">
-                      Abra esta cena no editor, selecione um avatar e salve novamente.
+                      {t('playerNoAvatarHint')}
                     </p>
                   </div>
                 )

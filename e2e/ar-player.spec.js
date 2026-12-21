@@ -49,7 +49,7 @@ test.describe('A story in quick AR', () => {
 
     await page.getByRole('button', { name: /^tocar$/i }).click();
     await expect(caption('Segunda fala')).toBeVisible({ timeout: 15_000 });
-    await page.getByRole('button', { name: /^ant\./i }).click();
+    await page.getByRole('button', { name: /voltar à cena anterior/i }).click();
     await expect(caption('Primeira fala')).toBeVisible();
   });
 });

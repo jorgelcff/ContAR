@@ -69,7 +69,12 @@ function ProtectedRoute({ children }) {
 export default function App() {
   return (
     <ToastProvider>
-      <BrowserRouter basename={routerBasename}>
+      {/* Moving to another page is what the visitor just asked for, so it does
+          not wait for a quiet moment. As a React transition — the router's
+          default — it did: with the 3D stage taking every frame of a slow
+          device, the address changed and the screen did not follow. Measured
+          without a GPU at 12-15 fps: 3 s, 10 s, or not at all within 10 s. */}
+      <BrowserRouter basename={routerBasename} useTransitions={false}>
         {/* Inside the router, so the fallback's "back to start" is a real
             navigation and not a full page load. */}
         <ErrorBoundary>

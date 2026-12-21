@@ -11,8 +11,9 @@ import * as THREE from 'three';
  *   avatarRef  – React ref containing the THREE.Object3D avatar
  *   camera     – THREE.Camera
  *   renderer   – THREE.WebGLRenderer (used for canvas dimensions)
+ *   headroom   – pixels at the top of the canvas that something else covers
  */
-export default function SpeechBubble({ text, avatarRef, camera, renderer }) {
+export default function SpeechBubble({ text, avatarRef, camera, renderer, headroom = 0 }) {
   const [pos, setPos] = useState(null);
 
   useEffect(() => {
@@ -63,7 +64,9 @@ export default function SpeechBubble({ text, avatarRef, camera, renderer }) {
         transform: 'translate(-50%, -100%)',
         pointerEvents: 'none',
         zIndex: 10,
-        maxWidth: 220,
+        // Wide rather than tall: above the head is where room is short.
+        width: 'max-content',
+        maxWidth: Math.min(320, renderer.domElement.clientWidth - 24),
       }}
     >
       {/* Bubble body — bg-white + text-black (not text-gray-900): the light-theme
@@ -76,10 +79,15 @@ export default function SpeechBubble({ text, avatarRef, camera, renderer }) {
           the head, so the cap has to be the room actually available above it —
           a fixed fraction of the viewport still pushed the top off-screen when
           the avatar sat high in frame. */}
+      {/* 99%, not 100%: Chrome skips painting what a fully opaque scroller
+          hides, and got the place wrong here — a dark band across the narrator
+          on a 320 px screen, with the canvas itself intact. */}
       <div
         data-testid="narration-bubble"
-        className="bg-white text-black rounded-2xl px-3 py-2 text-sm shadow-xl leading-snug wrap-break-word overflow-y-auto"
-        style={{ maxHeight: Math.max(48, pos.y - 24) }}
+        className="bg-white/99 text-black rounded-2xl px-3 py-2 text-sm shadow-xl leading-snug wrap-break-word overflow-y-auto"
+        // Takes the finger back from the canvas, or what does not fit could not
+        // be reached by scrolling.
+        style={{ maxHeight: Math.max(48, pos.y - 24 - headroom), pointerEvents: 'auto' }}
       >
         {text}
       </div>

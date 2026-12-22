@@ -24,6 +24,7 @@ import useAudio from '../hooks/useAudio';
 import { useToast } from '../context/ToastContext';
 import { getScene, getStory, saveScene, saveStory, publishStory, uploadAudio, saveSceneCover } from '../api/sceneApi';
 import { postKeepingAlive } from '../api/sessionsApi';
+import { useEditingClaim } from '../hooks/useEditingClaim';
 
 const SceneCanvas = lazy(() => import('../components/3d/SceneCanvas'));
 
@@ -227,11 +228,24 @@ export default function EditorPage() {
   const baseUpdatedAtRef = useRef(null);
   // True from asking the server for the scene in the address until it answers.
   const waitingForSceneRef = useRef(false);
-  // Bumped when it answers, so the autosave looks again with the scene in place.
-  const [sceneReady, setSceneReady] = useState(0);
+  // Set when it answers, so the autosave looks again with the scene in place.
+  const [settledSceneId, setSettledSceneId] = useState('');
   // Set once a conflict is reported — autosave stops rather than fighting the
   // other tab and burying the user in toasts.
   const [saveConflict, setSaveConflict] = useState(false);
+  // Only one place edits a scene at a time; claimed once the scene on screen
+  // is the one being edited (see the autosave's wait just below).
+  const addressSceneId = searchParams.get('sceneId') || '';
+  const editing = useEditingClaim(
+    currentSceneId,
+    !isGuest && Boolean(currentSceneId) && (!addressSceneId || settledSceneId === addressSceneId),
+  );
+  const editingElsewhere = editing.elsewhere;
+  const editorId = editing.editorId;
+  // The autosave waiting out its five seconds, to run at once when the tab
+  // goes to the background: switching to another tab is the moment that tab
+  // may load this scene, and it should find these edits there.
+  const saveNowRef = useRef(null);
 
   useEffect(() => {
     // A guest has nowhere to autosave to — every attempt would be a 401 every
@@ -264,7 +278,7 @@ export default function EditorPage() {
       setIsDirty(false);
       return;
     }
-    if (saveConflict) {
+    if (saveConflict || editingElsewhere) {
       pendingPayloadRef.current = null;
       return;
     }
@@ -279,9 +293,10 @@ export default function EditorPage() {
     // Any new edit cancels the chain (the cleanup below) and starts a fresh
     // one with the new content.
     const attempt = async (tryNumber) => {
+      saveNowRef.current = null;
       setAutosaveStatus('saving');
       try {
-        const result = await saveScene({ ...payload, baseUpdatedAt: baseUpdatedAtRef.current });
+        const result = await saveScene({ ...payload, baseUpdatedAt: baseUpdatedAtRef.current, editorId });
         pendingPayloadRef.current = null;
         // It is on the server now; any draft kept from an earlier failure is
         // stale and must not come back over this.
@@ -304,7 +319,11 @@ export default function EditorPage() {
       } catch (err) {
         setAutosaveStatus(null);
         const status = err?.response?.status;
-        if (status === 409) {
+        if (status === 409 && err?.response?.data?.code === 'editingElsewhere') {
+          // Taken over somewhere else: the notice over the editor says so.
+          editing.markElsewhere();
+          setIsDirty(true);
+        } else if (status === 409) {
           // Another tab (or device) saved this scene after we loaded it.
           // Keep what is on screen, stop writing, and let the user decide.
           setSaveConflict(true);
@@ -330,9 +349,16 @@ export default function EditorPage() {
       }
     };
     autosaveTimerRef.current = setTimeout(() => attempt(0), 5000);
-    return () => clearTimeout(autosaveTimerRef.current);
+    saveNowRef.current = () => { clearTimeout(autosaveTimerRef.current); attempt(0); };
+    return () => { clearTimeout(autosaveTimerRef.current); saveNowRef.current = null; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [avatarUrl, speechText, sceneTitle, posePreset, transform, timelineBlocks, currentSceneId, narrativeAudioUrl, textDisplayMode, animSpeed, animLoopOnce, vrmExpression, vrmaUrl, saveConflict, searchParams, sceneReady]);
+  }, [avatarUrl, speechText, sceneTitle, posePreset, transform, timelineBlocks, currentSceneId, narrativeAudioUrl, textDisplayMode, animSpeed, animLoopOnce, vrmExpression, vrmaUrl, saveConflict, searchParams, settledSceneId, editingElsewhere]);
+
+  useEffect(() => {
+    const hidden = () => { if (document.visibilityState === 'hidden') saveNowRef.current?.(); };
+    document.addEventListener('visibilitychange', hidden);
+    return () => document.removeEventListener('visibilitychange', hidden);
+  }, []);
 
   // Flush a still-pending autosave when leaving the editor (e.g. clicking
   // "Minhas cenas" right after a change), so edits made within the 3s
@@ -347,11 +373,11 @@ export default function EditorPage() {
       const payload = pendingPayloadRef.current;
       if (!payload) return;
       rememberDraft(payload);
-      postKeepingAlive('/scene', { ...payload, baseUpdatedAt: baseUpdatedAtRef.current }).catch(() => {});
+      postKeepingAlive('/scene', { ...payload, baseUpdatedAt: baseUpdatedAtRef.current, editorId }).catch(() => {});
     };
     window.addEventListener('pagehide', leave);
     return () => window.removeEventListener('pagehide', leave);
-  }, []);
+  }, [editorId]);
 
   useEffect(() => () => {
     if (pendingPayloadRef.current) {
@@ -359,10 +385,10 @@ export default function EditorPage() {
       // left to report a conflict to, so it fails silently — but silently
       // declining to overwrite a newer save beats silently destroying it, and
       // in the ordinary single-tab case the versions match and this lands.
-      saveScene({ ...pendingPayloadRef.current, baseUpdatedAt: baseUpdatedAtRef.current })
+      saveScene({ ...pendingPayloadRef.current, baseUpdatedAt: baseUpdatedAtRef.current, editorId })
         .catch(() => {});
     }
-  }, []);
+  }, [editorId]);
 
   const isStoryLinked = Boolean(currentStoryId);
   // Route to the /ar mode menu (not straight to Surface AR) so the user can pick
@@ -551,7 +577,7 @@ export default function EditorPage() {
       })
       .finally(() => {
         waitingForSceneRef.current = false;
-        setSceneReady((n) => n + 1);
+        setSettledSceneId(sceneId);
         setSceneLoading(false);
       });
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -703,6 +729,7 @@ export default function EditorPage() {
           const result = await saveScene({
             ...buildScenePayload(existingId || undefined),
             baseUpdatedAt: baseUpdatedAtRef.current,
+            editorId,
           });
           // Keep the autosave's base in step, or its next write would
           // conflict with this one — from the very same tab.
@@ -717,6 +744,10 @@ export default function EditorPage() {
           // Changed in another tab since this one loaded it: no retry and no
           // connection will help, and saying "check your connection" sent the
           // author pressing the button again against the same refusal.
+          if (err?.response?.data?.code === 'editingElsewhere') {
+            editing.markElsewhere();
+            return;
+          }
           if (err?.response?.status === 409) {
             setSaveConflict(true);
             addToast(t('epSaveConflict'), 'warning', 12000);
@@ -893,6 +924,27 @@ export default function EditorPage() {
           <button type="button" onClick={() => window.location.reload()} className="inline-flex min-h-11 items-center rounded-lg bg-cyan-700 px-4 font-semibold text-white hover:bg-cyan-600">
             {t('epConflictReload')}
           </button>
+        </div>
+      )}
+      {/* Covers the editor rather than leaving it editable: edits made here
+          would only be refused, or would write an older state over the other
+          place's. */}
+      {editingElsewhere && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/80 p-4 backdrop-blur-sm">
+          <div role="alertdialog" aria-modal="true" aria-labelledby="elsewhere-title" aria-describedby="elsewhere-body"
+            className="w-full max-w-md rounded-2xl border border-white/10 bg-gray-900 p-6 text-white shadow-xl">
+            <h2 id="elsewhere-title" className="text-lg font-semibold">{t('epElsewhereTitle')}</h2>
+            <p id="elsewhere-body" className="mt-2 text-sm text-gray-300">{t('epElsewhereBody')}</p>
+            <div className="mt-5 flex flex-wrap gap-3">
+              <button type="button" autoFocus onClick={editing.takeOver}
+                className="inline-flex min-h-11 items-center rounded-lg bg-cyan-700 px-4 font-semibold text-white hover:bg-cyan-600">
+                {t('epElsewhereTakeOver')}
+              </button>
+              <Link to="/scenes" className="inline-flex min-h-11 items-center rounded-lg border border-white/15 px-4 text-white hover:bg-white/5">
+                {t('epElsewhereBack')}
+              </Link>
+            </div>
+          </div>
         </div>
       )}
       {/* Not for a guest. Someone who just scanned a QR code has ten seconds

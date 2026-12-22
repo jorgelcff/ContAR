@@ -1177,6 +1177,10 @@ const en = {
   epConflictLoses: "What you changed here since then will be lost.",
   epLoadingScene: "Loading scene…",
   epPreparingStage: "Preparing the 3D stage…",
+  epElsewhereTitle: "This scene is open somewhere else",
+  epElsewhereBody: "Another tab or device is editing it. Only one place edits at a time, so that neither erases what the other did. Editing here loads the latest saved version.",
+  epElsewhereTakeOver: "Edit here",
+  epElsewhereBack: "Back to my scenes",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2341,6 +2345,10 @@ const pt = {
   epConflictLoses: "O que você mudou aqui desde então será perdido.",
   epLoadingScene: "Carregando cena…",
   epPreparingStage: "Preparando o palco 3D…",
+  epElsewhereTitle: "Esta cena está aberta em outro lugar",
+  epElsewhereBody: "Outra aba ou outro aparelho está editando esta cena. Só um lugar edita por vez, para que um não apague o que o outro fez. Editar aqui carrega a última versão salva.",
+  epElsewhereTakeOver: "Editar aqui",
+  epElsewhereBack: "Voltar para minhas cenas",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -3401,6 +3409,10 @@ const es = {
   epConflictLoses: "Lo que cambiaste aquí desde entonces se perderá.",
   epLoadingScene: "Cargando escena…",
   epPreparingStage: "Preparando el escenario 3D…",
+  epElsewhereTitle: "Esta escena está abierta en otro lugar",
+  epElsewhereBody: "Otra pestaña u otro dispositivo la está editando. Solo un lugar edita a la vez, para que ninguno borre lo que hizo el otro. Editar aquí carga la última versión guardada.",
+  epElsewhereTakeOver: "Editar aquí",
+  epElsewhereBack: "Volver a mis escenas",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -4461,6 +4473,10 @@ const fr = {
   epConflictLoses: "Ce que vous avez modifié ici depuis sera perdu.",
   epLoadingScene: "Chargement de la scène…",
   epPreparingStage: "Préparation de la scène 3D…",
+  epElsewhereTitle: "Cette scène est ouverte ailleurs",
+  epElsewhereBody: "Un autre onglet ou un autre appareil la modifie. Un seul endroit modifie à la fois, pour que l'un n'efface pas ce que l'autre a fait. Modifier ici charge la dernière version enregistrée.",
+  epElsewhereTakeOver: "Modifier ici",
+  epElsewhereBack: "Retour à mes scènes",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

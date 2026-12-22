@@ -3,6 +3,7 @@ const Scene = require('../models/Scene');
 const Story = require('../models/Story');
 const { mayOpenThroughGroup } = require('../utils/groupStories');
 const { releaseUnusedAudio } = require('../utils/audioCleanup');
+const sceneEditors = require('../utils/sceneEditors');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -110,6 +111,13 @@ async function saveScene(req, res) {
       .select('ownerId updatedAt content.narrative.audioUrl content.narrative.translations').lean();
     if (existing && existing.ownerId && existing.ownerId !== ownerId) {
       return res.status(403).json({ error: 'This scene belongs to another account' });
+    }
+
+    // Another open editor took the scene over (utils/sceneEditors.js). Its
+    // copy is the one being worked on; this one would write an older state
+    // over it.
+    if (sceneEditors.heldElsewhere(ownerId, id, safeString(body.editorId))) {
+      return res.status(409).json({ error: 'This scene is being edited elsewhere', code: 'editingElsewhere' });
     }
 
     // Optimistic concurrency. Saving is a 5-second autosave, so two tabs open on
@@ -267,6 +275,34 @@ async function getThumbnail(req, res) {
   }
 }
 
+// POST /api/scene/:id/editing — claim or renew the scene for one open editor
+// ({ editorId, takeOver }), or with { release: true } give it up. Answers
+// { holder } — whether this editor holds it now. A scene not saved yet can be
+// claimed too: the editor names new scenes before their first save.
+async function claimEditing(req, res) {
+  try {
+    const id = safeString(req.params.id);
+    const ownerId = req.user?.userId || '';
+    const editorId = safeString(req.body?.editorId);
+    if (!id || !UUID_RE.test(id)) return res.status(400).json({ error: 'Invalid scene ID' });
+    if (!editorId || editorId.length > 64) return res.status(400).json({ error: 'Invalid editor ID' });
+
+    const existing = await Scene.findOne({ sceneId: id }).select('ownerId').lean();
+    if (existing && existing.ownerId && existing.ownerId !== ownerId) {
+      return res.status(404).json({ error: 'Scene not found' });
+    }
+    if (req.body?.release === true) {
+      sceneEditors.release(ownerId, id, editorId);
+      return res.json({ holder: false });
+    }
+    const holder = sceneEditors.claim(ownerId, id, editorId, { takeOver: req.body?.takeOver === true });
+    res.json({ holder });
+  } catch (err) {
+    console.error('claimEditing error:', err);
+    res.status(500).json({ error: 'Failed to claim the scene' });
+  }
+}
+
 // DELETE /api/scene/:id — delete a scene (owner only)
 async function deleteScene(req, res) {
   try {
@@ -284,4 +320,5 @@ async function deleteScene(req, res) {
 }
 
 module.exports = {
-  NARRATION_LANGUAGES, saveScene, listScenes, getScene, setThumbnail, getThumbnail, deleteScene };
+  NARRATION_LANGUAGES, saveScene, listScenes, getScene, setThumbnail, getThumbnail, deleteScene,
+  claimEditing };

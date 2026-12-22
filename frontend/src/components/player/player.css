@@ -104,3 +104,6 @@
 .passos-ar p { flex: none; }
 .passos-ar ol { flex: 1; margin: 0; justify-content: safe center; }
 .passos-ar li { flex-basis: 2.5rem; max-width: 3.5rem; }
+.passos-ar-finos { margin-bottom: 0.5rem; }
+.passos-ar-finos ol { margin: 0; padding: 0; }
+.passos-ar-finos i { margin-top: 0; }

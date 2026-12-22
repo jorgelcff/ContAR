@@ -32,6 +32,8 @@ const EMPTY_SENTENCE_TIMELINE = [];
 // feed and drives the virtual camera's rotation from the device gyroscope, so
 // the avatar appears anchored as the user pans the phone. No marker and no
 // WebXR session required — works on iOS Safari and Android Chrome alike.
+import { enterFullscreen, exitFullscreen } from '../../utils/fullscreen';
+
 export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, language = '', narrativeAudioUrl, narrativeText, narrativeIsFallback, posePreset, displayMode, onBack }) {
   const { t } = useTranslation();
   const containerRef = useRef(null);
@@ -149,6 +151,11 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
     if (starting || arActive) return;
     setStarting(true);
     setError('');
+    // In the tap, like the motion permission below: full screen needs one.
+    // Hides the address bar where the browser allows it (Android).
+    enterFullscreen();
+    // A story brings its own controls; the panel would cover the narrator.
+    if (storyId) setControlsMin(true);
     // iOS 13+: requestPermission() MUST be called synchronously inside the tap,
     // before any await. Awaiting getUserMedia first consumes the user gesture,
     // so the motion prompt never appears and the gyroscope stays dead — which
@@ -196,7 +203,10 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
     if (modelRootRef.current) modelRootRef.current.visible = false;
     setArActive(false);
     setStatus('');
+    exitFullscreen();
   };
+
+  useEffect(() => () => { exitFullscreen(); }, []);
 
   useEffect(() => {
     scaleRef.current = scale;
@@ -378,6 +388,15 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
     poseRigRef.current?.setNarrationTimeline(sentenceTimeline);
   }, [sentenceTimeline]);
 
+  const startStopButton = (extra) => (
+    <button
+      onClick={arActive ? stopPseudoAr : startPseudoAr}
+      disabled={starting || !cameraSupported}
+      className={`${extra} min-h-11 rounded-xl bg-cyan-700 hover:bg-cyan-600 active:bg-cyan-800 px-4 py-2.5 text-sm font-semibold text-white transition-colors disabled:opacity-60`}>
+      {starting ? '...' : arActive ? t('pseudoArStop') : t('pseudoArStart')}
+    </button>
+  );
+
   return (
     <div className="ar-dark relative h-dvh w-screen overflow-hidden bg-black text-white">
       {/* Hidden audio element for story playback */}
@@ -389,15 +408,21 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
       {/* Transparent Three.js canvas on top of the camera feed */}
       <div ref={containerRef} className={`absolute inset-0 ${viewer.calm ? 'palco-calmo' : ''}`} />
 
-      <div className="absolute inset-x-0 top-0 z-20">
-        <Header />
-      </div>
+      {/* Not over the camera: on a small phone the site's bar, the browser's
+          and the controls left the narrator half the screen (measured at
+          360x560: 61 + ~120 + 120 px). Ending the AR brings it back. */}
+      {!arActive && (
+        <div className="absolute inset-x-0 top-0 z-20">
+          <Header />
+        </div>
+      )}
 
       {/* Story splash / controls */}
       <StoryOverlay
         story={story}
         storyId={storyId}
         compact
+        bare={arActive}
         onStart={(inLanguage) => {
           story.start({ inLanguage });
           startPseudoAr();
@@ -425,17 +450,35 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
         </div>
       )}
 
-      <div className="absolute bottom-4 left-4 right-4 z-30 rounded-2xl border border-white/10 bg-black/80 p-3 backdrop-blur-sm md:left-1/2 md:right-auto md:w-130 md:-translate-x-1/2">
-        {/* Header: minimize toggle so the panel doesn't cover the narration */}
+      <div className={`absolute z-30 rounded-2xl border border-white/10 bg-black/80 backdrop-blur-sm md:left-1/2 md:right-auto md:w-130 md:-translate-x-1/2 ${controlsMin ? 'bottom-3 left-3 right-3 p-2' : 'bottom-4 left-4 right-4 p-3'}`}>
+        {/* Minimized it is one row, the toggle beside the button that ends
+            the AR: a row of its own for the word "Controls" cost a third of
+            the panel's 120 px. */}
+        {controlsMin ? (
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setControlsMin(false)}
+              title={t('arExpand')}
+              aria-label={t('arExpand')}
+              aria-expanded="false"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-gray-800 text-sm text-white hover:bg-gray-700">
+              ▴
+            </button>
+            {startStopButton('flex-1')}
+          </div>
+        ) : (
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-medium uppercase tracking-wider text-cyan-300">{t('arControls')}</span>
           <button
-            onClick={() => setControlsMin((m) => !m)}
-            title={controlsMin ? t('arExpand') : t('arMinimize')}
-            className="rounded-lg border border-white/10 bg-gray-800 px-3 py-1.5 text-sm text-white hover:bg-gray-700">
-            {controlsMin ? '▴' : '▾'}
+            onClick={() => setControlsMin(true)}
+            title={t('arMinimize')}
+            aria-label={t('arMinimize')}
+            aria-expanded="true"
+            className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-gray-800 text-sm text-white hover:bg-gray-700">
+            ▾
           </button>
         </div>
+        )}
 
         {!controlsMin && (
           <>
@@ -473,15 +516,9 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
 
             {arActive && <p className="mt-2 text-xs text-gray-400">{t('pseudoArDriftHint')}</p>}
             {error && <p className="mt-3 text-xs text-red-400">{error}</p>}
+            {startStopButton('mt-3 w-full')}
           </>
         )}
-
-        <button
-          onClick={arActive ? stopPseudoAr : startPseudoAr}
-          disabled={starting || !cameraSupported}
-          className="mt-3 w-full min-h-12 rounded-xl bg-cyan-700 hover:bg-cyan-600 active:bg-cyan-800 px-4 py-3 text-sm font-semibold text-white transition-colors disabled:opacity-60">
-          {starting ? '...' : arActive ? t('pseudoArStop') : t('pseudoArStart')}
-        </button>
       </div>
     </div>
   );

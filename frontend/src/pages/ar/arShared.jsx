@@ -320,7 +320,8 @@ function languageName(lang) {
 }
 
 // `container`: where the settings panel goes — see PlayerSettings.
-export function StoryOverlay({ story, storyId, compact = false, onStart, container }) {
+// `bare`: the site's bar is hidden (AR running), so the controls go to the top.
+export function StoryOverlay({ story, storyId, compact = false, bare = false, onStart, container }) {
   const { t } = useTranslation();
   if (!storyId || !story.story) return null;
 
@@ -367,22 +368,30 @@ export function StoryOverlay({ story, storyId, compact = false, onStart, contain
   }
 
   return (
-    <div className={`pointer-events-auto ${compact ? 'absolute top-16 left-3 right-3 z-25' : ''} rounded-xl border border-white/10 bg-gray-900/80 px-3 py-2.5 backdrop-blur-sm`}>
+    <div className={`pointer-events-auto ${compact ? `absolute ${bare ? 'top-3' : 'top-16'} left-3 right-3 z-25` : ''} rounded-xl border border-white/10 bg-gray-900/80 px-3 py-2.5 backdrop-blur-sm`}>
       <RecordingNotice storyId={storyId} className="mb-2 rounded-lg" />
-      <SceneSteps playback={story} className="passos-ar" />
+      {/* Over the camera, only the marks: the pictures and "Scene 1 of 4" were
+          a row of their own, about half of this panel's 120 px. The count
+          moves beside the buttons; the marks still say it to a screen reader. */}
+      <SceneSteps playback={story} slim={compact} className={compact ? 'passos-ar-finos' : 'passos-ar'} />
       <div className="flex items-center gap-2">
+        {compact && (
+          <span aria-hidden="true" className="shrink-0 px-1 text-sm font-semibold tabular-nums text-white">
+            {story.index + 1}/{story.scenes.length}
+          </span>
+        )}
         {/* Deciding takes the transport's place: below it, it would cover the face. */}
         {story.isWaiting && !story.transitionNote ? <PlayerPrompt playback={story} inRow className="flex-1" /> : <>
         <button onClick={story.prev} aria-label={t('viewerPrev')} disabled={story.index === 0}
-          className="flex-1 py-1.5 flex items-center justify-center rounded-lg bg-gray-700 hover:bg-gray-600 text-xs text-white disabled:opacity-40">
+          className={`flex-1 ${compact ? 'min-h-11' : 'py-1.5'} flex items-center justify-center rounded-lg bg-gray-700 hover:bg-gray-600 text-xs text-white disabled:opacity-40`}>
           <Icon name="skip-back" className="w-4 h-4" />
         </button>
         <button onClick={story.togglePlay} aria-label={story.isPlaying ? t('pause') : t('play')}
-          className="flex-1 py-1.5 flex items-center justify-center rounded-lg bg-cyan-700 hover:bg-cyan-600 text-xs text-white font-semibold">
+          className={`flex-1 ${compact ? 'min-h-11' : 'py-1.5'} flex items-center justify-center rounded-lg bg-cyan-700 hover:bg-cyan-600 text-xs text-white font-semibold`}>
           <Icon name={story.isPlaying ? 'pause' : 'play'} className="w-4 h-4" />
         </button>
         <button onClick={story.next} aria-label={t('viewerNext')} disabled={story.index >= story.scenes.length - 1}
-          className="flex-1 py-1.5 flex items-center justify-center rounded-lg bg-gray-700 hover:bg-gray-600 text-xs text-white disabled:opacity-40">
+          className={`flex-1 ${compact ? 'min-h-11' : 'py-1.5'} flex items-center justify-center rounded-lg bg-gray-700 hover:bg-gray-600 text-xs text-white disabled:opacity-40`}>
           <Icon name="skip-forward" className="w-4 h-4" />
         </button>
         </>}

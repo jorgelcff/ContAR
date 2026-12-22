@@ -1172,6 +1172,7 @@ const en = {
   accountGroupsWarning_one: "You own a group where other mediators work. Pass it on first, or it is closed along with your account:",
   accountGroupsWarning_other: "You own {{count}} groups where other mediators work. Pass them on first, or they are closed along with your account:",
   accountGroupsClose: "Close them and erase what they hold about the children.",
+  storyRemoveInGroup: "Take out on the group's page",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2331,6 +2332,7 @@ const pt = {
   accountGroupsWarning_one: "Você é dono de um grupo em que outros mediadores trabalham. Passe-o adiante antes, ou ele será encerrado com a sua conta:",
   accountGroupsWarning_other: "Você é dono de {{count}} grupos em que outros mediadores trabalham. Passe-os adiante antes, ou eles serão encerrados com a sua conta:",
   accountGroupsClose: "Encerrar e apagar o que eles guardam das crianças.",
+  storyRemoveInGroup: "Tirar na página do grupo",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -3386,6 +3388,7 @@ const es = {
   accountGroupsWarning_one: "Eres dueño de un grupo donde trabajan otros mediadores. Pásalo antes, o se cerrará con tu cuenta:",
   accountGroupsWarning_other: "Eres dueño de {{count}} grupos donde trabajan otros mediadores. Pásalos antes, o se cerrarán con tu cuenta:",
   accountGroupsClose: "Cerrarlos y borrar lo que guardan de los participantes.",
+  storyRemoveInGroup: "Quitar en la página del grupo",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -4441,6 +4444,7 @@ const fr = {
   accountGroupsWarning_one: "Vous possédez un groupe où travaillent d'autres médiateurs. Transmettez-le d'abord, sinon il sera fermé avec votre compte :",
   accountGroupsWarning_other: "Vous possédez {{count}} groupes où travaillent d'autres médiateurs. Transmettez-les d'abord, sinon ils seront fermés avec votre compte :",
   accountGroupsClose: "Les fermer et effacer ce qu'ils contiennent sur les enfants.",
+  storyRemoveInGroup: "Retirer sur la page du groupe",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

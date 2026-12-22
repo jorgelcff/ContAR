@@ -48,7 +48,7 @@ export default function ChildPage() {
           {mayChange && <Profile settings={data.settings} onSave={async (next) => { await api.saveSettings(next); await load(); }} />}
           {active && (
             <Stories
-              title={t('childStories')} hint={t('childStoriesHint')} stories={data.stories} fromGroup={data.groupStories} canAssign={mayChange}
+              title={t('childStories')} hint={t('childStoriesHint')} stories={data.stories} fromGroup={data.groupStories} groupPath={`/groups/${groupId}`} canAssign={mayChange}
               onAssign={async (id) => { await api.assign(id); await load(); }} onUnassign={async (id) => { await api.unassign(id); await load(); }}
             />
           )}

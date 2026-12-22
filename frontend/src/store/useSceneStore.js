@@ -1,3 +1,4 @@
+import { newId } from '../utils/newId';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
@@ -171,7 +172,7 @@ const createStorySlice = (set, get) => ({
 
   addTimelineBlock: (block) => set((state) => {
     const newBlock = {
-      id: crypto.randomUUID(),
+      id: newId(),
       type: block.type || 'action',
       startSec: block.startSec ?? 0,
       endSec: block.endSec ?? 2,

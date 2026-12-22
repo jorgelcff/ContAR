@@ -1,4 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
+import { newId } from '../utils/newId';
 import React, { createContext, useCallback, useContext, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -76,7 +77,7 @@ export function ToastProvider({ children }) {
   }, []);
 
   const addToast = useCallback((message, type = 'info', duration = 3500) => {
-    const id = crypto.randomUUID();
+    const id = newId();
     setToasts((prev) => [...prev, { id, message, type, duration }]);
     setTimeout(() => removeToast(id), duration);
   }, [removeToast]);

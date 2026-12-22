@@ -1,3 +1,4 @@
+import { newId } from '../utils/newId';
 import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import ErrorBoundary from '../components/ui/ErrorBoundary';
 import { normalizeAdvanceOn } from '../utils/sceneAdvance';
@@ -694,7 +695,7 @@ export default function EditorPage() {
       //    story): step 1's logic above already adds a scene correctly (only
       //    once it has real, saved content), and this new blank scene will
       //    go through that same path the next time this button is clicked.
-      const newSceneId = crypto.randomUUID();
+      const newSceneId = newId();
       // Chaining scenes within a story keeps the narrator — only the narration
       // for the finished scene is cleared.
       store.resetSceneForNew({ keepCharacter: true });

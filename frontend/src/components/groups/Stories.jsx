@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { listStories } from '../../api/sceneApi';
 import { stripEmojis } from '../../utils/text';
@@ -47,7 +48,8 @@ function AssignForm({ already, onAssign, onClose }) {
 }
 
 /** The stories of a group or of one child, and choosing them. */
-export default function Stories({ title, hint, stories, fromGroup = [], canAssign, onAssign, onUnassign }) {
+/** @param groupPath  where the group's own are taken out, for a child's page. */
+export default function Stories({ title, hint, stories, fromGroup = [], groupPath, canAssign, onAssign, onUnassign }) {
   const { t } = useTranslation();
   const id = useId();
   const [adding, setAdding] = useState(false);
@@ -59,6 +61,12 @@ export default function Stories({ title, hint, stories, fromGroup = [], canAssig
         <span className={story.available ? '' : 'text-gray-400'}>
           {name}{!own && <span className="text-sm text-gray-400"> · {t('storyOfGroup')}</span>}
         </span>
+        {/* Not taken out here: it would be out for every child. A row with no button read as broken. */}
+        {!own && groupPath && (
+          <Link to={groupPath} className="inline-flex min-h-11 items-center text-sm font-medium text-cyan-300 underline-offset-4 hover:underline">
+            {t('storyRemoveInGroup')}
+          </Link>
+        )}
         {own && (
           <button type="button" disabled={busy} onClick={() => run(() => onUnassign(story.storyId))} aria-label={t('storyRemoveNamed', { story: name })} className={ACTION}>
             {t('storyRemove')}

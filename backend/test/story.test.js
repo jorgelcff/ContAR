@@ -45,6 +45,19 @@ describe('POST /api/story', () => {
   });
 });
 
+describe('POST /api/story with an id that is someone else\'s', () => {
+  it('answers as for an unknown story, and leaves theirs alone', async () => {
+    const [owner, other] = [await createAuthedUser(), await createAuthedUser()];
+    const { storyId } = (await request(app).post('/api/story').set('Authorization', owner.authHeader)
+      .send({ ...sampleStory, metadata: { title: 'Dono' } })).body;
+    const res = await request(app).post('/api/story').set('Authorization', other.authHeader)
+      .send({ ...sampleStory, storyId, metadata: { title: 'Outro' } });
+    expect([res.status, res.body]).toEqual([404, { error: 'Story not found' }]);
+    const mine = await request(app).get(`/api/story/${storyId}`).set('Authorization', owner.authHeader);
+    expect(mine.body.metadata.title).toBe('Dono');
+  });
+});
+
 describe('GET /api/story/:id (private)', () => {
   it("rejects fetching another user's story", async () => {
     const owner = await createAuthedUser();

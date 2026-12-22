@@ -115,4 +115,43 @@ test.describe('When a save does not land', () => {
     await page.locator('[data-tour="tab-cena"]').click();
     await expect(page.getByPlaceholder('Minha Cena').first()).toHaveValue('Depois');
   });
+
+  test('a second tab on the same scene saves nothing on opening, and the first keeps saving', async ({ context, request }) => {
+    test.setTimeout(90_000);
+    const user = await registerUser(request);
+    const headers = { Authorization: `Bearer ${user.token}` };
+    const { sceneId } = await (await request.post(`${API_BASE}/api/scene`, {
+      headers, data: { metadata: { title: 'Base' }, content: { narrative: { text: 'Oi' } } },
+    })).json();
+    await context.addInitScript((token) => {
+      localStorage.setItem('auth:token', token);
+      localStorage.setItem('avaturn:onboarding:done', '1');
+      localStorage.setItem('contar:tour-done', '1');
+    }, user.token);
+    const title = (page) => page.getByPlaceholder(/Minha Cena|My Scene/).first();
+    const open = async () => {
+      const page = await context.newPage();
+      await page.goto(`/editor?sceneId=${sceneId}`);
+      await page.locator('[data-tour="tab-cena"]').click();
+      await expect(title(page)).toHaveValue(/./);
+      return page;
+    };
+    const first = await open();
+    await title(first).fill('Uma aba editada');
+    const saved = async () => (await (await request.get(`${API_BASE}/api/scene/${sceneId}`, { headers })).json());
+    await expect.poll(async () => (await saved()).metadata.title, { timeout: 20_000 }).toBe('Uma aba editada');
+    const before = (await saved()).updatedAt;
+
+    const second = await open();
+    const posts = [];
+    second.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/api/scene')) posts.push(r.postData()); });
+    // Past the autosave's five seconds, and past a reload of the page by React.
+    await second.waitForTimeout(8000);
+    expect(posts).toEqual([]);
+    expect((await saved()).updatedAt).toBe(before);
+
+    await title(first).fill('A primeira de novo');
+    await expect.poll(async () => (await saved()).metadata.title, { timeout: 20_000 }).toBe('A primeira de novo');
+    await expect(first.getByRole('button', { name: /Recarregar|Reload/ })).toHaveCount(0);
+  });
 });

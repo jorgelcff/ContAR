@@ -1175,6 +1175,8 @@ const en = {
   storyRemoveInGroup: "Take out on the group's page",
   epConflictReload: "Reload",
   epConflictLoses: "What you changed here since then will be lost.",
+  epLoadingScene: "Loading scene…",
+  epPreparingStage: "Preparing the 3D stage…",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2337,6 +2339,8 @@ const pt = {
   storyRemoveInGroup: "Tirar na página do grupo",
   epConflictReload: "Recarregar",
   epConflictLoses: "O que você mudou aqui desde então será perdido.",
+  epLoadingScene: "Carregando cena…",
+  epPreparingStage: "Preparando o palco 3D…",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -3395,6 +3399,8 @@ const es = {
   storyRemoveInGroup: "Quitar en la página del grupo",
   epConflictReload: "Recargar",
   epConflictLoses: "Lo que cambiaste aquí desde entonces se perderá.",
+  epLoadingScene: "Cargando escena…",
+  epPreparingStage: "Preparando el escenario 3D…",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -4453,6 +4459,8 @@ const fr = {
   storyRemoveInGroup: "Retirer sur la page du groupe",
   epConflictReload: "Recharger",
   epConflictLoses: "Ce que vous avez modifié ici depuis sera perdu.",
+  epLoadingScene: "Chargement de la scène…",
+  epPreparingStage: "Préparation de la scène 3D…",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

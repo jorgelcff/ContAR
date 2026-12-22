@@ -225,6 +225,10 @@ export default function EditorPage() {
   // can tell us if another tab saved in the meantime instead of us quietly
   // overwriting it. Cleared on load; refreshed after each successful save.
   const baseUpdatedAtRef = useRef(null);
+  // True from asking the server for the scene in the address until it answers.
+  const waitingForSceneRef = useRef(false);
+  // Bumped when it answers, so the autosave looks again with the scene in place.
+  const [sceneReady, setSceneReady] = useState(0);
   // Set once a conflict is reported — autosave stops rather than fighting the
   // other tab and burying the user in toasts.
   const [saveConflict, setSaveConflict] = useState(false);
@@ -234,6 +238,18 @@ export default function EditorPage() {
     // five seconds, and an "unsaved" badge nagging about work that was never
     // going to be kept.
     if (isGuest) return;
+    // Not before the scene the address names has arrived. Until then what is
+    // on screen is the persisted store, which every tab shares and may hold
+    // another tab's state, and there is no version to send: a save with none
+    // passes the server's conflict check. Measured: a second tab opened on a
+    // scene posted it with baseUpdatedAt null, unasked, and both tabs then got
+    // 409 on every edit. (In development React remounts on opening, and the
+    // flush on leaving sent it at once; elsewhere a slow server did the same.)
+    const urlSceneId = searchParams.get('sceneId') || '';
+    if (urlSceneId && (loadedSceneIdRef.current !== urlSceneId || waitingForSceneRef.current)) {
+      pendingPayloadRef.current = null;
+      return;
+    }
     // Only autosave when there is meaningful content to preserve
     const hasContent = Boolean(avatarUrl || speechText || sceneTitle);
     if (!hasContent) {
@@ -316,7 +332,7 @@ export default function EditorPage() {
     autosaveTimerRef.current = setTimeout(() => attempt(0), 5000);
     return () => clearTimeout(autosaveTimerRef.current);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [avatarUrl, speechText, sceneTitle, posePreset, transform, timelineBlocks, currentSceneId, narrativeAudioUrl, textDisplayMode, animSpeed, animLoopOnce, vrmExpression, vrmaUrl, saveConflict]);
+  }, [avatarUrl, speechText, sceneTitle, posePreset, transform, timelineBlocks, currentSceneId, narrativeAudioUrl, textDisplayMode, animSpeed, animLoopOnce, vrmExpression, vrmaUrl, saveConflict, searchParams, sceneReady]);
 
   // Flush a still-pending autosave when leaving the editor (e.g. clicking
   // "Minhas cenas" right after a change), so edits made within the 3s
@@ -370,6 +386,7 @@ export default function EditorPage() {
     // to base a save on until the fetch below returns one.
     setSaveConflict(false);
     baseUpdatedAtRef.current = null;
+    waitingForSceneRef.current = true;
 
     // Stop and clear any audio/viseme timeline left over from the previous
     // scene — otherwise its generated narration keeps playing/lip-syncing
@@ -532,7 +549,11 @@ export default function EditorPage() {
           9000,
         );
       })
-      .finally(() => setSceneLoading(false));
+      .finally(() => {
+        waitingForSceneRef.current = false;
+        setSceneReady((n) => n + 1);
+        setSceneLoading(false);
+      });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
@@ -948,15 +969,15 @@ export default function EditorPage() {
             {sceneLoading && (
               <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-gray-900/90 gap-3">
                 <div className="h-10 w-10 animate-spin rounded-full border-4 border-cyan-400 border-t-transparent" />
-                <p className="text-sm text-cyan-200 font-medium">Carregando cena…</p>
+                <p className="text-sm text-cyan-200 font-medium">{t('epLoadingScene')}</p>
               </div>
             )}
             <Suspense fallback={
               <div className="flex h-full items-center justify-center bg-gray-900">
                 <div className="flex flex-col items-center gap-4">
                   <div className="h-12 w-12 animate-spin rounded-full border-4 border-cyan-400 border-t-transparent" />
-                  <p className="text-sm text-cyan-200 font-medium">Preparando o palco 3D...</p>
-                  <p className="text-xs text-gray-500">Isso pode levar alguns segundos</p>
+                  <p className="text-sm text-cyan-200 font-medium">{t('epPreparingStage')}</p>
+                  <p className="text-xs text-gray-400">{t('avaturnLoadingHint')}</p>
                 </div>
               </div>
             }>

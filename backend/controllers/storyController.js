@@ -85,6 +85,10 @@ async function saveStory(req, res) {
 
     return res.json({ storyId: story.storyId, sceneCount: story.scenes.length });
   } catch (err) {
+    // The id is someone else's: the upsert, looking for this account's, tried
+    // to insert a second one and hit the unique index. A 500 said the story
+    // exists, where an unknown id answers otherwise.
+    if (err?.code === 11000) return res.status(404).json({ error: 'Story not found' });
     console.error('saveStory error:', err);
     return res.status(500).json({ error: 'Failed to save story' });
   }

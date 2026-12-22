@@ -1173,6 +1173,8 @@ const en = {
   accountGroupsWarning_other: "You own {{count}} groups where other mediators work. Pass them on first, or they are closed along with your account:",
   accountGroupsClose: "Close them and erase what they hold about the children.",
   storyRemoveInGroup: "Take out on the group's page",
+  epConflictReload: "Reload",
+  epConflictLoses: "What you changed here since then will be lost.",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2333,6 +2335,8 @@ const pt = {
   accountGroupsWarning_other: "Você é dono de {{count}} grupos em que outros mediadores trabalham. Passe-os adiante antes, ou eles serão encerrados com a sua conta:",
   accountGroupsClose: "Encerrar e apagar o que eles guardam das crianças.",
   storyRemoveInGroup: "Tirar na página do grupo",
+  epConflictReload: "Recarregar",
+  epConflictLoses: "O que você mudou aqui desde então será perdido.",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -3389,6 +3393,8 @@ const es = {
   accountGroupsWarning_other: "Eres dueño de {{count}} grupos donde trabajan otros mediadores. Pásalos antes, o se cerrarán con tu cuenta:",
   accountGroupsClose: "Cerrarlos y borrar lo que guardan de los participantes.",
   storyRemoveInGroup: "Quitar en la página del grupo",
+  epConflictReload: "Recargar",
+  epConflictLoses: "Lo que cambiaste aquí desde entonces se perderá.",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -4445,6 +4451,8 @@ const fr = {
   accountGroupsWarning_other: "Vous possédez {{count}} groupes où travaillent d'autres médiateurs. Transmettez-les d'abord, sinon ils seront fermés avec votre compte :",
   accountGroupsClose: "Les fermer et effacer ce qu'ils contiennent sur les enfants.",
   storyRemoveInGroup: "Retirer sur la page du groupe",
+  epConflictReload: "Recharger",
+  epConflictLoses: "Ce que vous avez modifié ici depuis sera perdu.",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

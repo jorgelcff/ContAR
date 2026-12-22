@@ -23,6 +23,7 @@ import { useSceneStore, hadLocalAvatarOnInit } from '../store/useSceneStore';
 import useAudio from '../hooks/useAudio';
 import { useToast } from '../context/ToastContext';
 import { getScene, getStory, saveScene, saveStory, publishStory, uploadAudio, saveSceneCover } from '../api/sceneApi';
+import { postKeepingAlive } from '../api/sessionsApi';
 
 const SceneCanvas = lazy(() => import('../components/3d/SceneCanvas'));
 
@@ -320,6 +321,22 @@ export default function EditorPage() {
   // Flush a still-pending autosave when leaving the editor (e.g. clicking
   // "Minhas cenas" right after a change), so edits made within the 3s
   // debounce window aren't silently dropped.
+  // Reloading or closing the tab unmounts nothing, so the flush below never ran
+  // there: a change made in the last five seconds was lost (measured: an avatar
+  // chosen two seconds before a reload, and no scene on the server at all). The
+  // draft is what the editor already brings back on opening the scene, while the
+  // server has nothing newer; the request is for a tab that is not coming back.
+  useEffect(() => {
+    const leave = () => {
+      const payload = pendingPayloadRef.current;
+      if (!payload) return;
+      rememberDraft(payload);
+      postKeepingAlive('/scene', { ...payload, baseUpdatedAt: baseUpdatedAtRef.current }).catch(() => {});
+    };
+    window.addEventListener('pagehide', leave);
+    return () => window.removeEventListener('pagehide', leave);
+  }, []);
+
   useEffect(() => () => {
     if (pendingPayloadRef.current) {
       // Sent with the base version like every other save. There is no component
@@ -675,7 +692,15 @@ export default function EditorPage() {
             store.addStoryScene(savedId);
             store.setSceneTitlesById({ [savedId]: store.sceneTitle?.trim() || '' });
           }
-        } catch {
+        } catch (err) {
+          // Changed in another tab since this one loaded it: no retry and no
+          // connection will help, and saying "check your connection" sent the
+          // author pressing the button again against the same refusal.
+          if (err?.response?.status === 409) {
+            setSaveConflict(true);
+            addToast(t('epSaveConflict'), 'warning', 12000);
+            return;
+          }
           // Do NOT fall through to the reset below. The reset is what makes a
           // failed save destructive: the scene never reached the server, and
           // clearing the editor is what takes it off the screen as well. Stop
@@ -840,6 +865,15 @@ export default function EditorPage() {
 
   return (
     <div className="flex flex-col h-dvh bg-gray-900 text-white overflow-hidden">
+      {/* Stays, unlike the toast: once it faded, "unsaved changes" was left with no reason and no way out. */}
+      {saveConflict && (
+        <div role="alert" className="fixed inset-x-0 bottom-4 z-50 mx-auto flex w-[min(40rem,calc(100%-2rem))] flex-wrap items-center gap-3 rounded-xl border border-amber-500 bg-gray-900 p-4 text-sm text-white shadow-xl">
+          <p className="min-w-0 flex-1">{t('epSaveConflict')} <span className="text-gray-300">{t('epConflictLoses')}</span></p>
+          <button type="button" onClick={() => window.location.reload()} className="inline-flex min-h-11 items-center rounded-lg bg-cyan-700 px-4 font-semibold text-white hover:bg-cyan-600">
+            {t('epConflictReload')}
+          </button>
+        </div>
+      )}
       {/* Not for a guest. Someone who just scanned a QR code has ten seconds
           of patience, and an eleven-step tour in front of "change the words
           and hear it" is the friction this mode exists to remove. The banner

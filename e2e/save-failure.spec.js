@@ -1,4 +1,5 @@
 const { test, expect, registerUser } = require('./fixtures');
+const { API_BASE } = require('./config');
 
 // The editor autosaves every few seconds, so what it does when a save does not
 // land decides whether the user loses work. The handling existed but nothing
@@ -62,5 +63,56 @@ test.describe('When a save does not land', () => {
 
     await expect(page.getByText(/outra aba|outro dispositivo/i).first())
       .toBeVisible({ timeout: 25_000 });
+  });
+
+  test('a story update refused for that reason says so, and offers to reload', async ({ page, request }) => {
+    test.setTimeout(60_000);
+    const user = await registerUser(request);
+    await page.addInitScript((token) => {
+      localStorage.setItem('auth:token', token);
+      localStorage.setItem('avaturn:onboarding:done', '1');
+      localStorage.setItem('contar:tour-done', '1');
+    }, user.token);
+    await page.route('**/api/scene', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      return route.fulfill({ status: 409, contentType: 'application/json', body: '{"error":"changed"}' });
+    });
+    await page.goto('/editor');
+    await page.locator('[data-tour="tab-cena"]').click();
+    await page.getByPlaceholder('Minha Cena').first().fill('Duas abas');
+    // Before the autosave, so the button is what meets the refusal.
+    await page.getByRole('button', { name: 'Concluir cena e adicionar à história' }).first().click();
+    const alert = page.getByRole('alert').filter({ hasText: 'outra aba' }).filter({ has: page.getByRole('button', { name: 'Recarregar' }) });
+    await expect(alert).toBeVisible();
+    await expect(page.getByText(/Confira a conexão/i)).toHaveCount(0);
+    // Still there once the toasts have gone.
+    await page.waitForTimeout(13_000);
+    await expect(alert.getByRole('button', { name: 'Recarregar' })).toBeVisible();
+  });
+
+  test('a change made just before a reload is not lost', async ({ page, request }) => {
+    test.setTimeout(60_000);
+    const user = await registerUser(request);
+    const headers = { Authorization: `Bearer ${user.token}` };
+    const { sceneId } = await (await request.post(`${API_BASE}/api/scene`, {
+      headers, data: { metadata: { title: 'Antes' }, content: { narrative: { text: 'Oi' } } },
+    })).json();
+    await page.addInitScript((token) => {
+      localStorage.setItem('auth:token', token);
+      localStorage.setItem('avaturn:onboarding:done', '1');
+      localStorage.setItem('contar:tour-done', '1');
+    }, user.token);
+    await page.goto(`/editor?sceneId=${sceneId}`);
+    await page.locator('[data-tour="tab-cena"]').click();
+    const title = page.getByPlaceholder('Minha Cena').first();
+    await expect(title).toHaveValue('Antes');
+    await title.fill('Depois');
+    // Well inside the five seconds the autosave waits.
+    await page.waitForTimeout(500);
+    await page.reload();
+    const saved = async () => (await (await request.get(`${API_BASE}/api/scene/${sceneId}`, { headers })).json()).metadata.title;
+    await expect.poll(saved, { timeout: 20_000 }).toBe('Depois');
+    await page.locator('[data-tour="tab-cena"]').click();
+    await expect(page.getByPlaceholder('Minha Cena').first()).toHaveValue('Depois');
   });
 });

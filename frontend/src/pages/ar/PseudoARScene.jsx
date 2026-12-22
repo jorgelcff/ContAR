@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import * as THREE from 'three';
 import Header from '../../components/ui/Header';
+import SpeechBubble from '../../components/3d/SpeechBubble';
 import Icon from '../../components/ui/Icon';
 import { useDeviceOrientation } from '../../hooks/useDeviceOrientation';
 import { createNarrationMouth } from '../../utils/narrationMouth';
@@ -34,6 +35,19 @@ const EMPTY_SENTENCE_TIMELINE = [];
 // WebXR session required — works on iOS Safari and Android Chrome alike.
 import { enterFullscreen, exitFullscreen } from '../../utils/fullscreen';
 
+// Height of an element as it changes, for what has to stay clear of it.
+function useHeight() {
+  const [height, setHeight] = useState(0);
+  const ref = useCallback((node) => {
+    if (!node) return undefined;
+    const observer = new ResizeObserver(() => setHeight(node.offsetHeight));
+    observer.observe(node);
+    setHeight(node.offsetHeight);
+    return () => { observer.disconnect(); setHeight(0); };
+  }, []);
+  return [ref, height];
+}
+
 export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, language = '', narrativeAudioUrl, narrativeText, narrativeIsFallback, posePreset, displayMode, onBack }) {
   const { t } = useTranslation();
   const containerRef = useRef(null);
@@ -63,6 +77,10 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [controlsMin, setControlsMin] = useState(false);
+  // Camera and renderer, for the bubble that follows the narrator's head.
+  const [stage, setStage] = useState(null);
+  const [panelRef, panelHeight] = useHeight();
+  const [storyBarRef, storyBarHeight] = useHeight();
   const scaleLabel = `${Math.round(scale * 100)}%`;
   const [speechPlaying, setSpeechPlaying] = useState(false);
   // The avatar is in front of the camera once the camera is running and the
@@ -154,8 +172,9 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
     // In the tap, like the motion permission below: full screen needs one.
     // Hides the address bar where the browser allows it (Android).
     enterFullscreen();
-    // A story brings its own controls; the panel would cover the narrator.
-    if (storyId) setControlsMin(true);
+    // Open, the panel covered the narrator's body (244 px of 560 on a small
+    // phone); what is needed while watching is in the minimized row.
+    setControlsMin(true);
     // iOS 13+: requestPermission() MUST be called synchronously inside the tap,
     // before any await. Awaiting getUserMedia first consumes the user gesture,
     // so the motion prompt never appears and the gyroscope stays dead — which
@@ -236,6 +255,7 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
     renderer.setClearColor(0x000000, 0);
     rendererRef.current = renderer;
     container.appendChild(renderer.domElement);
+    setStage({ camera, renderer });
 
     const ambient = new THREE.HemisphereLight(0xffffff, 0x333344, 1.4);
     scene.add(ambient);
@@ -299,6 +319,7 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
       rendererRef.current = null;
       modelRootRef.current = null;
       loaderRef.current = null;
+      setStage(null);
     };
   }, [t]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -423,6 +444,7 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
         storyId={storyId}
         compact
         bare={arActive}
+        barRef={storyBarRef}
         onStart={(inLanguage) => {
           story.start({ inLanguage });
           startPseudoAr();
@@ -430,10 +452,27 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
       />
 
       {/* Narration text overlay (subtitle / bubble / none) */}
-      {arActive && <ARNarration mode={effectiveDisplayMode} text={narrationText} />}
+      {/* The bubble at the head, as in the viewer. It used to sit at a fixed
+          height, 192 px above the bottom edge: on a phone that is the middle
+          of the body, and wherever the narrator stood. */}
+      {arActive && (effectiveDisplayMode === 'bubble' && stage ? (
+        <SpeechBubble
+          text={narrationText}
+          avatarRef={modelRootRef}
+          camera={stage.camera}
+          renderer={stage.renderer}
+          headroom={storyBarHeight ? storyBarHeight + 12 : 0}
+          insideTop={storyBarHeight ? storyBarHeight + 12 : 0}
+          insideBottom={panelHeight + 28}
+        />
+      ) : (
+        <ARNarration mode={effectiveDisplayMode} text={narrationText} />
+      ))}
 
       {/* Status panel (only shown when no story or story not started) */}
-      {(!storyId || !story.hasStarted) && (
+      {/* Before the AR, or while something is wrong. Once it ran it stayed over
+          the narrator's face repeating the panel's own hint. */}
+      {(!storyId || !story.hasStarted) && (!arActive || loadingModel || error) && (
         <div className="absolute left-4 right-4 top-16 z-20 max-w-xs rounded-xl border border-white/10 bg-black/70 p-4 backdrop-blur-sm">
           <p className="text-xs uppercase tracking-[0.2em] text-cyan-300">{t('arTitle')}</p>
           <p className="mt-2 text-sm text-gray-200">{status || t('pseudoArStatusReady')}</p>
@@ -450,7 +489,7 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
         </div>
       )}
 
-      <div className={`absolute z-30 rounded-2xl border border-white/10 bg-black/80 backdrop-blur-sm md:left-1/2 md:right-auto md:w-130 md:-translate-x-1/2 ${controlsMin ? 'bottom-3 left-3 right-3 p-2' : 'bottom-4 left-4 right-4 p-3'}`}>
+      <div ref={panelRef} className={`absolute z-30 rounded-2xl border border-white/10 bg-black/80 backdrop-blur-sm md:left-1/2 md:right-auto md:w-130 md:-translate-x-1/2 ${controlsMin ? 'bottom-3 left-3 right-3 p-2' : 'bottom-4 left-4 right-4 p-3'}`}>
         {/* Minimized it is one row, the toggle beside the button that ends
             the AR: a row of its own for the word "Controls" cost a third of
             the panel's 120 px. */}
@@ -462,8 +501,28 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
               aria-label={t('arExpand')}
               aria-expanded="false"
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-gray-800 text-sm text-white hover:bg-gray-700">
-              ▴
+              <Icon name="chevron-up" className="h-5 w-5" />
             </button>
+            {/* A scene without a story has no other way to play its narration
+                or to bring the narrator back once it drifts. */}
+            {!storyId && narrativeAudioUrl && (
+              <button
+                onClick={toggleSpeech}
+                aria-label={t(speechPlaying ? 'pauseNarration' : 'playNarration')}
+                title={t(speechPlaying ? 'pauseNarration' : 'playNarration')}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-white hover:bg-emerald-600">
+                <Icon name={speechPlaying ? 'pause' : 'play'} className="h-5 w-5" />
+              </button>
+            )}
+            {arActive && (
+              <button
+                onClick={resetPosition}
+                aria-label={t('pseudoArResetPosition')}
+                title={t('pseudoArResetPosition')}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-gray-800 text-white hover:bg-gray-700">
+                <Icon name="target" className="h-5 w-5" />
+              </button>
+            )}
             {startStopButton('flex-1')}
           </div>
         ) : (
@@ -475,7 +534,7 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
             aria-label={t('arMinimize')}
             aria-expanded="true"
             className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-gray-800 text-sm text-white hover:bg-gray-700">
-            ▾
+            <Icon name="chevron-down" className="h-5 w-5" />
           </button>
         </div>
         )}

@@ -321,7 +321,7 @@ function languageName(lang) {
 
 // `container`: where the settings panel goes — see PlayerSettings.
 // `bare`: the site's bar is hidden (AR running), so the controls go to the top.
-export function StoryOverlay({ story, storyId, compact = false, bare = false, onStart, container }) {
+export function StoryOverlay({ story, storyId, compact = false, bare = false, barRef, onStart, container }) {
   const { t } = useTranslation();
   if (!storyId || !story.story) return null;
 
@@ -368,7 +368,7 @@ export function StoryOverlay({ story, storyId, compact = false, bare = false, on
   }
 
   return (
-    <div className={`pointer-events-auto ${compact ? `absolute ${bare ? 'top-3' : 'top-16'} left-3 right-3 z-25` : ''} rounded-xl border border-white/10 bg-gray-900/80 px-3 py-2.5 backdrop-blur-sm`}>
+    <div ref={barRef} className={`pointer-events-auto ${compact ? `absolute ${bare ? 'top-3' : 'top-16'} left-3 right-3 z-25` : ''} rounded-xl border border-white/10 bg-gray-900/80 px-3 py-2.5 backdrop-blur-sm`}>
       <RecordingNotice storyId={storyId} className="mb-2 rounded-lg" />
       {/* Over the camera, only the marks: the pictures and "Scene 1 of 4" were
           a row of their own, about half of this panel's 120 px. The count

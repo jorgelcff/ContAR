@@ -12,8 +12,13 @@ import * as THREE from 'three';
  *   camera     – THREE.Camera
  *   renderer   – THREE.WebGLRenderer (used for canvas dimensions)
  *   headroom   – pixels at the top of the canvas that something else covers
+ *   insideTop, insideBottom – pixels covered at the top and bottom, to keep
+ *                the bubble on screen between them even when the head is not
+ *                (AR: the phone turns, and the narrator leaves the frame or
+ *                goes behind it; the words should not leave with it). Off
+ *                when not given, as in the viewer, where the head is framed.
  */
-export default function SpeechBubble({ text, avatarRef, camera, renderer, headroom = 0 }) {
+export default function SpeechBubble({ text, avatarRef, camera, renderer, headroom = 0, insideTop, insideBottom }) {
   const [pos, setPos] = useState(null);
 
   useEffect(() => {
@@ -38,20 +43,30 @@ export default function SpeechBubble({ text, avatarRef, camera, renderer, headro
       // Project to NDC
       const ndc = headPos.clone().project(camera);
 
-      // Only show if in front of the camera
-      if (ndc.z >= 1) { setPos(null); return; }
-
       const canvas = renderer.domElement;
-      setPos({
-        x: (ndc.x * 0.5 + 0.5) * canvas.clientWidth,
-        y: (-ndc.y * 0.5 + 0.5) * canvas.clientHeight,
-      });
+      const keepInside = insideTop !== undefined && insideBottom !== undefined;
+      // Only show if in front of the camera
+      if (ndc.z >= 1 && !keepInside) { setPos(null); return; }
+
+      let x = (ndc.x * 0.5 + 0.5) * canvas.clientWidth;
+      let y = (-ndc.y * 0.5 + 0.5) * canvas.clientHeight;
+      if (keepInside) {
+        const w = canvas.clientWidth;
+        const h = canvas.clientHeight;
+        // Behind the camera the projection is mirrored: low and centred instead.
+        if (ndc.z >= 1) { x = w / 2; y = h; }
+        const half = Math.min(320, w - 24) / 2;
+        x = Math.min(Math.max(x, half + 12), w - half - 12);
+        // Room for two lines under whatever covers the top.
+        y = Math.min(Math.max(y, insideTop + 72), h - insideBottom);
+      }
+      setPos({ x, y });
     };
 
     update();
     const id = setInterval(update, 50);
     return () => clearInterval(id);
-  }, [text, avatarRef, camera, renderer]);
+  }, [text, avatarRef, camera, renderer, insideTop, insideBottom]);
 
   if (!text || !pos) return null;
 

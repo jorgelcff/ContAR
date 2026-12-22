@@ -483,10 +483,19 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
       }
     }
 
+    // A load that another has replaced must not land. Both used to be added
+    // when they arrived, and only the last got the pose rig: a second avatar
+    // stood beside the first in T-pose (measured in quick AR: 2 models). React
+    // runs this twice in development, and the model changes mid-load in use.
+    let current = true;
     loaderRef.current.load(
       normalizedUrl,
       (gltf) => {
         const model = gltf.scene;
+        if (!current) {
+          disposeObject3D(model);
+          return;
+        }
         model.traverse((node) => {
           if (node.isMesh) {
             node.castShadow = true;
@@ -515,11 +524,13 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
       },
       undefined,
       (err) => {
+        if (!current) return;
         console.error('AR model load failed', err);
         setLoadingModel(false);
         setError(err?.message || 'Failed to load model');
       }
     );
+    return () => { current = false; };
   }, [motionRef, effectiveModelUrl, t]);
 
   // Re-apply the pose when the scene's pose changes without the model changing.

@@ -43,6 +43,40 @@ test.describe('A story with a question', () => {
     return body.storyId;
   }
 
+  test('a recorded session under the new term keeps what was asked and chosen, by ids', async ({ page, request }) => {
+    test.setTimeout(90_000);
+    const user = await registerUser(request);
+    const headers = { Authorization: `Bearer ${user.token}` };
+    const storyId = await publish(request, user.token);
+    await request.post(`${API_BASE}/api/consents`, {
+      headers,
+      data: {
+        guardianName: 'Maria Responsável', relationship: 'mother', conductor: 'Ana, UFPE', contact: 'ana@example.com', method: 'screen',
+        language: 'pt', termVersion: '1.1', acceptsRecording: true, acceptsHealthData: true, guardianChecked: true, childAssent: 'yes',
+      },
+    });
+    await page.addInitScript((token) => localStorage.setItem('auth:token', token), user.token);
+    await page.goto(`/stories/${storyId}/sessions`);
+    await page.getByRole('button', { name: 'Iniciar sessão' }).click();
+    await page.getByRole('button', { name: 'Começar', exact: true }).click();
+
+    const question = page.getByRole('group', { name: 'Para onde vamos?' });
+    await question.locator('.escolha-cartao', { hasText: 'Parque' }).click({ timeout: 20000 });
+    await expect(page.getByText('A sessão registrada terminou.')).toBeVisible({ timeout: 40_000 });
+
+    const exported = await (await request.get(`${API_BASE}/api/sessions/export?storyId=${storyId}`, { headers })).json();
+    const told = exported.sessions[0].events.filter((e) => e.type !== 'settings').map((e) => [e.type, e.node, e.optionId ?? '']);
+    expect(told).toEqual([
+      ['scene_started', 'aaaa', ''],
+      ['scene_completed', 'aaaa', ''],
+      ['interaction_shown', 'aaaa', ''],
+      ['option_chosen', 'aaaa', 'parque'],
+      ['scene_started', 'bbbb', ''],
+      ['scene_completed', 'bbbb', ''],
+      ['story_completed', 'bbbb', ''],
+    ]);
+  });
+
   test('waits for the answer, follows it, and goes back the way it came', async ({ page, request }) => {
     test.setTimeout(90_000);
     const user = await registerUser(request);

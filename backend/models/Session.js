@@ -3,8 +3,15 @@ const mongoose = require('mongoose');
 
 /** Nothing comes after one of these. */
 const FINAL_EVENTS = ['story_completed', 'recording_stopped', 'abandoned'];
+/**
+ * What a child chose or tapped in a story with questions
+ * (docs/historias-interativas.md, section 7). Kept only under a consent that
+ * names it (term 1.1 or 2.1): see Session.recordsChoices.
+ */
+const INTERACTION_EVENTS = ['interaction_shown', 'option_heard', 'option_chosen', 'character_tapped', 'reminded', 'default_used'];
 const EVENT_TYPES = [
   'scene_started', 'scene_completed', 'paused', 'resumed', 'went_back', 'replayed', 'scene_skipped', 'settings',
+  ...INTERACTION_EVENTS,
   ...FINAL_EVENTS,
 ];
 
@@ -14,6 +21,12 @@ const EventSchema = new mongoose.Schema({
   // Seconds since the start, never a time of day.
   t: { type: Number, required: true },
   settings: { type: mongoose.Schema.Types.Mixed, default: undefined },
+  // The scene in the story's graph, which a position cannot say once a story
+  // branches. Ids only: the words of an option can hold a family's names.
+  node: { type: String, default: undefined },
+  optionId: { type: String, default: undefined },
+  kind: { type: String, default: undefined },
+  count: { type: Number, default: undefined },
 }, { _id: false });
 
 /** One child, one story, one sitting — only ever created under an active Consent. */
@@ -52,3 +65,4 @@ SessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 module.exports = mongoose.model('Session', SessionSchema);
 module.exports.EVENT_TYPES = EVENT_TYPES;
 module.exports.FINAL_EVENTS = FINAL_EVENTS;
+module.exports.INTERACTION_EVENTS = INTERACTION_EVENTS;

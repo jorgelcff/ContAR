@@ -132,7 +132,11 @@ export default function usePlayback(storyId, {
   // ── What a recorded session is told ───────────────────────────
   // Nothing, for every visitor who was not asked and did not agree: the
   // recorder ignores it all unless it was armed for this story.
-  const record = (type, settings) => recorder.record(storyId, type, index, settings);
+  // Every event says its scene's node as well as its position: once a story
+  // branches, the position no longer says which scene it was. A scene saved
+  // before node ids has none, and its events go without.
+  const record = (type, data) => recorder.record(storyId, type, index,
+    type === 'settings' ? data : { node: scenes[index]?.nodeId || '', ...data });
 
   // What applied, not "follow calm mode": that is what the session was played with.
   const settings = JSON.stringify({
@@ -228,11 +232,8 @@ export default function usePlayback(storyId, {
       if (isAsking) return undefined;
       if (!isWaiting) record('scene_skipped');
       voice.stop();
-      elapsedRef.current = 0;
-      setProgress(100);
-      setIsPlaying(false);
       setIsWaiting(false);
-      setIsAsking(true);
+      ask();
       return undefined;
     }
     if (!isWaiting) record('scene_skipped');
@@ -254,20 +255,34 @@ export default function usePlayback(storyId, {
     setTrail(trail.slice(0, step + 1));
     return moveTo(trail[step], { push: false });
   };
-  /** The child's answer: an option, or a tap on the character (no option). */
-  const answer = (optionId) => {
+  /** The scene is over; its question is on, and waits. */
+  function ask() {
+    elapsedRef.current = 0;
+    setProgress(100);
+    setIsPlaying(false);
+    setIsAsking(true);
+    record('interaction_shown', { kind: question.kind, count: question.options?.length || 0 });
+  }
+  /**
+   * The child's answer: an option, or a tap on the character (no option).
+   * auto: the author's default option, taken because nobody answered, which
+   * is recorded as that and never as the child's choice.
+   */
+  const answer = (optionId, { auto = false } = {}) => {
     if (!isAsking) return;
+    if (question?.kind === 'tap') record('character_tapped');
+    else record(auto ? 'default_used' : 'option_chosen', { optionId });
     advance(exitFor(optionId));
+  };
+  /** What happened during a question that is not an answer: an option heard, the question asked again. */
+  const note = (type, data) => {
+    if (isAsking && (type === 'option_heard' || type === 'reminded')) record(type, data);
   };
 
   const endScene = () => {
     record('scene_completed');
-    if (question) {
-      elapsedRef.current = 0;
-      setProgress(100);
-      setIsPlaying(false);
-      setIsAsking(true);
-    } else if (manualAdvance || transitionNote) {
+    if (question) ask();
+    else if (manualAdvance || transitionNote) {
       elapsedRef.current = 0;
       setProgress(100);
       setIsPlaying(false);
@@ -446,7 +461,7 @@ export default function usePlayback(storyId, {
     transitionNote: isWaiting ? transitionNote : '',
     // Interactive stories. `steps` is null for a linear story, whose marks
     // are the list itself.
-    branching, isAsking, isHeld, answer, goToStep,
+    branching, isAsking, isHeld, answer, note, goToStep,
     // What the play button offers. A question waiting is not playing, but its
     // button pauses it: showing "play" there would say the opposite.
     canPause: isPlaying || (isAsking && !isHeld),

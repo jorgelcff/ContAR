@@ -7,6 +7,8 @@ const { CURRENT_VERSION } = require('../consent/terms');
 const graph = require('../utils/storyGraph');
 const { planMigration, migrateStories } = require('../utils/storyMigration');
 const { createAuthedUser } = require('./helpers');
+const { cleanEvent, toCsv } = require('../utils/sessionData');
+const { choicesOf } = require('../utils/choiceSummary');
 
 const SCENES = [
   '11111111-1111-4111-8111-111111111111',
@@ -314,4 +316,100 @@ describe('a session and its consent', () => {
     const older = await as(owner, 'post', '/api/sessions', { storyId, consentId, mode: 'browser' });
     expect([older.status, older.body.recordsChoices]).toEqual([201, false]);
   });
+
+  it('takes the choices a consent names, and refuses them, whole, where it does not', async () => {
+    const { storyId } = (await save(owner, branching())).body;
+    const { consentId } = (await as(owner, 'post', '/api/consents', acceptance)).body;
+    const choices = [
+      { type: 'scene_started', scene: 0, t: 0, node: 'aaaa01' },
+      { type: 'interaction_shown', scene: 0, t: 5, node: 'aaaa01', kind: 'choice', count: 2 },
+      { type: 'option_chosen', scene: 0, t: 9, node: 'aaaa01', optionId: 'praia01' },
+    ];
+    const yes = (await as(owner, 'post', '/api/sessions', { storyId, consentId, mode: 'browser' })).body.sessionId;
+    expect((await as(owner, 'post', `/api/sessions/${yes}/events`, { from: 0, events: choices })).body.count).toBe(3);
+    expect((await Session.findById(yes).lean()).events[2]).toEqual({ type: 'option_chosen', scene: 0, t: 9, node: 'aaaa01', optionId: 'praia01' });
+
+    await Consent.updateOne({ consentId }, { $set: { 'term.version': '1.0' } });
+    const no = (await as(owner, 'post', '/api/sessions', { storyId, consentId, mode: 'browser' })).body.sessionId;
+    const refused = await as(owner, 'post', `/api/sessions/${no}/events`, { from: 0, events: choices });
+    expect(refused.status).toBe(400);
+    expect((await Session.findById(no).lean()).events).toEqual([]);
+    // What that consent did name still goes in, with the scene's node.
+    expect((await as(owner, 'post', `/api/sessions/${no}/events`, { from: 0, events: [choices[0]] })).body.count).toBe(1);
+  });
+
+describe('what an event may carry', () => {
+  it('keeps ids, never words, and refuses a choice without its option', () => {
+    expect(cleanEvent({ type: 'paused', scene: 1, t: 3, node: 'n0', optionId: 'abcd' })).toEqual({ type: 'paused', scene: 1, t: 3 });
+    expect(cleanEvent({ type: 'option_chosen', scene: 1, t: 3, node: 'abcd1', optionId: 'Praia da Maria' })).toBeNull();
+    expect(cleanEvent({ type: 'option_chosen', scene: 1, t: 3, optionId: 'abcd1' })).toBeNull();
+    expect(cleanEvent({ type: 'interaction_shown', scene: 1, t: 3, node: 'abcd1', kind: 'choice', count: 7 })).toBeNull();
+    expect(cleanEvent({ type: 'character_tapped', scene: 1, t: 3, node: 'abcd1', label: 'x' })).toEqual({ type: 'character_tapped', scene: 1, t: 3, node: 'abcd1' });
+  });
+
+  it('puts node and option in the export, as ids', () => {
+    const session = { _id: 's1', participantCode: 'P1', storyId: 'x', startedAt: new Date(0), endedAt: new Date(9000), mode: 'browser', appVersion: '1', events: [
+      { type: 'option_chosen', scene: 0, t: 9, node: 'aaaa01', optionId: 'praia01' },
+    ] };
+    const [head, row] = toCsv([session]).split('\r\n').map((line) => line.split(','));
+    expect(head.slice(-4)).toEqual(['node', 'option', 'kind', 'options']);
+    expect(row.slice(-4)).toEqual(['aaaa01', 'praia01', '', '']);
+  });
+});
+
+describe('what the mediator is told about the answers', () => {
+  const pic = (u) => ({ source: 'upload', url: `https://x/${u}.png` });
+  const story = {
+    storyId: 'st', version: 3,
+    scenes: [
+      { nodeId: 'aaaa01', interaction: { kind: 'choice', options: [
+        { optionId: 'praia01', label: { pt: { text: 'Praia nova' } }, pictogram: pic('praia2'), next: '' },
+      ] } },
+      { nodeId: 'tttt01', interaction: { kind: 'tap', next: '' } },
+    ],
+    retiredOptions: [
+      { optionId: 'praia01', label: { pt: { text: 'Praia' } }, pictogram: pic('praia'), untilVersion: 2 },
+      { optionId: 'parque1', label: { pt: { text: 'Parque' } }, pictogram: pic('parque'), untilVersion: 2 },
+    ],
+  };
+  const session = (id, version, picks, taps = []) => ({
+    _id: id, storyId: 'st', storyVersion: version, startedAt: new Date(0),
+    events: [
+      { type: 'scene_started', scene: 0, t: 0, node: 'aaaa01' },
+      { type: 'interaction_shown', scene: 0, t: 4, node: 'aaaa01', kind: 'choice', count: 2 },
+      ...picks,
+      { type: 'scene_started', scene: 1, t: 10, node: 'tttt01' },
+      { type: 'interaction_shown', scene: 1, t: 12, node: 'tttt01', kind: 'tap', count: 0 },
+      ...taps,
+    ],
+  });
+
+  it('tells each choice as it was, counted per session, and no answer apart', () => {
+    const sessions = [
+      session('new', 3, [{ type: 'option_chosen', scene: 0, t: 6, node: 'aaaa01', optionId: 'praia01' }],
+        [{ type: 'character_tapped', scene: 1, t: 13, node: 'tttt01' }]),
+      session('old', 2, [{ type: 'option_chosen', scene: 0, t: 6, node: 'aaaa01', optionId: 'parque1' }]),
+      session('auto', 2, [{ type: 'default_used', scene: 0, t: 64, node: 'aaaa01', optionId: 'praia01' }]),
+      session('ancient', undefined, [{ type: 'option_chosen', scene: 0, t: 6, node: 'aaaa01', optionId: 'gone001' }]),
+      { _id: 'linear', storyId: 'st', startedAt: new Date(0), events: [{ type: 'scene_started', scene: 0, t: 0 }] },
+    ];
+    const [told] = choicesOf(sessions, new Map([['st', story]]), () => 'Passeio');
+    expect(told).toMatchObject({ storyId: 'st', storyTitle: 'Passeio', sessions: 4 });
+    expect(told.last.path.map((s) => [s.node, s.asked, s.answer && (s.answer.tapped ? 'tapped' : s.answer.label.pt.text)]))
+      .toEqual([['aaaa01', 'choice', 'Praia nova'], ['tttt01', 'tap', 'tapped']]);
+    const [choice, tap] = told.questions;
+    expect(choice.options.map((o) => [o.optionId, o.chosenIn, o.note, o.label?.pt?.text ?? null])).toEqual([
+      ['praia01', 1, null, 'Praia nova'],
+      ['parque1', 1, 'removed', 'Parque'],
+      ['gone001', 1, 'missing', null],
+    ]);
+    expect([choice.shownIn, choice.noAnswerIn]).toEqual([4, 1]);
+    expect([tap.shownIn, tap.tappedIn]).toEqual([4, 1]);
+    // The old session's beach is the beach it saw, with a note that it changed.
+    const [, old] = choicesOf([sessions[2]], new Map([['st', story]]), () => '');
+    expect(old).toBeUndefined();
+    expect(choicesOf([session('o2', 2, [{ type: 'option_chosen', scene: 0, t: 6, node: 'aaaa01', optionId: 'praia01' }])], new Map([['st', story]]), () => '')[0]
+      .last.path[0].answer).toMatchObject({ label: { pt: { text: 'Praia' } }, note: 'changed', auto: false });
+  });
+});
 });

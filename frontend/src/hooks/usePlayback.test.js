@@ -381,9 +381,33 @@ describe('a story with choices', () => {
     await story.wait(5200);
     await story.do((p) => p.togglePlay());
     expect(story.now).toMatchObject({ isAsking: true, isHeld: true });
-    expect(recorder.record).toHaveBeenCalledWith('story', 'paused', 0, undefined);
+    expect(recorder.record).toHaveBeenCalledWith('story', 'paused', 0, { node: 'q' });
     await story.do((p) => p.answer('praia'));
     expect(story.now).toMatchObject({ index: 2, isHeld: false });
+  });
+
+  it('tells a recorded session what was asked and answered, by ids', async () => {
+    const story = await mount(beachOrPark(), { flow: 'branching' });
+    await story.do((p) => p.start());
+    await story.wait(5200);
+    await story.do((p) => p.note('option_heard', { optionId: 'parque' }));
+    await story.do((p) => p.answer('praia'));
+    const told = recorder.record.mock.calls.filter(([, type]) => !['settings', 'scene_started'].includes(type));
+    expect(told.map(([, type, scene, data]) => [type, scene, data])).toEqual([
+      ['scene_completed', 0, { node: 'q' }],
+      ['interaction_shown', 0, { node: 'q', kind: 'choice', count: 2 }],
+      ['option_heard', 0, { node: 'q', optionId: 'parque' }],
+      ['option_chosen', 0, { node: 'q', optionId: 'praia' }],
+    ]);
+  });
+
+  it('records the default option as no answer, never as a choice', async () => {
+    const story = await mount(beachOrPark(), { flow: 'branching' });
+    await story.do((p) => p.start());
+    await story.wait(5200);
+    await story.do((p) => p.answer('parque', { auto: true }));
+    expect(recorder.record).toHaveBeenCalledWith('story', 'default_used', 0, { node: 'q', optionId: 'parque' });
+    expect(recorder.record).not.toHaveBeenCalledWith('story', 'option_chosen', expect.anything(), expect.anything());
   });
 
   it('counts only "scene 3" once a loop is in reach', async () => {

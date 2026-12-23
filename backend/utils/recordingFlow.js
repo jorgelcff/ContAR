@@ -3,7 +3,7 @@ const Session = require('../models/Session');
 const Story = require('../models/Story');
 const { CHOICE_VERSIONS } = require('../consent/terms');
 const { SESSION_MONTHS, addMonths } = require('./sessionRetention');
-const { MAX_EVENTS, cleanEvent, isFinal } = require('./sessionData');
+const { MAX_EVENTS, cleanEvent, isFinal, isInteraction } = require('./sessionData');
 
 /**
  * Writing a session, whoever it belongs to. Both functions answer the request,
@@ -60,6 +60,11 @@ async function appendEvents(req, res, { filter, activeConsent }) {
   if (!session) return res.status(404).json({ error: 'Session not found' });
   // Asked every time, so withdrawing stops a session that is still open.
   if (!await activeConsent(session)) return res.status(403).json(NO_CONSENT);
+  // Refused rather than dropped: a player that sends these where the consent
+  // does not name them is wrong, and dropping would put `from` out of step.
+  if (!session.recordsChoices && events.some(isInteraction)) {
+    return res.status(400).json({ error: 'This session does not record choices' });
+  }
 
   const stored = session.events.length;
   if (from > stored) return res.status(409).json({ error: 'Events missing in between', count: stored });

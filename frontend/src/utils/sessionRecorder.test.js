@@ -133,3 +133,31 @@ describe('the session recorder', () => {
       .toEqual(['scene_started', 'abandoned', 'scene_started']);
   });
 });
+
+describe('choices in a recorded session', () => {
+  const play = async () => {
+    recorder.arm(target);
+    recorder.record('s1', 'scene_started', 0, { node: 'aaaa01' });
+    recorder.record('s1', 'interaction_shown', 0, { node: 'aaaa01', kind: 'choice', count: 2 });
+    await wait(0);
+    recorder.record('s1', 'option_chosen', 0, { node: 'aaaa01', optionId: 'praia01', label: 'Praia da Maria' });
+    recorder.record('s1', 'story_completed', 0, { node: 'aaaa01' });
+    await wait(0);
+    return post.mock.calls.filter(([path]) => path.endsWith('/events')).flatMap(([, { events }]) => events);
+  };
+
+  it('sends them, with ids only, where the consent names them', async () => {
+    post = vi.fn(async (path) => (path === '/sessions' ? { sessionId: 'x', recordsChoices: true } : {}));
+    recorder = createRecorder({ post, onChange: () => {}, now: () => Date.now() });
+    const sent = await play();
+    expect(sent.map((e) => e.type)).toEqual(['scene_started', 'interaction_shown', 'option_chosen', 'story_completed']);
+    expect(sent[2]).toEqual({ type: 'option_chosen', scene: 0, t: 0, node: 'aaaa01', optionId: 'praia01' });
+  });
+
+  it('leaves them out, even those made before the server answered, where it does not', async () => {
+    const sent = await play();
+    expect(sent.map((e) => e.type)).toEqual(['scene_started', 'story_completed']);
+    expect(sent[0].node).toBe('aaaa01');
+  });
+});
+

@@ -8,6 +8,8 @@ const { reaches, storiesOf } = require('../utils/groupStories');
 const { noteGroup } = require('../utils/sessionRetention');
 const { cleanProfile, progress, summary, withEvents, toCsv } = require('../utils/sessionData');
 const { startSession, appendEvents } = require('../utils/recordingFlow');
+const { choicesOf } = require('../utils/choiceSummary');
+const { INTERACTION_EVENTS } = require('../models/Session');
 
 /** What a mediator does with a child whose guardian said yes. */
 
@@ -41,6 +43,12 @@ async function getChild(req, res) {
   const shared = group.stories || [];
   const stories = await storiesOf(group, [...new Set([...own, ...shared, ...sessions.map((s) => s.storyId)])]);
   const titled = (session) => ({ ...summary(session), storyTitle: stories.get(session.storyId).title });
+  // Only the stories where something was chosen or tapped, with what their
+  // options were, so a changed or removed option is told as it was.
+  const answered = [...new Set(sessions.filter((s) => s.events.some((e) => INTERACTION_EVENTS.includes(e.type))).map((s) => s.storyId))];
+  const graphs = new Map((answered.length
+    ? await Story.find({ storyId: { $in: answered } }).select('storyId scenes.nodeId scenes.interaction retiredOptions version').lean()
+    : []).map((s) => [s.storyId, s]));
   return res.json({
     ...described,
     groupId: group.groupId,
@@ -51,6 +59,7 @@ async function getChild(req, res) {
     stories: own.map((id) => stories.get(id)),
     groupStories: shared.map((id) => stories.get(id)),
     progress: progress(sessions, (id) => stories.get(id).title),
+    choices: choicesOf(sessions, graphs, (id) => stories.get(id).title),
     sessions: sessions.slice(0, LIST_LIMIT).map(titled),
   });
 }

@@ -1,5 +1,12 @@
 /** Nothing is recorded after one of these. */
 const FINAL = ['story_completed', 'recording_stopped', 'abandoned'];
+/**
+ * What a child chose or tapped (docs/historias-interativas.md, section 7):
+ * sent only when the server says the session's consent names it. The server
+ * refuses them otherwise, so they are left out here rather than sent.
+ */
+export const INTERACTION_EVENTS = ['interaction_shown', 'option_heard', 'option_chosen', 'character_tapped', 'reminded', 'default_used'];
+const EXTRA = ['node', 'optionId', 'kind', 'count'];
 
 const SEND_EVERY_MS = 10_000;
 const MAX_BATCH = 500;
@@ -43,7 +50,15 @@ export function createRecorder({ post, onChange, now = () => performance.now(), 
     try {
       if (!mine.sessionId) {
         const { storyId, consentId, mode } = mine.target;
-        mine.sessionId = (await post('/sessions', { storyId, consentId, mode, appVersion })).sessionId;
+        const opened = await post('/sessions', { storyId, consentId, mode, appVersion });
+        mine.sessionId = opened.sessionId;
+        mine.recordsChoices = opened.recordsChoices === true;
+        // Made before the answer came: what this consent does not name goes now.
+        if (!mine.recordsChoices) {
+          mine.queue = mine.queue.filter((e) => !INTERACTION_EVENTS.includes(e.type));
+          batch.splice(0, batch.length, ...mine.queue.slice(0, MAX_BATCH));
+          if (!batch.length) return;
+        }
       }
       await post(`/sessions/${mine.sessionId}/events`, { from: mine.stored, events: batch });
       mine.stored += batch.length;
@@ -76,16 +91,23 @@ export function createRecorder({ post, onChange, now = () => performance.now(), 
     mine.timer = setTimeout(() => flush(mine), delay);
   }
 
-  function record(storyId, type, scene, settings) {
+  /**
+   * @param data  a settings event's settings; for any other, its node and,
+   *   for a choice, the option's id (never its words).
+   */
+  function record(storyId, type, scene, data) {
     if (!isLive() || storyId !== state.storyId) return;
     const mine = run;
+    if (mine.sessionId && !mine.recordsChoices && INTERACTION_EVENTS.includes(type)) return;
     if (state.status === 'armed') {
       mine.startedAt = now();
       update({ status: 'recording' });
     }
     mine.scene = scene;
     const event = { type, scene, t: Math.max(0, Math.round((now() - mine.startedAt) / 1000)) };
-    if (settings) event.settings = settings;
+    if (type === 'settings') { if (data) event.settings = data; } else {
+      for (const key of EXTRA) if (data?.[key] !== undefined && data[key] !== '') event[key] = data[key];
+    }
     mine.queue.push(event);
     if (FINAL.includes(type)) {
       mine.over = true;
@@ -107,7 +129,7 @@ export function createRecorder({ post, onChange, now = () => performance.now(), 
     /** target: { storyId, consentId, participantCode, mode: 'browser' | 'ar' } */
     arm(target) {
       this.leave();
-      run = { target, sessionId: '', startedAt: 0, scene: 0, queue: [], stored: 0, tries: 0, timer: 0, sending: false, over: false, refused: false, settle: () => {} };
+      run = { target, sessionId: '', recordsChoices: false, startedAt: 0, scene: 0, queue: [], stored: 0, tries: 0, timer: 0, sending: false, over: false, refused: false, settle: () => {} };
       update({ ...OFF, status: 'armed', storyId: target.storyId, participantCode: target.participantCode });
     },
     /** The child or the adult said stop. The story goes on without it. */

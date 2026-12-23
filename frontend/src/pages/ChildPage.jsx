@@ -6,6 +6,7 @@ import Page from '../components/groups/Page';
 import Permission from '../components/groups/Permission';
 import Profile from '../components/groups/Profile';
 import Progress from '../components/groups/Progress';
+import ChoiceSummary from '../components/groups/ChoiceSummary';
 import Stories from '../components/groups/Stories';
 import { useAction } from '../components/groups/useAction';
 import SessionRow from '../components/sessions/SessionRow';
@@ -57,6 +58,7 @@ export default function ChildPage() {
               <section aria-labelledby="progress">
                 <h2 id="progress" className="text-xl font-bold">{t('progressTitle')}</h2>
                 <Progress progress={data.progress} />
+                <ChoiceSummary choices={data.choices} />
               </section>
               <section aria-labelledby="sessions">
                 <div className="flex flex-wrap items-center justify-between gap-3">

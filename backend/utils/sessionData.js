@@ -1,4 +1,4 @@
-const { EVENT_TYPES, FINAL_EVENTS } = require('../models/Session');
+const { EVENT_TYPES, FINAL_EVENTS, INTERACTION_EVENTS } = require('../models/Session');
 
 const MAX_SECONDS = 12 * 60 * 60;
 const MAX_SCENE = 999;
@@ -27,6 +27,10 @@ const only = (fields, from) => Object.fromEntries(
 );
 const cleanProfile = (settings) => only(PROFILE, settings);
 
+// The ids of utils/storyGraph.js, for scenes and options alike.
+const NODE_RE = /^[a-z0-9]{4,12}$/;
+const WITH_OPTION = ['option_heard', 'option_chosen', 'default_used'];
+
 /**
  * One event as it may be stored, or null. Built from the known fields rather
  * than checked and passed on: anything else a client sends goes nowhere.
@@ -37,10 +41,22 @@ function cleanEvent(raw) {
   if (!whole(raw.scene, MAX_SCENE) || !whole(raw.t, MAX_SECONDS)) return null;
   const event = { type: raw.type, scene: raw.scene, t: raw.t };
   if (raw.type === 'settings') event.settings = only(SETTINGS, raw.settings);
+  // A scene saved before node ids existed has none: the event still counts.
+  if (NODE_RE.test(raw.node || '')) event.node = raw.node;
+  if (INTERACTION_EVENTS.includes(raw.type) && !event.node) return null;
+  if (WITH_OPTION.includes(raw.type)) {
+    if (!NODE_RE.test(raw.optionId || '')) return null;
+    event.optionId = raw.optionId;
+  }
+  if (raw.type === 'interaction_shown') {
+    if (!['tap', 'choice', 'yesno'].includes(raw.kind) || !whole(raw.count, 3)) return null;
+    Object.assign(event, { kind: raw.kind, count: raw.count });
+  }
   return event;
 }
 
 const isFinal = (event) => FINAL_EVENTS.includes(event?.type);
+const isInteraction = (event) => INTERACTION_EVENTS.includes(event?.type);
 
 /** How it ended. 'unfinished': no last word arrived — the browser died or the connection dropped. */
 function outcome(events) {
@@ -97,13 +113,15 @@ function progress(sessions, titleOf) {
 /** One row per event. Every value is a number or comes from a closed list, so none can be a formula. */
 function toCsv(sessions) {
   const names = Object.keys(SETTINGS);
+  // node and option are ids (letters and digits only), never an option's words.
   const head = ['session', 'participant', 'story', 'started_at', 'duration_s', 'mode', 'app_version', 'outcome',
-    'event', 'scene', 't_s', ...names];
+    'event', 'scene', 't_s', ...names, 'node', 'option', 'kind', 'options'];
   const rows = sessions.flatMap((s) => {
     const own = [s._id, s.participantCode, s.storyId, s.startedAt.toISOString(), seconds(s), s.mode, s.appVersion, outcome(s.events)];
-    return s.events.map((e) => [...own, e.type, e.scene + 1, e.t, ...names.map((n) => e.settings?.[n] ?? '')]);
+    return s.events.map((e) => [...own, e.type, e.scene + 1, e.t, ...names.map((n) => e.settings?.[n] ?? ''),
+      e.node ?? '', e.optionId ?? '', e.kind ?? '', e.count ?? '']);
   });
   return [head, ...rows].map((row) => row.join(',')).join('\r\n');
 }
 
-module.exports = { MAX_EVENTS, cleanEvent, cleanProfile, isFinal, outcome, progress, summary, withEvents, toCsv };
+module.exports = { MAX_EVENTS, cleanEvent, cleanProfile, isFinal, isInteraction, outcome, progress, summary, withEvents, toCsv };

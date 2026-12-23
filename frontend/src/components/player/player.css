@@ -110,3 +110,49 @@
 .passos-ar-finos { margin-bottom: 0.5rem; }
 .passos-ar-finos ol { margin: 0; padding: 0; }
 .passos-ar-finos i { margin-top: 0; }
+
+/* A question and its answers (PlayerChoice.jsx). Big targets, a fixed row in
+ * the author's order, and nothing that reads as "wrong": no red, no shake. */
+.escolha { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; pointer-events: auto; color: #fff; }
+.escolha-pergunta {
+  max-width: 32ch; padding: 0.5rem 1rem; border-radius: 1rem; background: rgb(27 26 46 / 0.88);
+  font-size: clamp(1.125rem, 2.6vw, 1.5rem); font-weight: 700; line-height: 1.3; text-align: center; text-wrap: balance;
+}
+.escolha-opcoes { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.75rem; width: 100%; max-width: 36rem; }
+.escolha-opcoes li { position: relative; }
+/* The others go, without a word; the chosen one stays where it was. */
+.escolha-outra { visibility: hidden; }
+.escolha-cartao {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.4rem;
+  width: 100%; min-height: 9rem; padding: 0.6rem 0.5rem 0.75rem; border: 4px solid transparent; border-radius: 1rem;
+  background: var(--contar-marfim); color: var(--contar-nanquim); font-size: 1.0625rem; font-weight: 700; line-height: 1.2;
+  cursor: pointer; overflow-wrap: anywhere; text-align: center;
+}
+.escolha-cartao img { width: 100%; max-width: 7.5rem; aspect-ratio: 1; object-fit: contain; pointer-events: none; user-select: none; }
+.escolha-cartao[aria-pressed="true"], .escolha-escolhida { border-color: var(--contar-ocre); box-shadow: 0 0 0 3px #fff; }
+.escolha-cartao:disabled { cursor: default; }
+.escolha-ouvir {
+  position: absolute; top: -0.6rem; right: -0.6rem; display: grid; place-items: center; width: 2.75rem; height: 2.75rem;
+  border: 2px solid #fff; border-radius: 999px; background: var(--contar-nanquim); color: #fff; cursor: pointer;
+}
+.escolha-tocar, .escolha-confirmar {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; min-height: 4rem; padding: 0 1.75rem;
+  border-radius: 999px; background: var(--contar-marfim); color: var(--contar-nanquim); font-size: 1.25rem; font-weight: 700; cursor: pointer;
+}
+.escolha-confirmar { min-height: 3.25rem; font-size: 1.0625rem; }
+.escolha button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.escolha-dica, .escolha-credito { padding: 0.15rem 0.6rem; border-radius: 0.5rem; background: rgb(27 26 46 / 0.75); text-align: center; }
+.escolha-dica { font-size: 0.9375rem; font-weight: 600; }
+.escolha-credito { max-width: 40rem; font-size: 0.6875rem; opacity: 0.85; }
+.escolha-pausada .escolha-opcoes { opacity: 0.7; }
+/* The reminder: a light pulse, once. Not in calm mode (never set) nor where
+ * the device asks for less motion. */
+.escolha-pulso .escolha-cartao, .escolha-pulso .escolha-tocar { animation: escolha-pulso 900ms ease-in-out 2; }
+@keyframes escolha-pulso { 50% { transform: scale(1.04); } }
+@media (prefers-reduced-motion: reduce) {
+  .escolha-pulso .escolha-cartao, .escolha-pulso .escolha-tocar { animation: none; }
+}
+@media (max-width: 480px) {
+  .escolha-cartao { min-height: 7.5rem; font-size: 0.9375rem; }
+  .escolha-cartao img { max-width: 5.5rem; }
+}

@@ -132,3 +132,19 @@ export function unevenBranches(nodes, index) {
   if (lengths.some((l) => l === null) || lengths.length < 2) return false;
   return Math.max(...lengths) - Math.min(...lengths) > 1;
 }
+
+/**
+ * Words for one language only: never another language's text or audio, the
+ * same rule as the narration (utils/narration.js). An option without words in
+ * this language still has its picture.
+ */
+export function wordsIn(words, language) {
+  const entry = words?.[language];
+  return { text: String(entry?.text || ''), audioUrl: String(entry?.audioUrl || '') };
+}
+
+/** "Scene 3 of 5", "of up to 5", or just "Scene 3": current is 1-based, total null when unknown. */
+export function sceneCount({ steps, index, scenes }) {
+  if (!steps) return { current: index + 1, total: scenes.length, upTo: false };
+  return { current: steps.visited.length, total: steps.total, upTo: true };
+}

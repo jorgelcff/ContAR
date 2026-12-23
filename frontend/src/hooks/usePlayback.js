@@ -9,6 +9,7 @@ import { classifyViewerError } from '../utils/viewerError';
 import { useCalm, useViewerPrefs } from '../store/useViewerPrefs';
 import { recorder } from '../store/useRecording';
 import { END, asks, longestToEnd, nextOf, toNodes, exitsOf } from '../utils/storyGraph';
+import { confirmsChoice, remindAfter } from '../utils/interactionRules';
 
 // How long a scene will wait for a narration file before giving up on it.
 const NARRATION_WAIT_LIMIT_MS = 12000;
@@ -58,7 +59,7 @@ export default function usePlayback(storyId, {
   // Paused while a question is on. Waiting for an answer is not paused, and
   // pausing is not "did not answer".
   const [isHeld, setIsHeld] = useState(false);
-  const { speechRate, motionRate, captions, volume, muted, manualAdvance } = useViewerPrefs();
+  const { speechRate, motionRate, captions, volume, muted, manualAdvance, confirmChoice, remindSeconds } = useViewerPrefs();
   const calm = useCalm();
   const [progress, setProgress] = useState(0);
   const [narrationUnavailable, setNarrationUnavailable] = useState(false);
@@ -133,7 +134,12 @@ export default function usePlayback(storyId, {
   // recorder ignores it all unless it was armed for this story.
   const record = (type, settings) => recorder.record(storyId, type, index, settings);
 
-  const settings = JSON.stringify({ calm, manualAdvance, muted, speechRate, motionRate, captions });
+  // What applied, not "follow calm mode": that is what the session was played with.
+  const settings = JSON.stringify({
+    calm, manualAdvance, muted, speechRate, motionRate, captions,
+    confirmChoice: confirmsChoice({ confirmChoice }, calm),
+    remindSeconds: remindAfter({ remindSeconds }, calm),
+  });
   const recordedSettings = useRef('');
   const recordSettings = () => {
     if (recordedSettings.current === settings) return;
@@ -441,6 +447,9 @@ export default function usePlayback(storyId, {
     // Interactive stories. `steps` is null for a linear story, whose marks
     // are the list itself.
     branching, isAsking, isHeld, answer, goToStep,
+    // What the play button offers. A question waiting is not playing, but its
+    // button pauses it: showing "play" there would say the opposite.
+    canPause: isPlaying || (isAsking && !isHeld),
     question: isAsking && question ? { ...question, nodeId: node.nodeId } : null,
     steps: branching ? {
       visited: trail,

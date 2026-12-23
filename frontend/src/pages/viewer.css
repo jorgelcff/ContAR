@@ -73,3 +73,11 @@
 @media (max-width: 767px) {
   .decisao-larga { display: none; }
 }
+
+/* A question sits low on the stage, under the narrator's face, above the
+ * phone's transport bar; over it only when full screen hides that. */
+.escolha-palco { position: absolute; z-index: 30; inset: auto 0.75rem 1.5rem; }
+@media (max-width: 767px) {
+  .escolha-palco { bottom: 7rem; }
+  .escolha-palco.escolha-cheia { bottom: 1rem; }
+}

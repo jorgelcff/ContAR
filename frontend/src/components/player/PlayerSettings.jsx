@@ -5,6 +5,7 @@ import Icon from '../ui/Icon';
 import { useCalm, useViewerPrefs } from '../../store/useViewerPrefs';
 import { useRecording } from '../../store/useRecording';
 import { CAPTION_MODES, RATE_MAX, RATE_MIN, RATE_STEP } from '../../utils/viewerPrefs';
+import { RULES, confirmsChoice, remindAfter } from '../../utils/interactionRules';
 import './player.css';
 
 const CAPTION_LABEL = {
@@ -132,6 +133,23 @@ export function SettingsFields({ id, prefs, calm, change, children }) {
               onChange={() => change({ captions: mode })}
             />
             <span>{t(CAPTION_LABEL[mode])}</span>
+          </label>
+        ))}
+      </fieldset>
+      {/* Shown as what applies now: until chosen, both follow calm mode. */}
+      <Switch
+        id={`${id}-confirm`} label={t('prefConfirmChoice')} hint={t('prefConfirmChoiceHint')}
+        checked={confirmsChoice(prefs, calm)} onChange={(value) => change({ confirmChoice: value })}
+      />
+      <fieldset className="ajustes-opcoes">
+        <legend>{t('prefRemind')}</legend>
+        {RULES.remindChoices.map((seconds) => (
+          <label key={seconds}>
+            <input
+              type="radio" name={`${id}-remind`} checked={remindAfter(prefs, calm) === seconds}
+              onChange={() => change({ remindSeconds: seconds })}
+            />
+            <span>{seconds ? t('prefRemindAfter', { seconds }) : t('prefRemindOff')}</span>
           </label>
         ))}
       </fieldset>

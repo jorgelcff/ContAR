@@ -1183,6 +1183,17 @@ const en = {
   epElsewhereBack: "Back to my scenes",
   playerSceneOfUpTo: "Scene {{current}} of up to {{total}}",
   playerSceneAt: "Scene {{current}}",
+  prefConfirmChoice: "Tap twice to choose",
+  prefConfirmChoiceHint: "In stories with questions: the first tap reads the option aloud, the second chooses it.",
+  prefRemind: "Ask the question again",
+  prefRemindOff: "Never",
+  prefRemindAfter: "After {{seconds}} s",
+  choiceGroup: "Question",
+  choiceTapCharacter: "Tap the character",
+  choiceOption: "Option {{number}}",
+  choiceHear: "Hear “{{option}}”",
+  choiceThisOne: "This one",
+  choiceTapTwice: "Tap an option to hear it, and again to choose it.",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2353,6 +2364,17 @@ const pt = {
   epElsewhereBack: "Voltar para minhas cenas",
   playerSceneOfUpTo: "Cena {{current}} de até {{total}}",
   playerSceneAt: "Cena {{current}}",
+  prefConfirmChoice: "Tocar duas vezes para escolher",
+  prefConfirmChoiceHint: "Nas histórias com perguntas: o primeiro toque lê a opção em voz alta, o segundo escolhe.",
+  prefRemind: "Repetir a pergunta",
+  prefRemindOff: "Nunca",
+  prefRemindAfter: "Depois de {{seconds}} s",
+  choiceGroup: "Pergunta",
+  choiceTapCharacter: "Tocar no personagem",
+  choiceOption: "Opção {{number}}",
+  choiceHear: "Ouvir “{{option}}”",
+  choiceThisOne: "É esta",
+  choiceTapTwice: "Toque numa opção para ouvir, e de novo para escolher.",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -3419,6 +3441,17 @@ const es = {
   epElsewhereBack: "Volver a mis escenas",
   playerSceneOfUpTo: "Escena {{current}} de hasta {{total}}",
   playerSceneAt: "Escena {{current}}",
+  prefConfirmChoice: "Tocar dos veces para elegir",
+  prefConfirmChoiceHint: "En las historias con preguntas: el primer toque lee la opción en voz alta, el segundo la elige.",
+  prefRemind: "Repetir la pregunta",
+  prefRemindOff: "Nunca",
+  prefRemindAfter: "Después de {{seconds}} s",
+  choiceGroup: "Pregunta",
+  choiceTapCharacter: "Tocar al personaje",
+  choiceOption: "Opción {{number}}",
+  choiceHear: "Escuchar “{{option}}”",
+  choiceThisOne: "Es esta",
+  choiceTapTwice: "Toca una opción para escucharla, y otra vez para elegirla.",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -4485,6 +4518,17 @@ const fr = {
   epElsewhereBack: "Retour à mes scènes",
   playerSceneOfUpTo: "Scène {{current}} sur {{total}} au plus",
   playerSceneAt: "Scène {{current}}",
+  prefConfirmChoice: "Toucher deux fois pour choisir",
+  prefConfirmChoiceHint: "Dans les histoires avec questions : le premier toucher lit l’option à voix haute, le second la choisit.",
+  prefRemind: "Répéter la question",
+  prefRemindOff: "Jamais",
+  prefRemindAfter: "Après {{seconds}} s",
+  choiceGroup: "Question",
+  choiceTapCharacter: "Toucher le personnage",
+  choiceOption: "Option {{number}}",
+  choiceHear: "Écouter « {{option}} »",
+  choiceThisOne: "C’est celle-ci",
+  choiceTapTwice: "Touchez une option pour l’entendre, puis encore pour la choisir.",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

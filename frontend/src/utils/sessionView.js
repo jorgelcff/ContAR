@@ -56,6 +56,8 @@ export function describeSettings(settings, before, t, language) {
     speechRate: (v) => `${t('prefSpeechRate')}: ${rate(v)}`,
     motionRate: (v) => `${t('prefMotionRate')}: ${rate(v)}`,
     captions: (v) => `${t('prefCaptions')}: ${t(CAPTIONS[v])}`,
+    confirmChoice: (v) => `${t('prefConfirmChoice')}: ${onOff(v)}`,
+    remindSeconds: (v) => `${t('prefRemind')}: ${v ? t('prefRemindAfter', { seconds: v }) : t('prefRemindOff')}`,
     // Only in a child's profile: a session does not record it.
     volume: (v) => `${t('prefVolume')}: ${Math.round(v * 100)}%`,
   };

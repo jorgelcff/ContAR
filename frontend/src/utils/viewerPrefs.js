@@ -1,5 +1,6 @@
 import { ANIMATED_PRESETS } from './posePresets';
 import { isSpeakerPreset } from './speakerStyles';
+import { RULES } from './interactionRules';
 
 /**
  * How whoever is watching wants a story shown to them, whatever the author
@@ -27,6 +28,10 @@ export const DEFAULT_PREFS = {
   // is more specific than that and wins, either way.
   calm: null,
   manualAdvance: false,
+  // Interactive stories (utils/interactionRules.js). null follows calm mode,
+  // until someone chooses: a second tap to confirm, and when to ask again.
+  confirmChoice: null,
+  remindSeconds: null,
 };
 
 function within(value, min, max, fallback) {
@@ -46,6 +51,8 @@ export function cleanPrefs(stored) {
     muted: from.muted === true,
     calm: typeof from.calm === 'boolean' ? from.calm : null,
     manualAdvance: from.manualAdvance === true,
+    confirmChoice: typeof from.confirmChoice === 'boolean' ? from.confirmChoice : null,
+    remindSeconds: RULES.remindChoices.includes(from.remindSeconds) ? from.remindSeconds : null,
   };
 }
 

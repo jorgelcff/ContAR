@@ -14,6 +14,9 @@ const SETTINGS = {
   speechRate: rate,
   motionRate: rate,
   captions: (v) => ['author', 'subtitle', 'bubble', 'none'].includes(v),
+  // Interactive stories. Absent means "follow calm mode", which is not stored.
+  confirmChoice: flag,
+  remindSeconds: (v) => [0, 10, 20, 40].includes(v),
 };
 
 /** What a child's profile keeps: the same, and the volume, which is there to be applied. */

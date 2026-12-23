@@ -16,6 +16,7 @@ import { calmPreset, captionMode } from '../utils/viewerPrefs';
 import PlayerSettings from '../components/player/PlayerSettings';
 import PlayerPrompt from '../components/player/PlayerPrompt';
 import SceneSteps from '../components/player/SceneSteps';
+import PlayerChoice from '../components/player/PlayerChoice';
 import RecordingNotice from '../components/sessions/RecordingNotice';
 import { useIsGuided } from '../store/useRecording';
 import { stripEmojis, linkifyText } from '../utils/text';
@@ -60,10 +61,16 @@ export default function StoryViewerPage() {
   const {
     story, scenes: storyScenes, loading, error, reload,
     index, currentScene: sceneData, ready: avatarSettled, transitionNote,
-    hasStarted, isPlaying, isWaiting, hasFinished,
+    hasStarted, isWaiting, hasFinished,
     start, restart, next, prev, togglePlay,
+    branching, isAsking, isLastScene, steps, question, answer, canPause,
     narration, setNarrationLanguage, offeredLanguages, needsLanguageChoice,
   } = playback;
+
+  // In a branching story, back is the way taken, and on is never past a
+  // question: the answer is the way on.
+  const cannotGoBack = branching ? (steps?.visited.length ?? 1) < 2 : index <= 0;
+  const cannotGoOn = branching ? isAsking || (isLastScene && !isWaiting) : index >= storyScenes.length - 1;
 
   // True once loading has run long enough to be a sleeping server waking up
   // rather than an ordinary fetch.
@@ -238,18 +245,18 @@ export default function StoryViewerPage() {
               )}
             </div>
             <div className="hidden md:flex shrink-0 items-center gap-2 text-sm">
-              <button onClick={prev} disabled={index <= 0}
+              <button onClick={prev} disabled={cannotGoBack}
                 aria-label={t('viewerPrev')} title={t('viewerPrev')}
                 className="grid h-11 w-11 place-items-center rounded-full text-gray-200 hover:bg-gray-700 disabled:opacity-40">
                 <Icon name="skip-back" className="h-5 w-5" />
               </button>
               <button onClick={togglePlay}
-                aria-label={isPlaying ? t('pause') : t('play')} title={isPlaying ? t('pause') : t('play')}
+                aria-label={canPause ? t('pause') : t('play')} title={canPause ? t('pause') : t('play')}
                 className="grid h-11 w-11 place-items-center rounded-full bg-cyan-700 text-white hover:bg-cyan-600">
-                <PlayGlyph shape={isPlaying ? 'pause' : 'play'} />
+                <PlayGlyph shape={canPause ? 'pause' : 'play'} />
               </button>
               <button onClick={next}
-                disabled={index >= storyScenes.length - 1}
+                disabled={cannotGoOn}
                 aria-label={t('viewerNext')} title={t('viewerNext')}
                 className="grid h-11 w-11 place-items-center rounded-full text-gray-200 hover:bg-gray-700 disabled:opacity-40">
                 <Icon name="skip-forward" className="h-5 w-5" />
@@ -353,6 +360,7 @@ export default function StoryViewerPage() {
             {!opening && <SceneSteps playback={playback} slim={fullscreen} onHeight={setStepsHeight} className="passos-palco" />}
 
             <PlayerPrompt playback={playback} className={transitionNote ? 'passagem-palco' : `decisao-palco ${fullscreen ? '' : 'decisao-larga'}`} />
+            <PlayerChoice playback={playback} className={`escolha-palco ${fullscreen ? 'escolha-cheia' : ''}`} />
 
             {/* Fullscreen toggle */}
             {!opening && <button
@@ -377,17 +385,17 @@ export default function StoryViewerPage() {
                   <PlayerPrompt playback={playback} inRow className="col-span-2" />
                 ) : <>
                 <div className="col-start-2 flex items-center gap-3">
-                  <button onClick={prev} disabled={index <= 0}
+                  <button onClick={prev} disabled={cannotGoBack}
                     aria-label={t('viewerPrev')}
                     className="grid h-12 w-12 place-items-center rounded-full text-gray-200 active:bg-gray-700 disabled:opacity-40">
                     <Icon name="skip-back" className="h-5 w-5" />
                   </button>
-                  <button onClick={togglePlay} aria-label={isPlaying ? t('pause') : t('play')}
+                  <button onClick={togglePlay} aria-label={canPause ? t('pause') : t('play')}
                     className="grid h-14 w-14 place-items-center rounded-full bg-cyan-700 text-white active:bg-cyan-600">
-                    <PlayGlyph shape={isPlaying ? 'pause' : 'play'} className="h-7 w-7" />
+                    <PlayGlyph shape={canPause ? 'pause' : 'play'} className="h-7 w-7" />
                   </button>
                   <button onClick={next}
-                    disabled={index >= storyScenes.length - 1} aria-label={t('viewerNext')}
+                    disabled={cannotGoOn} aria-label={t('viewerNext')}
                     className="grid h-12 w-12 place-items-center rounded-full text-gray-200 active:bg-gray-700 disabled:opacity-40">
                     <Icon name="skip-forward" className="h-5 w-5" />
                   </button>
@@ -443,6 +451,7 @@ export default function StoryViewerPage() {
                         audioCurrentTime={audio.audioCurrentTime}
                         isSpeaking={audio.isSpeaking || audio.isPlaying}
                         onAvatarStatus={(status, url) => setAvatarReport({ status, url })}
+                        onAvatarTap={question?.kind === 'tap' ? () => answer('') : undefined}
                       />
                     </ErrorBoundary>
                   </Suspense>

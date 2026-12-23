@@ -6,6 +6,8 @@ import { calmPreset, captionMode } from '../../utils/viewerPrefs';
 import PlayerSettings from '../../components/player/PlayerSettings';
 import PlayerPrompt from '../../components/player/PlayerPrompt';
 import SceneSteps from '../../components/player/SceneSteps';
+import PlayerChoice from '../../components/player/PlayerChoice';
+import { sceneCount } from '../../utils/storyGraph';
 import RecordingNotice from '../../components/sessions/RecordingNotice';
 import i18n from '../../i18n';
 import { useEffect, useRef } from 'react';
@@ -367,7 +369,15 @@ export function StoryOverlay({ story, storyId, compact = false, bare = false, ba
     );
   }
 
+  // In a branching story, back is the way taken, and on is never past a question.
+  const cannotGoBack = story.branching ? (story.steps?.visited.length ?? 1) < 2 : story.index === 0;
+  const cannotGoOn = story.branching
+    ? story.isAsking || (story.isLastScene && !story.isWaiting)
+    : story.index >= story.scenes.length - 1;
+  const count = sceneCount(story);
+
   return (
+    <>
     <div ref={barRef} className={`pointer-events-auto ${compact ? `absolute ${bare ? 'top-3' : 'top-16'} left-3 right-3 z-25` : ''} rounded-xl border border-white/10 bg-gray-900/80 px-3 py-2.5 backdrop-blur-sm`}>
       <RecordingNotice storyId={storyId} className="mb-2 rounded-lg" />
       {/* Over the camera, only the marks: the pictures and "Scene 1 of 4" were
@@ -377,20 +387,20 @@ export function StoryOverlay({ story, storyId, compact = false, bare = false, ba
       <div className="flex items-center gap-2">
         {compact && (
           <span aria-hidden="true" className="shrink-0 px-1 text-sm font-semibold tabular-nums text-white">
-            {story.index + 1}/{story.scenes.length}
+            {count.total === null ? count.current : `${count.current}/${count.total}`}
           </span>
         )}
         {/* Deciding takes the transport's place: below it, it would cover the face. */}
         {story.isWaiting && !story.transitionNote ? <PlayerPrompt playback={story} inRow className="flex-1" /> : <>
-        <button onClick={story.prev} aria-label={t('viewerPrev')} disabled={story.index === 0}
+        <button onClick={story.prev} aria-label={t('viewerPrev')} disabled={cannotGoBack}
           className={`flex-1 ${compact ? 'min-h-11' : 'py-1.5'} flex items-center justify-center rounded-lg bg-gray-700 hover:bg-gray-600 text-xs text-white disabled:opacity-40`}>
           <Icon name="skip-back" className="w-4 h-4" />
         </button>
-        <button onClick={story.togglePlay} aria-label={story.isPlaying ? t('pause') : t('play')}
+        <button onClick={story.togglePlay} aria-label={story.canPause ? t('pause') : t('play')}
           className={`flex-1 ${compact ? 'min-h-11' : 'py-1.5'} flex items-center justify-center rounded-lg bg-cyan-700 hover:bg-cyan-600 text-xs text-white font-semibold`}>
-          <Icon name={story.isPlaying ? 'pause' : 'play'} className="w-4 h-4" />
+          <Icon name={story.canPause ? 'pause' : 'play'} className="w-4 h-4" />
         </button>
-        <button onClick={story.next} aria-label={t('viewerNext')} disabled={story.index >= story.scenes.length - 1}
+        <button onClick={story.next} aria-label={t('viewerNext')} disabled={cannotGoOn}
           className={`flex-1 ${compact ? 'min-h-11' : 'py-1.5'} flex items-center justify-center rounded-lg bg-gray-700 hover:bg-gray-600 text-xs text-white disabled:opacity-40`}>
           <Icon name="skip-forward" className="w-4 h-4" />
         </button>
@@ -398,6 +408,12 @@ export function StoryOverlay({ story, storyId, compact = false, bare = false, ba
         <PlayerSettings container={container} />
       </div>
       {story.transitionNote && <PlayerPrompt playback={story} className="mt-3" />}
+      {/* Without the camera to cover, the question goes under the controls. */}
+      {!compact && <PlayerChoice playback={story} className="mt-3" />}
     </div>
+    {/* Over the camera, low on the screen: the character stays in sight above,
+        and the tap is the big button, for the character moves with the phone. */}
+    {compact && <PlayerChoice playback={story} className="pointer-events-auto absolute inset-x-3 bottom-6 z-30" />}
+    </>
   );
 }

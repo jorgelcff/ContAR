@@ -279,6 +279,7 @@ describe('what a recorded session is told', () => {
       'settings 0', 'scene_started 0', 'scene_completed 0', 'scene_started 1', 'scene_completed 1', 'story_completed 1',
     ]);
     expect(recorder.record.mock.calls[0]).toEqual(['story', 'settings', 0, {
+      confirmChoice: false, remindSeconds: 20,
       calm: false, manualAdvance: false, muted: false, speechRate: 1, motionRate: 1, captions: 'author',
     }]);
   });

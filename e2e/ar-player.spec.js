@@ -1,5 +1,6 @@
 const { test, expect, registerUser } = require('./fixtures');
 const { API_BASE } = require('./config');
+const { groupWithChild, mediator, passFor, recorded } = require('./mediation');
 
 // Quick AR on a computer with a pretend camera: the same player as the browser
 // viewer, behind different controls.
@@ -53,24 +54,21 @@ test.describe('A story in quick AR', () => {
     await expect(caption('Primeira fala')).toBeVisible();
   });
 
-  test('is recorded the same way as in the browser, when a guardian agreed', async ({ page, request }) => {
+  test('is recorded the same way as in the browser, in a mediated session', async ({ page, request }) => {
     test.setTimeout(90_000);
-    const { storyId, headers, token } = await publishStory(request, [{ text: 'Uma fala', advanceOn: 'time', durationSeconds: 3 }]);
-    await page.addInitScript((t) => localStorage.setItem('auth:token', t), token);
-    await request.post(`${API_BASE}/api/consents`, {
-      headers,
-      data: {
-        guardianName: 'Maria', relationship: 'mother', conductor: 'Ana', contact: 'ana@example.com', method: 'screen', language: 'pt',
-        termVersion: '1.1', acceptsRecording: true, acceptsHealthData: true, guardianChecked: true, childAssent: 'yes',
-      },
-    });
-    await page.goto(`/stories/${storyId}/sessions`);
-    await page.getByRole('button', { name: 'Iniciar em RA' }).click();
-    await expect(page.getByText(/Será registrado como/)).toBeVisible();
+    const { storyId } = await publishStory(request, [{ text: 'Uma fala', advanceOn: 'time', durationSeconds: 3 }]);
+    const user = await mediator(request);
+    const child = await groupWithChild(request, user, [storyId]);
+    const { code } = await passFor(request, user, child.path, storyId, 'ar');
+    // A device with no account, from the QR code to the AR chooser of that story.
+    await page.goto(`/m#${code}`);
+    await expect(page).toHaveURL(new RegExp(`/ar\\?storyId=${storyId}$`));
+    await page.getByRole('link', { name: 'Abrir AR Rápida' }).click();
+    await expect(page.getByText('Sessão mediada: será registrada quando a história começar')).toBeVisible();
     await page.getByRole('button', { name: /iniciar história/i }).click();
-    await expect(page.getByText(/^Registrando/)).toBeVisible({ timeout: 30_000 });
-    const recorded = async () => (await (await request.get(`${API_BASE}/api/sessions?storyId=${storyId}`, { headers })).json()).sessions[0];
-    await expect.poll(async () => (await recorded())?.outcome, { timeout: 40_000 }).toBe('story_completed');
-    expect((await recorded()).mode).toBe('ar');
+    await expect(page.getByText('Sessão mediada · registrando')).toBeVisible({ timeout: 30_000 });
+    const last = async () => (await recorded(request, user, child.path))[0];
+    await expect.poll(async () => (await last())?.outcome, { timeout: 40_000 }).toBe('story_completed');
+    expect((await last()).mode).toBe('ar');
   });
 });

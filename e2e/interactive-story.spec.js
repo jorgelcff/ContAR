@@ -1,5 +1,6 @@
 const { test, expect, registerUser } = require('./fixtures');
 const { API_BASE } = require('./config');
+const { groupWithChild, mediator, passFor, recorded } = require('./mediation');
 
 // A story with a question (docs/historias-interativas.md): the player stops at
 // the end of the scene, the answer says where to go, and "back" is the way the
@@ -43,29 +44,21 @@ test.describe('A story with a question', () => {
     return body.storyId;
   }
 
-  test('a recorded session under the new term keeps what was asked and chosen, by ids', async ({ page, request }) => {
+  test('a mediated session under the new term keeps what was asked and chosen, by ids', async ({ page, request }) => {
     test.setTimeout(90_000);
-    const user = await registerUser(request);
-    const headers = { Authorization: `Bearer ${user.token}` };
+    const user = await mediator(request);
     const storyId = await publish(request, user.token);
-    await request.post(`${API_BASE}/api/consents`, {
-      headers,
-      data: {
-        guardianName: 'Maria Responsável', relationship: 'mother', conductor: 'Ana, UFPE', contact: 'ana@example.com', method: 'screen',
-        language: 'pt', termVersion: '1.1', acceptsRecording: true, acceptsHealthData: true, guardianChecked: true, childAssent: 'yes',
-      },
-    });
-    await page.addInitScript((token) => localStorage.setItem('auth:token', token), user.token);
-    await page.goto(`/stories/${storyId}/sessions`);
-    await page.getByRole('button', { name: 'Iniciar sessão' }).click();
+    const child = await groupWithChild(request, user, [storyId]);
+    const { code } = await passFor(request, user, child.path, storyId);
+    await page.goto(`/m#${code}`);
     await page.getByRole('button', { name: 'Começar', exact: true }).click();
 
     const question = page.getByRole('group', { name: 'Para onde vamos?' });
     await question.locator('.escolha-cartao', { hasText: 'Parque' }).click({ timeout: 20000 });
     await expect(page.getByText('A sessão registrada terminou.')).toBeVisible({ timeout: 40_000 });
 
-    const exported = await (await request.get(`${API_BASE}/api/sessions/export?storyId=${storyId}`, { headers })).json();
-    const told = exported.sessions[0].events.filter((e) => e.type !== 'settings').map((e) => [e.type, e.node, e.optionId ?? '']);
+    const [session] = await recorded(request, user, child.path);
+    const told = session.events.filter((e) => e.type !== 'settings').map((e) => [e.type, e.node, e.optionId ?? '']);
     expect(told).toEqual([
       ['scene_started', 'aaaa', ''],
       ['scene_completed', 'aaaa', ''],

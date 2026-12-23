@@ -326,9 +326,8 @@ export default function StoryViewerPage() {
                         before being asked for anything. */}
                     <p className="abertura-nota">
                       {guided ? t('recordingHandBack') : t('viewerMakeYourOwnHint')}{' '}
-                      {guided
-                        ? playAccess?.returnTo && <Link to={playAccess.returnTo} replace>{t('playBackToPanel')}</Link>
-                        : <Link to="/experimentar">{t('viewerMakeYourOwn')}</Link>}
+                      {/* In a session the way back, if any, is in the notice above. */}
+                      {!guided && <Link to="/experimentar">{t('viewerMakeYourOwn')}</Link>}
                     </p>
                   </div>
                 ) : (

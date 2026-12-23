@@ -9,7 +9,9 @@ const RECORDED = ['calm', 'manualAdvance', 'muted', 'speechRate', 'motionRate', 
  * event, which holds what applied rather than "follow calm mode".
  *
  * The profile is made to say the same: calm left to the device counts as
- * off, and the two choices of interactive stories as what calm makes them.
+ * off. The two choices of interactive stories, where the profile leaves them
+ * to calm, are what the calm the session played with makes them: turning calm
+ * off is one change, not three.
  * The volume is not recorded, so a change to it is not seen here.
  *
  * @returns the changed fields with their new values, {} when nothing changed.
@@ -19,8 +21,9 @@ export function profileDrift(profile, events) {
   if (!played) return {};
   const own = cleanPrefs({ ...DEFAULT_PREFS, ...profile });
   const calm = Boolean(own.calm);
+  const playedCalm = typeof played.calm === 'boolean' ? played.calm : calm;
   const expected = {
-    ...own, calm, confirmChoice: confirmsChoice(own, calm), remindSeconds: remindAfter(own, calm),
+    ...own, calm, confirmChoice: confirmsChoice(own, playedCalm), remindSeconds: remindAfter(own, playedCalm),
   };
   return Object.fromEntries(RECORDED
     .filter((name) => played[name] !== undefined && played[name] !== expected[name])

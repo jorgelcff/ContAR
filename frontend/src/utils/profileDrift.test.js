@@ -21,6 +21,12 @@ describe('what changed during a session', () => {
     expect(profileDrift({}, events)).toEqual({ captions: 'subtitle', remindSeconds: 40 });
   });
 
+  it('counts turning calm off as one change, when the profile leaves the choices to calm', () => {
+    expect(profileDrift({ calm: true }, [settings(applied({ calm: false }))])).toEqual({ calm: false });
+    // Chosen in the profile, they are compared as they are.
+    expect(profileDrift({ calm: true, confirmChoice: true }, [settings(applied({ calm: false }))])).toEqual({ calm: false, confirmChoice: false });
+  });
+
   it('is nothing without a settings event at all', () => {
     expect(profileDrift({ calm: true }, [{ type: 'scene_started', scene: 0, t: 0 }])).toEqual({});
     expect(profileDrift({ calm: true }, undefined)).toEqual({});

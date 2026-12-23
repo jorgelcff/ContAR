@@ -199,6 +199,14 @@ Isso também resolve um risco que hoje só é atenuado: a criança segurar um ap
 
 O aviso "Registrando" e o botão de parar continuam em todos os casos.
 
+**Como ficou (branch `feat/sessao-mediada`):**
+- O código do QR code são 256 bits aleatórios, guardados só como hash. Vai depois do `#` (`/m#código`), então o navegador não o manda ao servidor nem para os logs, e a página o tira do endereço antes de usar. O aparelho recebe a história, o modo, o fim e os ajustes da criança: nenhum nome, código da criança ou id de grupo.
+- "Abrir neste aparelho" usa o mesmo código. Não existe mais sessão com a conta do mediador.
+- A sessão também acaba se a história for tirada da criança, se o grupo for suspenso ou se o mediador que criou o código sair do grupo. Um código novo para a mesma criança substitui o anterior.
+- Ao recarregar, o servidor fecha a sessão como "abandonada" mesmo que o último evento do aparelho se perca. Quando o mediador encerra, o aparelho só descobre no próximo envio (até uns 10 s depois do próximo evento); o servidor já recusa tudo desde o encerramento.
+- Os ajustes da criança ficam por cima dos padrões do player, não dos do aparelho, e o que mudar na sessão não é gravado no aparelho. No fim, o painel compara o último evento de ajustes da sessão com o perfil e pergunta se quer guardar a diferença. O volume não é registrado na sessão, então mudança de volume não aparece nessa pergunta.
+- Antes de remover o caminho antigo, conferi produção só com leitura: 0 sessões e 0 autorizações, de qualquer tipo.
+
 ## 7. O que o responsável vê
 
 A página "Minha autorização" cresce, com o mesmo código:

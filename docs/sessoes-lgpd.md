@@ -211,7 +211,7 @@ As decisões 2 e 3 não impediram o código, mas **impedem a coleta**.
 ## 10. Como ligar
 
 O recurso vem desligado. Para ligar, no `backend/.env` do servidor:
-- `SESSION_RECORDING_EMAILS`: contas liberadas, separadas por vírgula. Só liste contas que já existem.
+- ~~`SESSION_RECORDING_EMAILS`~~: não é mais lido. Desde a sessão mediada ([mediacao.md](mediacao.md), seção 6), quem registra é um mediador de um grupo, e só por um QR code de uso único. As rotas desta etapa que criavam autorizações e sessões por história foram removidas; as que leem, exportam, apagam e retiram o que já foi gravado continuam.
 - `CONSENT_SECRET`: 32 caracteres ou mais (ex.: `openssl rand -hex 32`). Cifra o nome do responsável. **Guarde uma cópia fora do servidor:** se ela se perder, os nomes ficam ilegíveis e os códigos dos responsáveis param de funcionar.
 
 O texto do termo fica em `backend/consent/terms.js`. Uma versão publicada nunca é editada: mudança de texto é versão nova, e o registro só volta depois de novo aceite.

@@ -1,6 +1,7 @@
 const { test, expect, registerUser } = require('./fixtures');
 const { API_BASE } = require('./config');
 const AxeBuilder = require('@axe-core/playwright').default;
+const { throughQr } = require('./mediation');
 
 // Set as the admin in backend/scripts/serve-e2e.js.
 const ADMIN = { email: 'e2e-admin@example.com', password: 'senha-de-teste-1' };
@@ -142,14 +143,12 @@ test.describe('Groups', () => {
     await page.getByRole('button', { name: 'Adicionar história' }).click();
     await expect(page.getByRole('button', { name: 'Tirar A praia' })).toBeVisible();
 
-    // One session, straight through the API: conducting it is another screen.
+    // One session, straight through the API: conducting it is e2e/mediated-session.spec.js.
     const [groupId, participantId] = page.url().split('/').slice(-2);
     const path = `/groups/${groupId}/participants/${participantId}`;
     const [{ storyId }] = (await call(request, user, 'get', path)).stories;
-    const { sessionId } = await call(request, user, 'post', `${path}/sessions`, { storyId, mode: 'browser', childAssent: 'yes' });
-    await call(request, user, 'post', `${path}/sessions/${sessionId}/events`, {
-      from: 0, events: [['scene_started', 0], ['paused', 4], ['resumed', 9], ['scene_completed', 20], ['story_completed', 20]].map(([type, t]) => ({ type, scene: 0, t })),
-    });
+    await throughQr(request, user, path, storyId,
+      [['scene_started', 0], ['paused', 4], ['resumed', 9], ['scene_completed', 20], ['story_completed', 20]].map(([type, t]) => ({ type, scene: 0, t })));
     await page.reload();
     await expect(page.getByText('1 sessão · 1 história vista até o fim')).toBeVisible();
     await expect(page.getByText('Mais pausas: cena 1 de “A praia” (1).')).toBeVisible();

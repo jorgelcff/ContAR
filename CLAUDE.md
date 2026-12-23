@@ -93,10 +93,13 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
 - **Mediação** (papéis, grupos, convites): `docs/mediacao.md`. O acesso é decidido
   em `backend/middleware/groupAccess.js`; rota nova precisa de uma linha em
   `test/groupPermissions.test.js`, que falha sem ela.
-- **Sessões registradas** (LGPD, crianças): leia `docs/sessoes-lgpd.md` antes de
-  mexer. Desligado sem `SESSION_RECORDING_EMAILS` e `CONSENT_SECRET`. O player
-  avisa `store/useRecording.js`, que ignora tudo se não foi armado; o visitante
-  comum nunca é registrado. Nenhum campo novo sem motivo no documento; mudar o
+- **Sessões registradas** (LGPD, crianças): leia `docs/sessoes-lgpd.md` e
+  `docs/mediacao.md` antes de mexer. Desligado sem `CONSENT_SECRET`. Só se grava
+  numa sessão mediada: QR code de uso único (`backend/controllers/playController.js`),
+  acesso só em memória (`frontend/src/utils/playAccess.js`), ajustes da criança
+  por cima do aparelho sem gravar no `localStorage` (`store/useViewerPrefs.js`).
+  O player avisa `store/useRecording.js`, que ignora tudo se não foi armado; o
+  visitante comum nunca é registrado. Nenhum campo novo sem motivo no documento; mudar o
   termo (`backend/consent/terms.js`) é criar versão, nunca editar a publicada.
 - **Autosave**: tenta de novo sozinho em erro passageiro; rascunho local em
   `utils/sceneDraft.js`.

@@ -362,10 +362,12 @@ export default function StoryViewerPage() {
             <PlayerPrompt playback={playback} className={transitionNote ? 'passagem-palco' : `decisao-palco ${fullscreen ? '' : 'decisao-larga'}`} />
             <PlayerChoice playback={playback} className={`escolha-palco ${fullscreen ? 'escolha-cheia' : ''}`} />
 
-            {/* Fullscreen toggle */}
+            {/* Fullscreen toggle. Offered on narrow screens only, but once on it
+                stays in every width: a phone turned on its side is wider than
+                md, and hiding it there left no way out of full screen. */}
             {!opening && <button
               onClick={(e) => { e.stopPropagation(); setFullscreen((v) => !v); }}
-              className="md:hidden absolute top-2 right-3 z-30 rounded-full bg-gray-900/60 border border-white/20 w-10 h-10 flex items-center justify-center text-white text-lg backdrop-blur-sm active:bg-gray-900/80"
+              className={`${fullscreen ? '' : 'md:hidden'} absolute top-2 right-3 z-30 rounded-full bg-gray-900/60 border border-white/20 w-10 h-10 flex items-center justify-center text-white text-lg backdrop-blur-sm active:bg-gray-900/80`}
               aria-label={t(fullscreen ? 'playerExitFullscreen' : 'playerFullscreen')}
             >
               {fullscreen

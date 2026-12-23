@@ -236,6 +236,16 @@ No ramo `feat/historias-interativas`, um commit por etapa. **Nada vai direto par
 
 Os textos novos entram nos 4 idiomas no commit que os cria.
 
+### O que o PR 1 fez, onde difere do plano
+- **Voz das perguntas e opções:** a cena não guarda a voz com que a narração foi gerada (ela é escolhida a cada geração, em `AudioPanel`). Por isso o áudio da pergunta e das opções sai na voz padrão de cada idioma (`defaultVoiceFor`), gerado ao salvar a história, no máximo 40 por vez. O que falhar é lido pela voz do aparelho no player.
+- **O personagem não fala a pergunta:** ela toca por um áudio próprio (`utils/cueVoice.js`), sem lip sync. O autor que quiser a boca mexendo pode terminar a narração da cena com a pergunta.
+- **Toque no personagem:** no 2D, pela caixa do avatar projetada na tela mais uma folga (`utils/avatarHit.js`), e só conta toque que não arrastou. Na RA, só o botão grande.
+- **As duas RAs** recebem a pergunta pelo `StoryOverlay` de `pages/ar/arShared.jsx`; o `PseudoARScene.jsx` não foi alterado.
+- **Busca no ARASAAC** passa pelo servidor (`GET /api/pictograms/search`), e a cópia também (`POST /api/media/pictogram/arasaac`). As prévias da busca vêm do próprio ARASAAC, no navegador do autor; a criança só recebe a cópia do ContAR.
+- **Resumo das escolhas:** aparece no painel da criança do mediador (`ChildPage`). A página do responsável mostra os eventos novos na linha do tempo, mas não o resumo.
+- **Preferências novas no perfil da criança:** ficam guardadas e entram nos eventos de configuração, mas só são aplicadas no aparelho da criança quando existir a sessão mediada por QR.
+- **Migração:** histórias sem `flow` tocam como lineares, sem precisar dela. O script `backend/scripts/migrate-story-flow.js` (com `--dry-run`) só preenche `flow` e os `nodeId`.
+
 **PR 2:** dois personagens. Antes, extração do `AvatarActor` e medição de dois avatares num celular real; se ficar lento, paro e mostro os números.
 
 **Depois do PR 1, em ramo separado:** a sessão mediada por QR code (parte 3 da mediação). É também ela que aplica, no aparelho da criança, as preferências que o mediador guarda no perfil, inclusive as duas novas.

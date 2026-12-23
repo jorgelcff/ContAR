@@ -15,8 +15,12 @@ export async function claimPlay(code, { returnTo = '' } = {}) {
   return access;
 }
 
-/** For the recorder: the session's own requests, with the access, surviving the page going away. */
-export const playPost = (path, body) => playRequest(path, { method: 'POST', body, keepalive: true });
+/**
+ * For the recorder: the session's own requests, surviving the page going away.
+ * With the token it was armed with: the last event leaves after the access is
+ * already gone from memory.
+ */
+export const playPoster = (token) => (path, body) => playRequest(path, { method: 'POST', body, keepalive: true, token });
 
 /** The page is going away, or the session is over: the access goes, here and on the server. */
 export function leavePlay() {

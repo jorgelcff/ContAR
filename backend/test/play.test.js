@@ -150,14 +150,14 @@ describe('making a code', () => {
     await issue(child, { childAssent: undefined }).expect(201);
   });
 
-  it('shows on the child’s page while open, without its code', async () => {
-    expect((await as(owner, 'get', of(child))).body.openPass).toBeNull();
+  it('shows on the child’s page, the last one, without its code', async () => {
+    expect((await as(owner, 'get', of(child))).body.lastPass).toBeNull();
     const { code, passId } = (await issue()).body;
     const { body } = await as(owner, 'get', of(child));
-    expect(body.openPass).toMatchObject({ passId, status: 'waiting' });
+    expect(body.lastPass).toMatchObject({ passId, status: 'waiting' });
     expect(JSON.stringify(body)).not.toContain(code);
     await as(owner, 'post', of(child, `/passes/${passId}/end`)).expect(200);
-    expect((await as(owner, 'get', of(child))).body.openPass).toBeNull();
+    expect((await as(owner, 'get', of(child))).body.lastPass).toMatchObject({ passId, status: 'ended' });
   });
 
   it('is watched and ended only from inside the group', async () => {
@@ -227,9 +227,16 @@ describe('the device', () => {
 
   it('ends when the page goes away: a reload does not get back in', async () => {
     const { play, code } = await open();
+    const { sessionId } = (await play.post('/session').expect(201)).body;
+    await play.post('/events', { from: 0, events: [event('scene_started', 4)] }).expect(200);
     await play.post('/leave').expect(200);
     await play.get('/story').expect(410);
     await claim(code).expect(404);
+    // Its last event may never arrive: the session says it was left all the same.
+    const { events } = await Session.findById(sessionId).lean();
+    expect(events.map((e) => e.type)).toEqual(['scene_started', 'abandoned']);
+    // And when it does arrive, after, it adds nothing.
+    await play.post('/events', { from: 1, events: [event('abandoned', 5)] }).expect(410);
   });
 
   it('ends after four hours, with the session closed as stopped', async () => {

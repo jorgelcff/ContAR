@@ -134,6 +134,29 @@ describe('the session recorder', () => {
   });
 });
 
+describe('a mediated session’s device', () => {
+  it('sends with its own access, to its own paths, and nothing through the account', async () => {
+    const own = vi.fn(async (path) => (path === '/session' ? { sessionId: 'p', recordsChoices: true } : {}));
+    recorder.arm({ storyId: 's1', mode: 'ar', post: own, open: '/session', events: '/events' });
+    recorder.record('s1', 'scene_started', 0);
+    await wait(0);
+    recorder.record('s1', 'story_completed', 0);
+    await wait(0);
+    expect(post).not.toHaveBeenCalled();
+    expect(own.mock.calls.map(([path]) => path)).toEqual(['/session', '/events', '/events']);
+    expect(own.mock.calls[0][1]).toMatchObject({ mode: 'ar', storyId: 's1' });
+    expect(own.mock.calls[2][1]).toMatchObject({ from: 1, events: [{ type: 'story_completed' }] });
+  });
+
+  it('gives up when its access has ended', async () => {
+    const own = vi.fn(async () => { throw Object.assign(new Error('410'), { status: 410 }); });
+    recorder.arm({ storyId: 's1', mode: 'browser', post: own, open: '/session', events: '/events' });
+    recorder.record('s1', 'scene_started', 0);
+    await wait(0);
+    expect(recorder.state.status).toBe('refused');
+  });
+});
+
 describe('choices in a recorded session', () => {
   const play = async () => {
     recorder.arm(target);

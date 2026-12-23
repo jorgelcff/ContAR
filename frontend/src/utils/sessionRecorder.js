@@ -48,9 +48,11 @@ export function createRecorder({ post, onChange, now = () => performance.now(), 
     mine.sending = true;
     const batch = mine.queue.slice(0, MAX_BATCH);
     try {
+      // A mediated session's device sends with its own access, to its own routes.
+      const send = mine.target.post || post;
       if (!mine.sessionId) {
         const { storyId, consentId, mode } = mine.target;
-        const opened = await post('/sessions', { storyId, consentId, mode, appVersion });
+        const opened = await send(mine.target.open || '/sessions', { storyId, consentId, mode, appVersion });
         mine.sessionId = opened.sessionId;
         mine.recordsChoices = opened.recordsChoices === true;
         // Made before the answer came: what this consent does not name goes now.
@@ -60,7 +62,7 @@ export function createRecorder({ post, onChange, now = () => performance.now(), 
           if (!batch.length) return;
         }
       }
-      await post(`/sessions/${mine.sessionId}/events`, { from: mine.stored, events: batch });
+      await send(mine.target.events || `/sessions/${mine.sessionId}/events`, { from: mine.stored, events: batch });
       mine.stored += batch.length;
       mine.queue.splice(0, batch.length);
       mine.tries = 0;
@@ -126,7 +128,11 @@ export function createRecorder({ post, onChange, now = () => performance.now(), 
     /** Resolves when nothing is on its way any more: what to wait for before reading the list. */
     get settled() { return settled; },
     record,
-    /** target: { storyId, consentId, participantCode, mode: 'browser' | 'ar' } */
+    /**
+     * target: { storyId, consentId, participantCode, mode: 'browser' | 'ar' },
+     * or, for a mediated session's device, { storyId, mode, post, open, events }:
+     * its own way of sending and the paths that open its session and take its events.
+     */
     arm(target) {
       this.leave();
       run = { target, sessionId: '', recordsChoices: false, startedAt: 0, scene: 0, queue: [], stored: 0, tries: 0, timer: 0, sending: false, over: false, refused: false, settle: () => {} };

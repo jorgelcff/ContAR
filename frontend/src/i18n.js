@@ -1311,6 +1311,14 @@ const en = {
   playGoneTitle: "This code no longer works",
   playGoneText: "It works only once and for 10 minutes. Ask the mediator for a new one.",
   childStartSession: "Start session",
+  recordingArmedMediated: "Mediated session: recorded once the story starts",
+  recordingOnMediated: "Mediated session · recording",
+  recordingOfflineMediated: "No connection: nothing is being saved right now",
+  playBackToPanel: "Back to the child’s page",
+  playDriftTitle: "During the session, these settings were changed:",
+  playDriftHint: "Save them in this child’s profile, for the next sessions? The device keeps its own either way.",
+  playDriftKeep: "Save in the profile",
+  playDriftSkip: "Not now",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2609,6 +2617,14 @@ const pt = {
   playGoneTitle: "Este código não vale mais",
   playGoneText: "Ele vale uma vez só, por 10 minutos. Peça um novo ao mediador.",
   childStartSession: "Iniciar sessão",
+  recordingArmedMediated: "Sessão mediada: será registrada quando a história começar",
+  recordingOnMediated: "Sessão mediada · registrando",
+  recordingOfflineMediated: "Sem conexão: nada está sendo salvo agora",
+  playBackToPanel: "Voltar à página da criança",
+  playDriftTitle: "Durante a sessão, estes ajustes foram mudados:",
+  playDriftHint: "Guardar no perfil desta criança, para as próximas sessões? O aparelho continua com os dele de qualquer forma.",
+  playDriftKeep: "Guardar no perfil",
+  playDriftSkip: "Agora não",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -3803,6 +3819,14 @@ const es = {
   playGoneTitle: "Este código ya no sirve",
   playGoneText: "Sirve una sola vez, durante 10 minutos. Pide uno nuevo a quien media.",
   childStartSession: "Iniciar sesión",
+  recordingArmedMediated: "Sesión mediada: se registrará cuando empiece la historia",
+  recordingOnMediated: "Sesión mediada · registrando",
+  recordingOfflineMediated: "Sin conexión: ahora no se guarda nada",
+  playBackToPanel: "Volver a la página del niño o la niña",
+  playDriftTitle: "Durante la sesión se cambiaron estos ajustes:",
+  playDriftHint: "¿Guardarlos en el perfil de este niño o niña, para las próximas sesiones? El dispositivo mantiene los suyos de todos modos.",
+  playDriftKeep: "Guardar en el perfil",
+  playDriftSkip: "Ahora no",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -4997,6 +5021,14 @@ const fr = {
   playGoneTitle: "Ce code ne fonctionne plus",
   playGoneText: "Il ne sert qu’une fois, pendant 10 minutes. Demandez-en un nouveau à la personne qui accompagne.",
   childStartSession: "Commencer la séance",
+  recordingArmedMediated: "Séance accompagnée : enregistrée quand l’histoire commencera",
+  recordingOnMediated: "Séance accompagnée · enregistrement",
+  recordingOfflineMediated: "Hors ligne : rien n’est sauvegardé en ce moment",
+  playBackToPanel: "Retour à la page de l’enfant",
+  playDriftTitle: "Pendant la séance, ces réglages ont été modifiés :",
+  playDriftHint: "Les enregistrer dans le profil de cet enfant, pour les prochaines séances ? L’appareil garde les siens dans tous les cas.",
+  playDriftKeep: "Enregistrer dans le profil",
+  playDriftSkip: "Pas maintenant",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -40,9 +40,10 @@ async function getChild(req, res) {
   const [[described], sessions, pass] = await Promise.all([
     describeParticipants([participant]),
     Session.find(sessionsOf(req)).sort({ startedAt: -1 }).lean(),
-    // The one still open, so a reloaded panel can watch and end it. Its code
-    // is not kept, so it cannot be shown again.
-    PlayPass.findOne({ participantId: participant.participantId, endedAt: null }).sort({ createdAt: -1 }).lean(),
+    // The last one, open or not: a reloaded panel can watch and end it, and ask
+    // about the settings once it is over. Its code is not kept, so it cannot be
+    // shown again. Passes are gone a day after they were made.
+    PlayPass.findOne({ participantId: participant.participantId }).sort({ createdAt: -1 }).lean(),
   ]);
   const own = participant.stories || [];
   const shared = group.stories || [];
@@ -66,7 +67,7 @@ async function getChild(req, res) {
     progress: progress(sessions, (id) => stories.get(id).title),
     choices: choicesOf(sessions, graphs, (id) => stories.get(id).title),
     sessions: sessions.slice(0, LIST_LIMIT).map(titled),
-    openPass: pass && ['waiting', 'playing'].includes(passStatus(pass).status) ? passStatus(pass) : null,
+    lastPass: pass ? passStatus(pass) : null,
   });
 }
 

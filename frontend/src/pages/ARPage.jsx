@@ -3,7 +3,7 @@ import { pickNarration } from '../utils/narration';
 import { MARKER_AR_ENABLED } from '../utils/features';
 import i18n from '../i18n';
 import ErrorBoundary from '../components/ui/ErrorBoundary';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import * as THREE from 'three';
 import { QRCodeCanvas } from 'qrcode.react';
@@ -19,6 +19,7 @@ import { calmPreset, captionMode } from '../utils/viewerPrefs';
 import PlayerSettings from '../components/player/PlayerSettings';
 import RecordingNotice from '../components/sessions/RecordingNotice';
 import { useIsGuided } from '../store/useRecording';
+import { getPlayAccess } from '../utils/playAccess';
 import PlayerPrompt from '../components/player/PlayerPrompt';
 import SceneSteps from '../components/player/SceneSteps';
 import { createNarrationMouth } from '../utils/narrationMouth';
@@ -933,6 +934,11 @@ export default function ARPage() {
     sceneId: searchParams.get('sceneId') || undefined,
     lang: narrationLanguageParam || undefined,
   });
+  // A whole new page, so the camera and the AR session are let go of for
+  // certain. Except in a mediated session: its access lives in this page, and
+  // a reload would end it, so the child could not try another mode.
+  const navigate = useNavigate();
+  const backToChooser = () => (getPlayAccess() ? navigate(chooserHref) : window.location.assign(chooserHref));
 
   if (mode === "surface") {
     const scaleParam = parseFloat(searchParams.get("scale"));
@@ -952,7 +958,7 @@ export default function ARPage() {
         narrativeIsFallback={effectiveNarrativeIsFallback}
         posePreset={effectivePosePreset}
         displayMode={effectiveTextDisplayMode}
-        onBack={() => window.location.assign(chooserHref)}
+        onBack={backToChooser}
       />
     );
   }
@@ -974,7 +980,7 @@ export default function ARPage() {
         narrativeIsFallback={effectiveNarrativeIsFallback}
         posePreset={effectivePosePreset}
         displayMode={effectiveTextDisplayMode}
-        onBack={() => window.location.assign(chooserHref)}
+        onBack={backToChooser}
       />
     );
   }

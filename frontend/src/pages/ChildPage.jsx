@@ -47,7 +47,10 @@ export default function ChildPage() {
         <>
           {data.suspended && <p role="status" className="border-l-4 border-amber-500 pl-4">{t('groupSuspended')}</p>}
           <Permission data={data} api={api} onChanged={load} onErased={() => navigate(`/groups/${groupId}`, { replace: true })} />
-          {mayChange && <MediatedSession data={data} api={api} groupId={groupId} participantId={participantId} onChanged={load} />}
+          {mayChange && <MediatedSession
+              data={data} api={api} groupId={groupId} participantId={participantId} onChanged={load}
+              onSaveProfile={async (next) => { await api.saveSettings(next); await load(); }}
+            />}
           {mayChange && <Profile settings={data.settings} onSave={async (next) => { await api.saveSettings(next); await load(); }} />}
           {active && (
             <Stories

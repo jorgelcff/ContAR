@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { QRCodeCanvas } from 'qrcode.react';
 import { claimPlay } from '../../api/playApi';
 import { playLink, playerPath } from '../../utils/playAccess';
+import { profileDrift, withDrift } from '../../utils/profileDrift';
+import { describeSettings } from '../../utils/sessionView';
 import { stripEmojis } from '../../utils/text';
 import { Field } from '../sessions/fields';
 import { ACTION, FIELD, PRIMARY } from '../sessions/styles';
@@ -12,6 +14,8 @@ import { useAction } from './useAction';
 
 const WATCH_EVERY_MS = 4000;
 const OPEN = ['waiting', 'playing'];
+// Answered for these sessions, while the page lives: asked once each.
+const answered = new Set();
 
 /** The stories this child may be given, each once. */
 const playable = (data) => {
@@ -25,7 +29,7 @@ const playable = (data) => {
  * through a QR code. The code is shown once and is not kept anywhere: a
  * reloaded panel can watch and end the session, but not show it again.
  */
-export default function MediatedSession({ data, api, groupId, participantId, onChanged }) {
+export default function MediatedSession({ data, api, groupId, participantId, onChanged, onSaveProfile }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const id = useId();
@@ -37,7 +41,7 @@ export default function MediatedSession({ data, api, groupId, participantId, onC
   const [childSaidNo, setChildSaidNo] = useState(false);
   // The panel's own copy, with the code while it is fresh; the server's otherwise.
   const [pass, setPass] = useState(null);
-  const shown = pass || data.openPass;
+  const shown = pass || data.lastPass;
   const open = shown && OPEN.includes(shown.status);
   const chosen = storyId || (stories.length === 1 ? stories[0].storyId : '');
   const time = (at) => new Date(at).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' });
@@ -56,6 +60,26 @@ export default function MediatedSession({ data, api, groupId, participantId, onC
     }, WATCH_EVERY_MS);
     return () => { current = false; clearInterval(timer); };
   }, [api, passId, onChanged]);
+
+  // Once it is over: what the session was played with that the profile does
+  // not say, read from the session itself, so it works whichever device it was.
+  const [drift, setDrift] = useState(null);
+  const endedSession = !open && shown?.sessionId && !answered.has(shown.sessionId) ? shown.sessionId : '';
+  useEffect(() => {
+    if (!endedSession) return undefined;
+    let current = true;
+    api.session(endedSession)
+      .then((session) => { if (current) setDrift({ sessionId: endedSession, changes: profileDrift(data.settings, session.events) }); })
+      .catch(() => {});
+    return () => { current = false; };
+  }, [api, endedSession, data.settings]);
+  const changes = drift?.sessionId === endedSession ? drift.changes : {};
+  const changed = describeSettings(changes, {}, t, i18n.language);
+  const settle = (keep) => run(async () => {
+    if (keep) await onSaveProfile(withDrift(data.settings, changes));
+    answered.add(endedSession);
+    setDrift(null);
+  }, { 409: 'childNoConsent' });
 
   const start = (childAssent) => run(async () => {
     try {
@@ -116,6 +140,18 @@ export default function MediatedSession({ data, api, groupId, participantId, onC
         <p role="status" className="border-l-4 border-gray-500 pl-4 text-gray-300">
           {t(`playEnded_${shown.status === 'expired' ? 'expired' : shown.endReason || 'mediator'}`)}
         </p>
+      )}
+
+      {changed.length > 0 && (
+        <div role="status" className="flex max-w-xl flex-col gap-3 rounded-xl border-2 border-amber-600 p-4">
+          <p className="font-semibold">{t('playDriftTitle')}</p>
+          <ul className="list-disc pl-5 text-gray-200">{changed.map((line) => <li key={line}>{line}</li>)}</ul>
+          <p className="text-sm text-gray-300">{t('playDriftHint')}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={busy} onClick={() => settle(true)} className={PRIMARY}>{t('playDriftKeep')}</button>
+            <button type="button" disabled={busy} onClick={() => settle(false)} className={ACTION}>{t('playDriftSkip')}</button>
+          </div>
+        </div>
       )}
 
       {!open && (

@@ -101,13 +101,13 @@ async function getPass(req, res) {
   return pass ? res.json(passStatus(pass)) : res.status(404).json({ error: 'Not found' });
 }
 
-/** The last word in a session the device can no longer send: it was stopped. */
-async function stopSession(sessionId) {
+/** The last word in a session the device can no longer send: stopped, or left. */
+async function stopSession(sessionId, type = 'recording_stopped') {
   const session = await Session.findById(sessionId).lean();
   if (!session || isFinal(session.events[session.events.length - 1])) return;
   const last = session.events[session.events.length - 1];
   const t = Math.max(last?.t || 0, Math.round((Date.now() - session.startedAt.getTime()) / 1000));
-  const event = { type: 'recording_stopped', scene: last?.scene || 0, t: Math.min(t, 24 * 60 * 60) };
+  const event = { type, scene: last?.scene || 0, t: Math.min(t, 12 * 60 * 60) };
   await Session.updateOne(
     { _id: sessionId, events: { $size: session.events.length } },
     { $push: { events: event }, $max: { endedAt: new Date(session.startedAt.getTime() + event.t * 1000) } },
@@ -221,6 +221,8 @@ async function addEvents(req, res) {
 // POST /api/play/leave — the page is going away (a reload included): nothing comes back to it.
 async function leave(req, res) {
   await endPass(req.pass._id, 'left');
+  // The device's own last event may be on its way, or lost with the page.
+  if (req.pass.sessionId) await stopSession(req.pass.sessionId, 'abandoned');
   return res.json({ ended: true });
 }
 

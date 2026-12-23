@@ -19,6 +19,7 @@ import SceneSteps from '../components/player/SceneSteps';
 import PlayerChoice from '../components/player/PlayerChoice';
 import RecordingNotice from '../components/sessions/RecordingNotice';
 import { useIsGuided } from '../store/useRecording';
+import { usePlayAccess } from '../hooks/usePlayAccess';
 import { stripEmojis, linkifyText } from '../utils/text';
 import './viewer.css';
 
@@ -46,6 +47,7 @@ export default function StoryViewerPage() {
   // In a recorded session the screen is in a child's hands, on an adult's
   // account: nothing on it leads out of the story.
   const guided = useIsGuided(id);
+  const playAccess = usePlayAccess();
   const { motionRate, captions, manualAdvance } = useViewerPrefs();
   const playback = usePlayback(id, {
     voice: voiceFromAudio(audio),
@@ -310,9 +312,12 @@ export default function StoryViewerPage() {
                     <p className="abertura-fim">{t('viewerTheEnd')}</p>
                     <h2>{title}</h2>
                     <div className="abertura-acoes">
-                      <button onClick={restart} className="abertura-botao">
-                        {t('viewerWatchAgain')}
-                      </button>
+                      {/* A mediated session's access ends with the story: there is no again. */}
+                      {!playAccess && (
+                        <button onClick={restart} className="abertura-botao">
+                          {t('viewerWatchAgain')}
+                        </button>
+                      )}
                       {!guided && <Link to={arHref} className="abertura-botao-linha">{t('viewerOpenAr')}</Link>}
                     </div>
                     {/* The moment someone has just watched a whole story is the
@@ -322,7 +327,7 @@ export default function StoryViewerPage() {
                     <p className="abertura-nota">
                       {guided ? t('recordingHandBack') : t('viewerMakeYourOwnHint')}{' '}
                       {guided
-                        ? <Link to={`/stories/${id}/sessions`} replace>{t('recordingBackToSessions')}</Link>
+                        ? playAccess?.returnTo && <Link to={playAccess.returnTo} replace>{t('playBackToPanel')}</Link>
                         : <Link to="/experimentar">{t('viewerMakeYourOwn')}</Link>}
                     </p>
                   </div>

@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { recorder } from '../../store/useRecording';
+import { leavePlay } from '../../api/playApi';
+import { getPlayAccess } from '../../utils/playAccess';
 
 /**
  * Ends a recording when its story leaves the screen.
@@ -19,6 +21,10 @@ export default function RecordingGuard() {
   useEffect(() => {
     const moved = cameFrom.current !== place;
     cameFrom.current = place;
+    // A mediated session's access goes as soon as its story is off the screen:
+    // whoever uses the device next is someone else.
+    const access = getPlayAccess();
+    if (access && pathname !== `/story/${access.storyId}` && arStory !== access.storyId && pathname !== '/m') leavePlay();
     const { status, storyId } = recorder.state;
     if (status === 'off') return;
     const onStage = pathname === `/story/${storyId}` || arStory === storyId;
@@ -27,7 +33,8 @@ export default function RecordingGuard() {
   }, [place, pathname, arStory]);
 
   useEffect(() => {
-    const leave = () => recorder.leave();
+    // A reload is a leaving too: the access lives in memory, and the code is spent.
+    const leave = () => { recorder.leave(); leavePlay(); };
     window.addEventListener('pagehide', leave);
     return () => window.removeEventListener('pagehide', leave);
   }, []);

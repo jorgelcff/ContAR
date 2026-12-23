@@ -1,5 +1,6 @@
 import axios from 'axios';
 import i18n from '../i18n';
+import { getPlayAccess, playAccessFor } from '../utils/playAccess';
 
 // VITE_API_BASE_URL is the backend's origin (e.g. https://host.example.com),
 // not its full API root — every backend route lives under /api (see
@@ -99,8 +100,25 @@ export async function publishStory(storyId, isPublic) {
   return data;
 }
 
-/** Load a scene by ID. */
+/**
+ * With a mediated session's access instead of an account (utils/playAccess.js).
+ * fetch, not axios: the interceptor above would put the account's token in its
+ * place, and the device may not have one at all.
+ */
+export async function playRequest(path, { method = 'GET', body, keepalive = false, token = getPlayAccess()?.token } = {}) {
+  const res = await fetch(`${apiBaseUrl}/play${path}`, {
+    method,
+    keepalive,
+    headers: { ...(body && { 'Content-Type': 'application/json' }), ...(token && { Authorization: `Pass ${token}` }) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status, response: { status: res.status } });
+  return res.json();
+}
+
+/** Load a scene by ID: through the session's access while there is one. */
 export async function getScene(id) {
+  if (getPlayAccess()) return playRequest(`/scene/${encodeURIComponent(id)}`);
   const { data } = await api.get(`/scene/${id}`);
   return data;
 }
@@ -118,6 +136,8 @@ export async function getStory(id) {
  * actually worked.
  */
 export async function getPublicStory(id, from = '') {
+  // A mediated session counts no view and needs no link: it is not a visit.
+  if (playAccessFor(id)) return playRequest('/story');
   const query = from ? `?from=${encodeURIComponent(from)}` : '';
   const { data } = await api.get(`/story/public/${id}${query}`);
   return data;

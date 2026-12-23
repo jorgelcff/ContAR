@@ -150,6 +150,16 @@ describe('making a code', () => {
     await issue(child, { childAssent: undefined }).expect(201);
   });
 
+  it('shows on the child’s page while open, without its code', async () => {
+    expect((await as(owner, 'get', of(child))).body.openPass).toBeNull();
+    const { code, passId } = (await issue()).body;
+    const { body } = await as(owner, 'get', of(child));
+    expect(body.openPass).toMatchObject({ passId, status: 'waiting' });
+    expect(JSON.stringify(body)).not.toContain(code);
+    await as(owner, 'post', of(child, `/passes/${passId}/end`)).expect(200);
+    expect((await as(owner, 'get', of(child))).body.openPass).toBeNull();
+  });
+
   it('is watched and ended only from inside the group', async () => {
     const { passId } = (await issue()).body;
     const stranger = await mediator('Cris');

@@ -43,6 +43,10 @@ export const child = (groupId, participantId) => {
     unassign: (storyId) => remove(`${path}/stories/${encodeURIComponent(storyId)}`),
     session: (id) => get(`${path}/sessions/${encodeURIComponent(id)}`),
     deleteSession: (id) => remove(`${path}/sessions/${encodeURIComponent(id)}`),
+    // A mediated session: the code comes back once, here, and is never stored.
+    startPass: (body) => post(`${path}/passes`, body),
+    pass: (id) => get(`${path}/passes/${encodeURIComponent(id)}`),
+    endPass: (id) => post(`${path}/passes/${encodeURIComponent(id)}/end`),
     exportAs: (format) => get(`${path}/export`, { format }),
   };
 };

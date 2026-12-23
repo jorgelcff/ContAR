@@ -27,6 +27,7 @@ const ARPage            = lazy(() => import('./pages/ARPage'));
 const WelcomePage       = lazy(() => import('./pages/WelcomePage'));
 const SessionsPage      = lazy(() => import('./pages/SessionsPage'));
 const GuardianPage      = lazy(() => import('./pages/GuardianPage'));
+const PlayClaimPage     = lazy(() => import('./pages/PlayClaimPage'));
 const InvitePage        = lazy(() => import('./pages/InvitePage'));
 const GroupsPage        = lazy(() => import('./pages/GroupsPage'));
 const GroupPage         = lazy(() => import('./pages/GroupPage'));
@@ -159,6 +160,8 @@ export default function App() {
           <Route path="/story" element={<Navigate to="/" replace />} />
           <Route path="/scene" element={<Navigate to="/" replace />} />
           <Route path="/ar" element={<ARPage />} />
+          {/* A mediated session's QR code: the code after the #, nothing else. */}
+          <Route path="/m" element={<PlayClaimPage />} />
           <Route
             path="/welcome"
             element={

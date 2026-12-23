@@ -30,6 +30,10 @@ function Children({ data, busy, onAdd }) {
               {p.inviteExpiresAt && <> · {t('inviteOpen', { date: new Date(p.inviteExpiresAt).toLocaleDateString(i18n.language) })}</>}
             </p>
             {p.toConfirm && p.status !== 'to_confirm' && <p className="text-sm text-amber-300">{t('childToConfirm')}</p>}
+            {/* The panel is on the child's page: that is where the child is chosen. */}
+            {p.status === 'active' && !data.suspended && (
+              <Link to={`/groups/${data.groupId}/${p.participantId}`} className="text-sm font-medium text-cyan-300 underline underline-offset-4">{t('childStartSession')}</Link>
+            )}
           </li>
         ))}
       </ul>

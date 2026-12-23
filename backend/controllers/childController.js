@@ -1,6 +1,7 @@
 const Consent = require('../models/Consent');
 const Group = require('../models/Group');
 const Participant = require('../models/Participant');
+const PlayPass = require('../models/PlayPass');
 const Session = require('../models/Session');
 const Story = require('../models/Story');
 const { isActive, describeParticipants } = require('../utils/groupData');
@@ -9,6 +10,7 @@ const { noteGroup } = require('../utils/sessionRetention');
 const { cleanProfile, progress, summary, withEvents, toCsv } = require('../utils/sessionData');
 const { startSession, appendEvents } = require('../utils/recordingFlow');
 const { choicesOf } = require('../utils/choiceSummary');
+const { passStatus } = require('../utils/playPass');
 const { INTERACTION_EVENTS } = require('../models/Session');
 
 /** What a mediator does with a child whose guardian said yes. */
@@ -35,9 +37,12 @@ const sessionsOf = (req) => ({ groupId: req.group.groupId, participantId: req.pa
 // GET /api/groups/:groupId/participants/:participantId
 async function getChild(req, res) {
   const { participant, group } = req;
-  const [[described], sessions] = await Promise.all([
+  const [[described], sessions, pass] = await Promise.all([
     describeParticipants([participant]),
     Session.find(sessionsOf(req)).sort({ startedAt: -1 }).lean(),
+    // The one still open, so a reloaded panel can watch and end it. Its code
+    // is not kept, so it cannot be shown again.
+    PlayPass.findOne({ participantId: participant.participantId, endedAt: null }).sort({ createdAt: -1 }).lean(),
   ]);
   const own = participant.stories || [];
   const shared = group.stories || [];
@@ -61,6 +66,7 @@ async function getChild(req, res) {
     progress: progress(sessions, (id) => stories.get(id).title),
     choices: choicesOf(sessions, graphs, (id) => stories.get(id).title),
     sessions: sessions.slice(0, LIST_LIMIT).map(titled),
+    openPass: pass && ['waiting', 'playing'].includes(passStatus(pass).status) ? passStatus(pass) : null,
   });
 }
 

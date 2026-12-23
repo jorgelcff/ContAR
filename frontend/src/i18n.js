@@ -1181,6 +1181,8 @@ const en = {
   epElsewhereBody: "Another tab or device is editing it. Only one place edits at a time, so that neither erases what the other did. Editing here loads the latest saved version.",
   epElsewhereTakeOver: "Edit here",
   epElsewhereBack: "Back to my scenes",
+  playerSceneOfUpTo: "Scene {{current}} of up to {{total}}",
+  playerSceneAt: "Scene {{current}}",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2349,6 +2351,8 @@ const pt = {
   epElsewhereBody: "Outra aba ou outro aparelho está editando esta cena. Só um lugar edita por vez, para que um não apague o que o outro fez. Editar aqui carrega a última versão salva.",
   epElsewhereTakeOver: "Editar aqui",
   epElsewhereBack: "Voltar para minhas cenas",
+  playerSceneOfUpTo: "Cena {{current}} de até {{total}}",
+  playerSceneAt: "Cena {{current}}",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -3413,6 +3417,8 @@ const es = {
   epElsewhereBody: "Otra pestaña u otro dispositivo la está editando. Solo un lugar edita a la vez, para que ninguno borre lo que hizo el otro. Editar aquí carga la última versión guardada.",
   epElsewhereTakeOver: "Editar aquí",
   epElsewhereBack: "Volver a mis escenas",
+  playerSceneOfUpTo: "Escena {{current}} de hasta {{total}}",
+  playerSceneAt: "Escena {{current}}",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -4477,6 +4483,8 @@ const fr = {
   epElsewhereBody: "Un autre onglet ou un autre appareil la modifie. Un seul endroit modifie à la fois, pour que l'un n'efface pas ce que l'autre a fait. Modifier ici charge la dernière version enregistrée.",
   epElsewhereTakeOver: "Modifier ici",
   epElsewhereBack: "Retour à mes scènes",
+  playerSceneOfUpTo: "Scène {{current}} sur {{total}} au plus",
+  playerSceneAt: "Scène {{current}}",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

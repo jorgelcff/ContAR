@@ -23,8 +23,9 @@ function fakeVoice(over = {}) {
 /** Mounts a story of these scenes; `set` changes the host's side of the deal. */
 async function mount(scenes, options = {}) {
   getPublicStory.mockResolvedValue({
-    scenes: scenes.map(({ sceneId, advanceOn, durationSeconds, transitionText }, order) => (
-      { sceneId: sceneId || `s${order}`, order, advanceOn, durationSeconds, transitionText }
+    flow: options.flow,
+    scenes: scenes.map(({ sceneId, advanceOn, durationSeconds, transitionText, nodeId, interaction }, order) => (
+      { sceneId: sceneId || `s${order}`, order, advanceOn, durationSeconds, transitionText, nodeId, interaction }
     )),
   });
   getScene.mockImplementation(async (id) => {
@@ -328,3 +329,75 @@ describe('what a recorded session is told', () => {
     expect(recorder.record.mock.calls[0][3].speechRate).toBe(0.7);
   });
 });
+
+describe('a story with choices', () => {
+  const pic = { url: 'https://x/p.png' };
+  const ask = (options) => ({ ...timed(5), nodeId: 'q', interaction: { kind: 'choice', options } });
+  const opt = (optionId, next) => ({ optionId, next, label: { pt: { text: optionId } }, pictogram: pic });
+  // The question; the park ends the story, the beach goes to the last scene.
+  const beachOrPark = () => [ask([opt('praia', 'c'), opt('parque', 'end')]), { ...timed(5), nodeId: 'b' }, { ...timed(5), nodeId: 'c' }];
+
+  it('asks at the end of the scene, waits without limit, and goes where the answer leads', async () => {
+    const story = await mount(beachOrPark(), { flow: 'branching' });
+    await story.do((p) => p.start());
+    await story.wait(5200);
+    expect(story.now).toMatchObject({ index: 0, isAsking: true, isPlaying: false });
+    expect(story.now.question.options.map((o) => o.optionId)).toEqual(['praia', 'parque']);
+    expect(story.now.steps).toEqual({ visited: [0], total: 2 });
+    await story.wait(10 * 60 * 1000);
+    expect(story.now).toMatchObject({ index: 0, isAsking: true, hasFinished: false });
+
+    await story.do((p) => p.answer('praia'));
+    expect(story.now).toMatchObject({ index: 2, isAsking: false, isPlaying: true, question: null });
+    expect(story.now.steps).toEqual({ visited: [0, 2], total: 2 });
+  });
+
+  it('goes back the way it came, not up the list, and asks again', async () => {
+    const story = await mount(beachOrPark(), { flow: 'branching' });
+    await story.do((p) => p.start());
+    await story.wait(5200);
+    await story.do((p) => p.answer('praia'));
+    await story.do((p) => p.prev());
+    expect(story.now).toMatchObject({ index: 0, steps: { visited: [0] } });
+    await story.wait(5200);
+    expect(story.now.isAsking).toBe(true);
+    await story.do((p) => p.answer('parque'));
+    expect(story.now.hasFinished).toBe(true);
+  });
+
+  it('goes on to the question when asked to skip, never past it', async () => {
+    const story = await mount(beachOrPark(), { flow: 'branching' });
+    await story.do((p) => p.start());
+    await story.do((p) => p.next());
+    expect(story.now).toMatchObject({ index: 0, isAsking: true });
+    await story.do((p) => p.next());
+    expect(story.now).toMatchObject({ index: 0, isAsking: true });
+  });
+
+  it('holds a question when paused, and still takes the answer', async () => {
+    const story = await mount(beachOrPark(), { flow: 'branching' });
+    await story.do((p) => p.start());
+    await story.wait(5200);
+    await story.do((p) => p.togglePlay());
+    expect(story.now).toMatchObject({ isAsking: true, isHeld: true });
+    expect(recorder.record).toHaveBeenCalledWith('story', 'paused', 0, undefined);
+    await story.do((p) => p.answer('praia'));
+    expect(story.now).toMatchObject({ index: 2, isHeld: false });
+  });
+
+  it('counts only "scene 3" once a loop is in reach', async () => {
+    const scenes = beachOrPark();
+    scenes[2].interaction = { kind: 'none', next: 'q' };
+    const story = await mount(scenes, { flow: 'branching' });
+    await story.do((p) => p.start());
+    expect(story.now.steps.total).toBeNull();
+  });
+
+  it('plays a story without the branching flow as the list, whatever its entries say', async () => {
+    const story = await mount(beachOrPark());
+    await story.do((p) => p.start());
+    await story.wait(5200);
+    expect(story.now).toMatchObject({ index: 1, isAsking: false, steps: null, branching: false });
+  });
+});
+

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import i18n from '../i18n';
 import { getPublicStory, getScene } from '../api/sceneApi';
@@ -8,6 +8,7 @@ import { ADVANCE_ON_NARRATION, normalizeAdvanceOn, readingSeconds, sceneAdvanceM
 import { classifyViewerError } from '../utils/viewerError';
 import { useCalm, useViewerPrefs } from '../store/useViewerPrefs';
 import { recorder } from '../store/useRecording';
+import { END, asks, longestToEnd, nextOf, toNodes, exitsOf } from '../utils/storyGraph';
 
 // How long a scene will wait for a narration file before giving up on it.
 const NARRATION_WAIT_LIMIT_MS = 12000;
@@ -49,6 +50,14 @@ export default function usePlayback(storyId, {
   // The scene is over and the next has not begun: there is a note to read in
   // between, or it is the visitor who says when to go on.
   const [isWaiting, setIsWaiting] = useState(false);
+  // A branching story (docs/historias-interativas.md): the scenes visited, in
+  // order, for going back the way the child came rather than up the list.
+  const [trail, setTrail] = useState([0]);
+  // The scene is over and its question is on: nothing moves until an answer.
+  const [isAsking, setIsAsking] = useState(false);
+  // Paused while a question is on. Waiting for an answer is not paused, and
+  // pausing is not "did not answer".
+  const [isHeld, setIsHeld] = useState(false);
   const { speechRate, motionRate, captions, volume, muted, manualAdvance } = useViewerPrefs();
   const calm = useCalm();
   const [progress, setProgress] = useState(0);
@@ -67,6 +76,9 @@ export default function usePlayback(storyId, {
           : [];
         setLoaded({ key: loadKey, story, scenes, error: '' });
         setIndex(0);
+        setTrail([0]);
+        setIsAsking(false);
+        setIsHeld(false);
         setHasStarted(false);
         setIsPlaying(false);
         setHasFinished(false);
@@ -88,8 +100,10 @@ export default function usePlayback(storyId, {
   // ── The scene ─────────────────────────────────────────────────
   const entry = scenes[index];
   const sceneId = entry?.sceneId || '';
+  // A scene that leads to itself plays again: counted, so it is a new key.
+  const [replays, setReplays] = useState(0);
   // With the position, so the same scene twice in a row still plays twice.
-  const sceneKey = sceneId ? `${index}:${sceneId}` : '';
+  const sceneKey = sceneId ? `${index}:${sceneId}:${replays}` : '';
 
   useEffect(() => {
     if (!sceneKey) return undefined;
@@ -142,17 +156,38 @@ export default function usePlayback(storyId, {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasStarted, ready, sceneKey]);
 
+  // ── The graph ─────────────────────────────────────────────────
+  // A linear story is the list in order, as it always was; only a branching
+  // one follows links, and a story saved before they existed has none.
+  const branching = story?.flow === 'branching';
+  const nodes = useMemo(() => toNodes(scenes), [scenes]);
+  const node = nodes[index];
+  const question = branching && asks(node) ? node.interaction : null;
+  /** Where the story goes from here: a position, or END. */
+  const exitFor = (optionId) => {
+    if (branching) return nextOf(nodes, index, optionId);
+    return index + 1 < scenes.length ? index + 1 : END;
+  };
+
   // ── Moving between scenes ─────────────────────────────────────
-  const moveTo = (position) => {
+  const moveTo = (position, { push = branching } = {}) => {
     const target = Math.max(0, Math.min(position, scenes.length - 1));
-    if (target === index) return;
     elapsedRef.current = 0;
     setProgress(0);
     setHasFinished(false);
+    setIsAsking(false);
+    setIsHeld(false);
     // A scene that had ended was not paused: the story goes on from there.
-    if (isWaiting) {
+    if (isWaiting || isAsking) {
       setIsWaiting(false);
       setIsPlaying(true);
+    }
+    if (push) setTrail((t) => [...t, target]);
+    // In a branching story a scene can lead to itself ("again?"): that plays it
+    // again rather than doing nothing.
+    if (target === index) {
+      if (branching) { voice.stop(); setReplays((n) => n + 1); }
+      return;
     }
     setIndex(target);
   };
@@ -162,32 +197,76 @@ export default function usePlayback(storyId, {
     if (target < index) record('went_back');
     // After a scene has ended, the next one is not a skip.
     else if (target > index + (isWaiting ? 1 : 0)) record('scene_skipped');
-    moveTo(target);
+    if (target !== index) moveTo(target, { push: false });
   };
-  const isLastScene = index >= scenes.length - 1;
-  // The author's note between this scene and the next.
-  const transitionNote = isLastScene ? '' : String(entry?.transitionText || '').trim();
+  const isLastScene = !question && exitFor() === END;
+  // The author's note between this scene and the next. Not after a question:
+  // the next scene depends on the answer, and the note on the way to one.
+  const transitionNote = isLastScene || question ? '' : String(entry?.transitionText || '').trim();
   const finish = () => {
     elapsedRef.current = 0;
     setProgress(100);
     setIsPlaying(false);
     setIsWaiting(false);
+    setIsAsking(false);
     setHasFinished(true);
     record('story_completed');
   };
+  const advance = (target) => (target === END ? finish() : moveTo(target));
   // Past the last scene there is only the end, and only once it has played.
-  const next = () => (isLastScene && isWaiting ? finish() : goTo(index + 1));
-  const prev = () => goTo(index - 1);
+  const next = () => {
+    if (isLastScene && isWaiting) return finish();
+    if (!branching) return goTo(index + 1);
+    // On to the question, not past it: the child's answer is the way on.
+    if (question) {
+      if (isAsking) return undefined;
+      if (!isWaiting) record('scene_skipped');
+      voice.stop();
+      elapsedRef.current = 0;
+      setProgress(100);
+      setIsPlaying(false);
+      setIsWaiting(false);
+      setIsAsking(true);
+      return undefined;
+    }
+    if (!isWaiting) record('scene_skipped');
+    return advance(exitFor());
+  };
+  const prev = () => {
+    if (!branching) return goTo(index - 1);
+    if (trail.length < 2) return undefined;
+    record('went_back');
+    const back = trail.slice(0, -1);
+    setTrail(back);
+    return moveTo(back[back.length - 1], { push: false });
+  };
+  /** Back to a scene already on the way, from the scene marks. */
+  const goToStep = (step) => {
+    if (!branching) return goTo(step);
+    if (step < 0 || step >= trail.length - 1) return undefined;
+    record('went_back');
+    setTrail(trail.slice(0, step + 1));
+    return moveTo(trail[step], { push: false });
+  };
+  /** The child's answer: an option, or a tap on the character (no option). */
+  const answer = (optionId) => {
+    if (!isAsking) return;
+    advance(exitFor(optionId));
+  };
 
   const endScene = () => {
     record('scene_completed');
-    if (manualAdvance || transitionNote) {
+    if (question) {
+      elapsedRef.current = 0;
+      setProgress(100);
+      setIsPlaying(false);
+      setIsAsking(true);
+    } else if (manualAdvance || transitionNote) {
       elapsedRef.current = 0;
       setProgress(100);
       setIsPlaying(false);
       setIsWaiting(true);
-    } else if (isLastScene) finish();
-    else moveTo(index + 1);
+    } else advance(exitFor());
   };
 
   // A note goes by itself once there has been time to read it, unless this
@@ -274,7 +353,9 @@ export default function usePlayback(storyId, {
   }, [isPlaying, ready, durationMs, sceneKey, scenes.length, followsVoice, pace, manualAdvance]);
 
   // ── Warm the next scene ───────────────────────────────────────
-  const nextSceneId = scenes[index + 1]?.sceneId;
+  // In a branching story, the first of the ways on: the one the eye meets.
+  const nextPosition = branching ? exitsOf(nodes, index).find((t) => t !== END) : index + 1;
+  const nextSceneId = scenes[nextPosition]?.sceneId;
   const currentModelUrl = currentScene?.content?.avatar?.modelUrl || '';
   // With the avatar, wait for the current model: preloading the one already on
   // its way raced it, and a multi-megabyte file came down twice.
@@ -328,11 +409,20 @@ export default function usePlayback(storyId, {
     setProgress(0);
     setHasFinished(false);
     setIsWaiting(false);
+    setIsAsking(false);
+    setIsHeld(false);
+    setTrail([0]);
     setIndex(0);
     setIsPlaying(true);
   };
 
   const togglePlay = () => {
+    // During a question, pause is pause: the question stays, and its timers stop.
+    if (isAsking) {
+      record(isHeld ? 'resumed' : 'paused');
+      setIsHeld((held) => !held);
+      return;
+    }
     // Playing on from the end of a scene is hearing it again, from its start.
     if (hasFinished || isWaiting) voice.stop();
     record(hasFinished || isWaiting ? 'replayed' : isPlaying ? 'paused' : 'resumed');
@@ -348,6 +438,18 @@ export default function usePlayback(storyId, {
     hasStarted, isPlaying, isWaiting, hasFinished, isLastScene,
     start, restart, next, prev, goTo, togglePlay,
     transitionNote: isWaiting ? transitionNote : '',
+    // Interactive stories. `steps` is null for a linear story, whose marks
+    // are the list itself.
+    branching, isAsking, isHeld, answer, goToStep,
+    question: isAsking && question ? { ...question, nodeId: node.nodeId } : null,
+    steps: branching ? {
+      visited: trail,
+      // "Scene 3 of up to 5", or just "Scene 3" when a loop is in reach.
+      total: (() => {
+        const rest = longestToEnd(nodes, index);
+        return rest === null ? null : trail.length - 1 + rest;
+      })(),
+    } : null,
     narration, narrationLanguage, setNarrationLanguage, offeredLanguages, needsLanguageChoice,
   };
 }

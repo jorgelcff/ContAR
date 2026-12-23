@@ -1,0 +1,98 @@
+const { test, expect, registerUser } = require('./fixtures');
+const { API_BASE } = require('./config');
+
+// The author's side of a question (docs/historias-interativas.md, section 5):
+// built in a dialog on the scene's card, checked as it is built, and saved
+// with the story.
+const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a1b20000000049454e44ae426082', 'hex');
+
+test.describe('Making a question in the editor', () => {
+  async function openStory(page, request) {
+    const user = await registerUser(request);
+    const auth = { Authorization: `Bearer ${user.token}` };
+    const ids = [];
+    for (const title of ['Pergunta', 'Praia', 'Parque']) {
+      const scene = await request.post(`${API_BASE}/api/scene`, {
+        headers: auth,
+        data: { metadata: { title }, content: { avatar: { modelUrl: 'http://127.0.0.1:1/a.glb' }, narrative: { text: title, language: 'pt' } } },
+      });
+      ids.push((await scene.json()).sceneId);
+    }
+    const story = await request.post(`${API_BASE}/api/story`, {
+      headers: auth,
+      data: { metadata: { title: 'Passeio' }, scenes: ids.map((sceneId, order) => ({ sceneId, order, durationSeconds: 3, advanceOn: 'time' })) },
+    });
+    const { storyId } = await story.json();
+    await page.addInitScript((t) => localStorage.setItem('auth:token', t), user.token);
+    await page.goto(`/editor?storyId=${storyId}`);
+    await page.locator('[data-tour="scene-canvas"]').waitFor({ timeout: 20000 });
+    const skip = page.getByRole('button', { name: /pular/i });
+    if (await skip.isVisible().catch(() => false)) await skip.click();
+    await page.locator('[data-question-button]').first().waitFor({ timeout: 15000 });
+    return { storyId, auth };
+  }
+
+  test('a choice with two pictures, each leading somewhere, is saved with the story', async ({ page, request }) => {
+    test.setTimeout(90_000);
+    const { storyId, auth } = await openStory(page, request);
+    await expect(page.locator('[data-question-button]').first()).toHaveText('Segue para a próxima cena');
+
+    await page.locator('[data-question-button]').first().click();
+    const dialog = page.getByRole('dialog', { name: 'No fim desta cena' });
+    await dialog.getByLabel('Escolher uma figura').check();
+    await dialog.getByLabel('A pergunta, dita depois da narração').fill('Para onde vamos?');
+
+    const options = dialog.locator('ol > li');
+    await expect(options).toHaveCount(2);
+    // Until both options have words and a picture, the dialog says so.
+    await expect(dialog.getByText('Toda opção precisa de uma figura.')).toBeVisible();
+    for (const [k, [text, goes]] of [['Praia', '2. Praia'], ['Parque', '3. Parque']].entries()) {
+      const option = options.nth(k);
+      await option.getByLabel('As palavras do cartão').fill(text);
+      await option.getByRole('button', { name: 'Figura minha' }).click();
+      await option.locator('input[type="file"]').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: PNG });
+      await expect(option.locator('img').first()).toBeVisible();
+      await option.getByLabel('Licença (por exemplo “minha”, CC BY)').fill('minha');
+      await option.getByLabel('Esta resposta vai para').selectOption({ label: goes });
+    }
+    await expect(dialog.getByText('Toda opção precisa de uma figura.')).toBeHidden();
+    // The park is the last scene; the beach would go on to the park unless told otherwise.
+    await dialog.getByRole('button', { name: 'Pronto' }).click();
+    await expect(page.locator('[data-question-button]').first()).toHaveText('Pergunta: 2 opções');
+
+    // The beach leads on to the park by default: the map counts it, and says all is well.
+    await page.locator('[data-story-map-button]').filter({ visible: true }).click();
+    const map = page.getByRole('dialog', { name: 'Mapa da história' });
+    await expect(map.getByText('Toda cena pode ser alcançada, e todo caminho chega a um fim.')).toBeVisible();
+    await map.getByRole('button', { name: /fechar/i }).click();
+
+    // The save button lives in the História tab of the side panel.
+    await page.locator('[data-tour="tab-historia"]').click();
+    await page.getByRole('button', { name: /atualizar história|salvar história/i }).click();
+    await expect.poll(async () => {
+      const saved = await (await request.get(`${API_BASE}/api/story/${storyId}`, { headers: auth })).json();
+      return saved.flow;
+    }, { timeout: 20000 }).toBe('branching');
+    const saved = await (await request.get(`${API_BASE}/api/story/${storyId}`, { headers: auth })).json();
+    const [first, beach, park] = saved.scenes;
+    expect(first.interaction.prompt.pt.text).toBe('Para onde vamos?');
+    expect(first.interaction.options.map((o) => [o.label.pt.text, o.next, o.pictogram.license])).toEqual([
+      ['Praia', beach.nodeId, 'minha'],
+      ['Parque', park.nodeId, 'minha'],
+    ]);
+    // A scene that just goes on sends nothing.
+    expect(beach.interaction?.kind ?? 'none').toBe('none');
+  });
+
+  test('closing the dialog without "Done" leaves the scene as it was', async ({ page, request }) => {
+    test.setTimeout(60_000);
+    await openStory(page, request);
+    await page.locator('[data-question-button]').first().click();
+    const dialog = page.getByRole('dialog', { name: 'No fim desta cena' });
+    await dialog.getByLabel('Sim ou não').check();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('[data-question-button]').first()).toHaveText('Segue para a próxima cena');
+    await expect(page.locator('[data-story-map-button]')).toHaveCount(0);
+  });
+});

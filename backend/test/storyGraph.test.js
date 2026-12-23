@@ -235,6 +235,59 @@ describe('pictures for the options', () => {
   });
 });
 
+describe('pictures from ARASAAC', () => {
+  const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a1b20000000049454e44ae426082', 'hex');
+  const answer = (status, body) => ({
+    ok: status >= 200 && status < 300, status,
+    json: async () => body, arrayBuffer: async () => body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength),
+  });
+  let calls;
+  beforeEach(() => {
+    calls = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      calls.push(String(url));
+      if (String(url).includes('/search/')) {
+        if (String(url).endsWith('/nada')) return answer(404, {});
+        return answer(200, [{ _id: 30518, keywords: [{ keyword: 'praia' }] }, { _id: 'x' }, { _id: 2925, keywords: [] }]);
+      }
+      if (String(url).includes('/66/')) return answer(200, Buffer.from('<html>'));
+      return answer(200, png);
+    });
+  });
+  afterEach(() => { vi.restoreAllMocks(); delete process.env.ARASAAC_ENABLED; });
+
+  it('searches through the server, in the author\'s language, for a signed-in author', async () => {
+    const user = await createAuthedUser();
+    const found = await as(user, 'get', '/api/pictograms/search?q=praia&lang=fr');
+    expect(found.body.results).toEqual([
+      { ref: '30518', keyword: 'praia', preview: 'https://static.arasaac.org/pictograms/30518/30518_300.png' },
+      { ref: '2925', keyword: 'praia', preview: 'https://static.arasaac.org/pictograms/2925/2925_300.png' },
+    ]);
+    expect(calls[0]).toBe('https://api.arasaac.org/v1/pictograms/fr/search/praia');
+    expect((await as(user, 'get', '/api/pictograms/search?q=nada')).body.results).toEqual([]);
+    expect((await as(null, 'get', '/api/pictograms/search?q=praia')).status).toBe(401);
+  });
+
+  it('keeps its own copy, with the licence and credit from the server', async () => {
+    const user = await createAuthedUser();
+    const kept = await as(user, 'post', '/api/media/pictogram/arasaac', { ref: '2925', license: 'CC0', credit: 'eu' });
+    expect(kept.status).toBe(200);
+    expect(kept.body).toMatchObject({ source: 'arasaac', ref: '2925', license: 'CC BY-NC-SA', credit: graph.ARASAAC.credit });
+    expect(kept.body.url).toMatch(/\/uploads\/images\/.+\.png$/);
+    expect(calls).toEqual(['https://static.arasaac.org/pictograms/2925/2925_500.png']);
+    expect((await as(user, 'post', '/api/media/pictogram/arasaac', { ref: '66' })).status).toBe(502);
+    expect((await as(user, 'post', '/api/media/pictogram/arasaac', { ref: '../x' })).status).toBe(400);
+  });
+
+  it('offers nothing from ARASAAC when it is switched off', async () => {
+    process.env.ARASAAC_ENABLED = 'false';
+    const user = await createAuthedUser();
+    expect((await as(user, 'get', '/api/pictograms/search?q=praia')).status).toBe(403);
+    expect((await as(user, 'post', '/api/media/pictogram/arasaac', { ref: '2925' })).status).toBe(403);
+    expect(calls).toEqual([]);
+  });
+});
+
 describe('a session and its consent', () => {
   let owner;
   beforeEach(async () => {

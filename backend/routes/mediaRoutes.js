@@ -6,6 +6,8 @@ const crypto = require('crypto');
 const { requireAuth } = require('../middleware/authMiddleware');
 const { perAccountLimiter } = require('../middleware/rateLimits');
 const { cloudinaryConfigured, uploadBuffer } = require('../config/cloudinary');
+const { ARASAAC, arasaacEnabled } = require('../utils/storyGraph');
+const { downloadArasaac } = require('../utils/arasaac');
 
 // Resolve the public base URL for constructing LOCAL file URLs (disk fallback).
 // In production (Docker/Render) req.get('host') returns the internal container
@@ -141,6 +143,31 @@ router.post('/image', requireAuth, imageLimiter(), (req, res, next) => {
     return res.json({ url: saveToDisk(req, req.file.buffer, IMAGE_DIR, 'images', IMAGE_TYPES[req.file.mimetype]) });
   } catch (err) {
     console.error('Image upload failed', err);
+    return res.status(502).json({ error: 'Falha ao enviar a imagem para o armazenamento' });
+  }
+});
+
+// POST /api/media/pictogram/arasaac {ref}: a copy of an ARASAAC pictogram,
+// kept and served by ContAR, so a child's device never asks ARASAAC for it.
+// The licence and credit come from here, never from the browser.
+router.post('/pictogram/arasaac', requireAuth, imageLimiter(), async (req, res) => {
+  if (!arasaacEnabled()) return res.status(403).json({ error: 'ARASAAC desligado neste servidor' });
+  const ref = String(req.body?.ref ?? '');
+  if (!/^\d{1,8}$/.test(ref)) return res.status(400).json({ error: 'Pictograma inválido' });
+  let buffer;
+  try {
+    buffer = await downloadArasaac(ref);
+  } catch (err) {
+    console.error('ARASAAC download failed', err.message);
+    return res.status(502).json({ error: 'Não foi possível baixar o pictograma do ARASAAC' });
+  }
+  try {
+    const url = cloudinaryConfigured
+      ? (await uploadBuffer(buffer, { folder: 'contar/pictograms', resourceType: 'image', publicId: `arasaac-${ref}` })).secure_url
+      : saveToDisk(req, buffer, IMAGE_DIR, 'images', '.png');
+    return res.json({ source: 'arasaac', ref, url, ...ARASAAC });
+  } catch (err) {
+    console.error('Pictogram store failed', err);
     return res.status(502).json({ error: 'Falha ao enviar a imagem para o armazenamento' });
   }
 });

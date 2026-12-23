@@ -12,6 +12,7 @@ export const RULES = {
   minOptions: 2,
   maxOptions: 3,
   maxLabel: 60,
+  maxPrompt: 300,
   // Seconds before the question is asked once more, outside calm mode.
   remindSeconds: 20,
   // What the visitor (or the mediator, for a child) may pick; 0 is off.

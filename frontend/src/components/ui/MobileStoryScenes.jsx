@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import Icon from './Icon';
 import { useSceneStore } from '../../store/useSceneStore';
+import { QuestionButton, StoryMapButton } from '../story/StoryChoices';
 
 const DEFAULT_TITLES = new Set(['untitled scene', 'untitled', 'sem título', 'sem titulo']);
 
@@ -40,7 +41,10 @@ export default function MobileStoryScenes() {
 
   return (
     <div data-testid="mobile-story-scenes" className="md:hidden flex flex-col gap-2">
-      <p className="text-sm font-semibold text-gray-200">{t('storyScenesTitle')}</p>
+      <div className="flex items-center gap-3">
+        <p className="text-sm font-semibold text-gray-200">{t('storyScenesTitle')}</p>
+        <StoryMapButton />
+      </div>
       <div className="flex flex-col gap-2">
         {storyScenes.map((item, index) => {
           const isPendingDelete = confirmDeleteIndex === index;
@@ -60,6 +64,7 @@ export default function MobileStoryScenes() {
                 <span>#{index + 1} {resolveSceneTitle(sceneTitlesById, item.sceneId)}</span>
               </div>
 
+              {!isPendingDelete && <QuestionButton index={index} className="min-h-10" />}
               {isPendingDelete ? (
                 <div className="flex flex-col gap-2 py-1">
                   <p className="text-xs text-red-300 text-center">{t('removeSceneConfirm')}</p>

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import Icon from './Icon';
 import { useSceneStore } from '../../store/useSceneStore';
+import { QuestionButton, StoryMapButton } from '../story/StoryChoices';
 
 const DEFAULT_TITLES = new Set(['untitled scene', 'untitled', 'sem título', 'sem titulo']);
 
@@ -47,7 +48,10 @@ export default function StoryBuilderPanel({ onAddScene, onDuplicateScene, isAddi
   return (
     <section className="shrink-0 border-t border-gray-700 bg-gray-900 px-4 pt-3 pb-2 hidden md:block">
       <div className="flex flex-col gap-2.5">
-        <p className="text-sm font-semibold text-gray-200">{t('storyScenesTitle')}</p>
+        <div className="flex items-center gap-3">
+          <p className="text-sm font-semibold text-gray-200">{t('storyScenesTitle')}</p>
+          <StoryMapButton />
+        </div>
 
         {storyScenes.length === 0 && (
           <p className="text-xs text-gray-400">{t('noStoryScenes')}</p>
@@ -154,6 +158,8 @@ export default function StoryBuilderPanel({ onAddScene, onDuplicateScene, isAddi
                       placeholder={t('transitionText')}
                       className="w-full rounded-md border border-gray-600 bg-gray-900 text-white text-xs px-2 py-1.5 placeholder-gray-400 focus:outline-none focus:border-cyan-500"
                     />
+                    {/* What happens at the end of the scene: a question, or where it goes. */}
+                    <QuestionButton index={index} />
                     {/* Marker AR is switched off — see utils/features.js. */}
                     {MARKER_AR_ENABLED && (
                       <input

@@ -22,7 +22,9 @@ import StoryBuilderPanel from '../components/ui/StoryBuilderPanel';
 import { useSceneStore, hadLocalAvatarOnInit } from '../store/useSceneStore';
 import useAudio from '../hooks/useAudio';
 import { useToast } from '../context/ToastContext';
-import { getScene, getStory, saveScene, saveStory, publishStory, uploadAudio, saveSceneCover } from '../api/sceneApi';
+import { getScene, getStory, saveScene, saveStory, publishStory, uploadAudio, saveSceneCover, generateTTS } from '../api/sceneApi';
+import { forSave, missingAudio, withAudio } from '../utils/interactionDraft';
+import { defaultVoiceFor } from '../utils/ttsVoices';
 import { postKeepingAlive } from '../api/sessionsApi';
 import { useEditingClaim } from '../hooks/useEditingClaim';
 
@@ -831,6 +833,25 @@ export default function EditorPage() {
     setIsStorySaving(true);
     setError('');
     try {
+      // The words of questions and options get a voice before the save, so the
+      // player can say them. Best effort: what fails is read by the device's
+      // own voice in the player. The scene keeps no record of the voice its
+      // narration was made with, so each language's default voice says these.
+      let entries = storyScenes;
+      const missing = missingAudio(entries).slice(0, 40);
+      if (missing.length) {
+        const made = await Promise.all(missing.map(async (m) => {
+          try {
+            const { audioBase64 } = await generateTTS(m.text, defaultVoiceFor(m.language));
+            const bytes = Uint8Array.from(atob(audioBase64), (c) => c.charCodeAt(0));
+            return { ...m, url: await uploadAudio(new Blob([bytes], { type: 'audio/mpeg' })) };
+          } catch {
+            return m;
+          }
+        }));
+        useSceneStore.getState().setStoryScenes((now) => withAudio(now, made));
+        entries = useSceneStore.getState().storyScenes;
+      }
       const payload = {
         storyId: currentStoryId || undefined,
         metadata: {
@@ -838,7 +859,7 @@ export default function EditorPage() {
           description: storyDescription || '',
           language: 'en',
         },
-        scenes: storyScenes.map((item, index) => ({
+        scenes: entries.map((item, index) => ({
           sceneId: item.sceneId,
           order: index,
           transitionText: item.transitionText || '',
@@ -846,13 +867,13 @@ export default function EditorPage() {
           advanceOn: normalizeAdvanceOn(item.advanceOn),
           markerUrl: item.markerUrl || '',
           nodeId: item.nodeId || '',
-          ...(item.interaction && { interaction: item.interaction }),
+          ...(forSave(item.interaction) && { interaction: forSave(item.interaction) }),
         })),
       };
       const result = await saveStory(payload);
       // The ids as the server kept them (it gives one to a scene that had none,
       // or a second copy of the same), so links made next point at the same nodes.
-      if (Array.isArray(result?.nodes) && result.nodes.length === storyScenes.length) {
+      if (Array.isArray(result?.nodes) && result.nodes.length === entries.length) {
         useSceneStore.getState().setStoryScenes((scenes) => scenes.map((s, i) => ({ ...s, nodeId: result.nodes[i] })));
       }
       const savedStoryId = result?.storyId || currentStoryId || '';
@@ -860,6 +881,12 @@ export default function EditorPage() {
       addToast(t('epStorySaved'), 'success');
       return savedStoryId;
     } catch (err) {
+      // A published story with a broken question is kept as it was: the map
+      // on the scenes panel says what to fix.
+      if (err?.response?.status === 422) {
+        addToast(t('storyProblemsRefused', { count: err.response.data?.problems?.length || 1 }), 'warning', 9000);
+        return '';
+      }
       setError(`${t('errorSaving')}: ${err.message}`);
       addToast(`Erro ao salvar história: ${err.message}`, 'error');
       return '';
@@ -882,6 +909,10 @@ export default function EditorPage() {
       // do about it rather than surfacing a bare 403.
       if (err?.response?.data?.code === 'EMAIL_NOT_VERIFIED') {
         addToast(t('publishNeedsVerify'), 'warning', 9000);
+        return;
+      }
+      if (err?.response?.status === 422) {
+        addToast(t('storyProblemsUnpublished', { count: err.response.data?.problems?.length || 1 }), 'warning', 9000);
         return;
       }
       addToast(`${t('errorSaving')}: ${err.message}`, 'error');

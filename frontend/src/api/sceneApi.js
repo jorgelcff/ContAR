@@ -295,3 +295,35 @@ export async function getUserList() {
   const { data } = await api.get('/stats/users');
   return data;
 }
+
+// ── Pictures for the options of a question ─────────────────────────────────
+
+let pictogramConfig;
+/** Whether ARASAAC is offered here, and its licence: asked once per visit. */
+export function getPictogramConfig() {
+  pictogramConfig ||= api.get('/pictograms/config').then(({ data }) => data).catch(() => {
+    pictogramConfig = undefined;
+    return { arasaac: null };
+  });
+  return pictogramConfig;
+}
+
+/** [{ ref, keyword, preview }] from ARASAAC, through the server. */
+export async function searchPictograms(q, lang) {
+  const { data } = await api.get('/pictograms/search', { params: { q, lang } });
+  return data.results || [];
+}
+
+/** ContAR's own copy of an ARASAAC pictogram: { source, ref, url, license, credit }. */
+export async function importArasaacPictogram(ref) {
+  const { data } = await api.post('/media/pictogram/arasaac', { ref });
+  return data;
+}
+
+/** A picture of the author's own, PNG, JPEG or WebP up to 1 MB. Returns its URL. */
+export async function uploadImage(file) {
+  const formData = new FormData();
+  formData.append('file', file, file.name);
+  const { data } = await api.post('/media/image', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+  return data.url;
+}

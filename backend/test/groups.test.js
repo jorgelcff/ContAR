@@ -141,7 +141,7 @@ describe('inviting a guardian', () => {
     const child = await addChild();
     const code = await invite(child);
     const { body } = await open('post', '/api/invites/view', { code, language: 'fr' });
-    expect(body).toMatchObject({ participantCode: child.code, term: { language: 'fr', version: '2.0' } });
+    expect(body).toMatchObject({ participantCode: child.code, term: { language: 'fr', version: GROUP_VERSION } });
     expect(JSON.stringify(body)).toContain('Ana, Escola X');
     expect(JSON.stringify(body)).not.toMatch(/Terça|\{\{/);
     expect(JSON.stringify(await Invite.find().lean())).not.toContain(code.slice(0, 4));

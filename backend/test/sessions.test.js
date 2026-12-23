@@ -168,7 +168,7 @@ describe('recording', () => {
     expect(stored.endedAt - stored.startedAt).toBe(95000);
     expect(stored.expiresAt).toEqual(addMonths(stored.startedAt, 6));
     expect(Object.keys(stored).sort()).toEqual([
-      '__v', '_id', 'appVersion', 'consentId', 'endedAt', 'events', 'expiresAt', 'mode', 'ownerId', 'participantCode', 'startedAt', 'storyId',
+      '__v', '_id', 'appVersion', 'consentId', 'endedAt', 'events', 'expiresAt', 'mode', 'ownerId', 'participantCode', 'recordsChoices', 'startedAt', 'storyId', 'storyVersion',
     ]);
   });
 

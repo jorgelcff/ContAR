@@ -1,5 +1,7 @@
 const Consent = require('../models/Consent');
 const Session = require('../models/Session');
+const Story = require('../models/Story');
+const { CHOICE_VERSIONS } = require('../consent/terms');
 const { SESSION_MONTHS, addMonths } = require('./sessionRetention');
 const { MAX_EVENTS, cleanEvent, isFinal } = require('./sessionData');
 
@@ -16,6 +18,8 @@ async function startSession(req, res, { storyId, consent, belongsTo, activeConse
   if (!['browser', 'ar'].includes(mode)) return res.status(400).json({ error: 'Invalid mode' });
   // The hour, not the minute: the exact time could be matched to a timetable.
   const startedAt = new Date(Math.floor(Date.now() / HOUR_MS) * HOUR_MS);
+  const story = await Story.findOne({ storyId }).select('version').lean();
+  const recordsChoices = CHOICE_VERSIONS.has(consent.term?.version);
   const session = await Session.create({
     ...belongsTo,
     storyId,
@@ -23,6 +27,8 @@ async function startSession(req, res, { storyId, consent, belongsTo, activeConse
     consentId: consent.consentId,
     mode,
     appVersion: typeof appVersion === 'string' && /^[\w.]{1,40}$/.test(appVersion) ? appVersion : '',
+    storyVersion: story?.version || 0,
+    recordsChoices,
     startedAt,
     endedAt: startedAt,
     expiresAt: addMonths(startedAt, SESSION_MONTHS),
@@ -33,7 +39,8 @@ async function startSession(req, res, { storyId, consent, belongsTo, activeConse
     return res.status(403).json(NO_CONSENT);
   }
   await Consent.updateOne({ consentId: consent.consentId }, { $set: { lastSessionAt: startedAt } });
-  return res.status(201).json({ sessionId: session._id });
+  // The player sends no choice at all to a session that may not keep them.
+  return res.status(201).json({ sessionId: session._id, recordsChoices });
 }
 
 /**

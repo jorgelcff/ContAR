@@ -10,7 +10,8 @@ const { SESSION_MONTHS, PROOF_YEARS } = require('../utils/sessionRetention');
  * It lives in the server and not among the app's translations because the
  * server is what has to prove which text was accepted.
  */
-const CURRENT_VERSION = '1.0';
+// 1.1 and 2.1 add the choices of interactive stories; see the end of the file.
+const CURRENT_VERSION = '1.1';
 const LANGUAGES = ['pt', 'en', 'es', 'fr'];
 
 const TERMS = {
@@ -103,7 +104,8 @@ const TERMS = {
  * group's mediators see it, not one person. Everything not named here is word
  * for word what 1.0 says.
  */
-const GROUP_VERSION = '2.0';
+const GROUP_VERSION = '2.1';
+const GROUP_FIRST = '2.0';
 
 const GROUP_CHANGES = {
   pt: {
@@ -140,7 +142,7 @@ const GROUP_CHANGES = {
   },
 };
 
-TERMS[GROUP_VERSION] = Object.fromEntries(LANGUAGES.map((language) => {
+TERMS[GROUP_FIRST] = Object.fromEntries(LANGUAGES.map((language) => {
   const base = TERMS['1.0'][language];
   const { title, why, what, who, not, checks } = GROUP_CHANGES[language];
   const [asking, purpose, , never, notice, name, , ...rest] = base.sections;
@@ -151,6 +153,52 @@ TERMS[GROUP_VERSION] = Object.fromEntries(LANGUAGES.map((language) => {
     child: base.child,
   }];
 }));
+
+/**
+ * Interactive stories record a new kind of data: what the child chose or
+ * tapped, and when (docs/historias-interativas.md, section 7). That is a change
+ * of meaning, so a new version of each term. Everything else is word for word
+ * the version before, and a consent to that one keeps recording what it did.
+ */
+const CHOICES = {
+  pt: ' Nas histórias com perguntas, também o que a criança escolheu ou tocou, e em que momento.',
+  en: ' In stories with questions, also what the child chose or tapped, and when.',
+  es: ' En las historias con preguntas, también lo que el niño o la niña eligió o tocó, y en qué momento.',
+  fr: ' Dans les histoires avec des questions, aussi ce que l’enfant a choisi ou touché, et à quel moment.',
+};
+const CHILD_CHOICES = {
+  pt: ['Eu anoto quando você para, volta e continua.', 'Eu anoto quando você para, volta, continua e o que você escolhe nas perguntas.'],
+  en: ['I note when you stop, go back and carry on.', 'I note when you stop, go back, carry on and what you choose when there is a question.'],
+  es: ['Anoto cuándo paras, vuelves y sigues.', 'Anoto cuándo paras, vuelves, sigues y lo que eliges en las preguntas.'],
+  fr: ['Je note quand tu t’arrêtes, reviens et continues.', 'Je note quand tu t’arrêtes, reviens, continues et ce que tu choisis quand il y a une question.'],
+};
+// The section that says what is recorded is the third in both terms.
+const WHAT = 2;
+
+function withChoices(previous) {
+  return Object.fromEntries(LANGUAGES.map((language) => {
+    const text = previous[language];
+    const [was, is] = CHILD_CHOICES[language];
+    if (!text.child.includes(was)) throw new Error(`terms: the child's question in ${language} changed; update CHILD_CHOICES`);
+    return [language, {
+      ...text,
+      sections: text.sections.map(([heading, body], i) => [heading, i === WHAT ? body + CHOICES[language] : body]),
+      child: text.child.replace(was, is),
+    }];
+  }));
+}
+TERMS[CURRENT_VERSION] = withChoices(TERMS['1.0']);
+TERMS[GROUP_VERSION] = withChoices(TERMS[GROUP_FIRST]);
+
+/** Consents under which a session may record choices and taps. */
+const CHOICE_VERSIONS = new Set([CURRENT_VERSION, GROUP_VERSION]);
+/**
+ * Every version still in force. A new version is for new consents: one given
+ * to the version before goes on recording what that one named, and nothing
+ * more (CHOICE_VERSIONS), rather than stopping the day the text changes.
+ */
+const INDIVIDUAL_VERSIONS = new Set(['1.0', CURRENT_VERSION]);
+const GROUP_VERSIONS = new Set([GROUP_FIRST, GROUP_VERSION]);
 
 const termLanguage = (language) => {
   const base = String(language || '').toLowerCase().split('-')[0];
@@ -176,4 +224,6 @@ function renderTerm({ version = CURRENT_VERSION, language, conductor, contact })
 
 const hashTerm = (rendered) => crypto.createHash('sha256').update(JSON.stringify(rendered)).digest('hex');
 
-module.exports = { CURRENT_VERSION, GROUP_VERSION, LANGUAGES, TERMS, renderTerm, hashTerm };
+module.exports = {
+  CURRENT_VERSION, GROUP_VERSION, CHOICE_VERSIONS, INDIVIDUAL_VERSIONS, GROUP_VERSIONS, LANGUAGES, TERMS, renderTerm, hashTerm,
+};

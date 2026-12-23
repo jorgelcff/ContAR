@@ -33,7 +33,7 @@ async function draft(request, user, title) {
 }
 const paper = {
   conductor: 'Ana', contact: 'ana@example.com', guardianName: 'Maria Responsável', relationship: 'mother', language: 'pt',
-  acceptsRecording: true, acceptsHealthData: true, guardianChecked: true, termVersion: '2.0',
+  acceptsRecording: true, acceptsHealthData: true, guardianChecked: true, termVersion: '2.1',
 };
 
 /** The page fits, and has nothing axe objects to, in both themes. */

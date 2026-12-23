@@ -18,6 +18,12 @@ const StorySceneSchema = new mongoose.Schema(
     // narration still falls back to its seconds either way.
     advanceOn: { type: String, enum: ['time', 'narration'], default: 'narration' },
     markerUrl: { type: String, default: '' },
+    // A node of the story's graph (docs/historias-interativas.md). Empty on
+    // entries saved before it existed; utils/storyGraph.js gives them one.
+    nodeId: { type: String, default: '' },
+    // What the child does at the end of this scene, and where each answer
+    // leads. Shaped and limited by utils/storyGraph.js before it gets here.
+    interaction: { type: mongoose.Schema.Types.Mixed, default: undefined },
   },
   { _id: false }
 );
@@ -31,6 +37,16 @@ const StorySchema = new mongoose.Schema({
     language: { type: String, default: 'en' },
   },
   scenes: { type: [StorySceneSchema], default: [] },
+  // 'linear' plays the list in order, as every story did; 'branching' follows
+  // the interactions. Worked out on save, never chosen. Missing on stories
+  // saved before it existed, which read as linear.
+  flow: { type: String, enum: ['linear', 'branching'], default: undefined },
+  // Goes up on every save, and a session keeps the one it started in, so that
+  // what a child chose keeps its meaning after the author edits the story.
+  version: { type: Number, default: 0 },
+  // How changed or removed options were, and up to which version
+  // (utils/storyGraph.js, retiredOptions). Only for reading old sessions.
+  retiredOptions: { type: [mongoose.Schema.Types.Mixed], default: [] },
   // A story is only reachable via its public share link once this is true —
   // saving/editing a story never implies publishing it.
   isPublic: { type: Boolean, default: false },

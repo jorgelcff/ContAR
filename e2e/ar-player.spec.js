@@ -61,7 +61,7 @@ test.describe('A story in quick AR', () => {
       headers,
       data: {
         guardianName: 'Maria', relationship: 'mother', conductor: 'Ana', contact: 'ana@example.com', method: 'screen', language: 'pt',
-        termVersion: '1.0', acceptsRecording: true, acceptsHealthData: true, guardianChecked: true, childAssent: 'yes',
+        termVersion: '1.1', acceptsRecording: true, acceptsHealthData: true, guardianChecked: true, childAssent: 'yes',
       },
     });
     await page.goto(`/stories/${storyId}/sessions`);

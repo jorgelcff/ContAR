@@ -32,7 +32,7 @@ async function consent(request, headers) {
     headers,
     data: {
       guardianName: 'Maria Responsável', relationship: 'mother', conductor: 'Ana, UFPE', contact: 'ana@example.com', method: 'screen',
-      language: 'pt', termVersion: '1.0', acceptsRecording: true, acceptsHealthData: true, guardianChecked: true, childAssent: 'yes',
+      language: 'pt', termVersion: '1.1', acceptsRecording: true, acceptsHealthData: true, guardianChecked: true, childAssent: 'yes',
     },
   });
   return res.json();

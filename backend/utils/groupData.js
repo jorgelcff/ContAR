@@ -2,7 +2,7 @@ const User = require('../models/User');
 const Consent = require('../models/Consent');
 const Invite = require('../models/Invite');
 const Session = require('../models/Session');
-const { CURRENT_VERSION, GROUP_VERSION } = require('../consent/terms');
+const { INDIVIDUAL_VERSIONS, GROUP_VERSIONS } = require('../consent/terms');
 
 /**
  * In force: not withdrawn, for today's text and, in a group, confirmed by the
@@ -11,8 +11,8 @@ const { CURRENT_VERSION, GROUP_VERSION } = require('../consent/terms');
 function isActive(consent) {
   if (!consent || consent.revokedAt) return false;
   return consent.participantId
-    ? Boolean(consent.confirmedAt) && consent.term.version === GROUP_VERSION
-    : consent.term.version === CURRENT_VERSION;
+    ? Boolean(consent.confirmedAt) && GROUP_VERSIONS.has(consent.term.version)
+    : INDIVIDUAL_VERSIONS.has(consent.term.version);
 }
 
 /** Accepted through a link, and nobody has yet said it was really the guardian. */

@@ -4,6 +4,10 @@ const Session = require('../models/Session');
 const { note } = require('../utils/sessionRetention');
 const Scene = require('../models/Scene');
 const { mayOpenThroughGroup, unassignEverywhere } = require('../utils/groupStories');
+const graph = require('../utils/storyGraph');
+
+// Kept from the oldest: a story edited for years must not grow without bound.
+const MAX_RETIRED = 500;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -46,13 +50,15 @@ function sanitizeStoryScenes(rawScenes) {
         durationSeconds,
         advanceOn: safeString(item?.advanceOn) === 'time' ? 'time' : 'narration',
         markerUrl: safeString(item?.markerUrl) || '',
+        nodeId: item?.nodeId,
+        interaction: item?.interaction,
       };
     })
     .filter(Boolean)
     .sort((a, b) => a.order - b.order)
     .map((item, index) => ({ ...item, order: index }));
 
-  return scenes;
+  return graph.sanitizeNodes(scenes);
 }
 
 async function saveStory(req, res) {
@@ -76,14 +82,30 @@ async function saveStory(req, res) {
         : { title: 'Untitled Story', description: '', language: 'en' };
 
     const scenes = sanitizeStoryScenes(body.scenes);
+    const flow = graph.flowOf(scenes);
 
+    const before = await Story.findOne({ storyId, ownerId }).select('isPublic version scenes').lean();
+    // Whoever has the link is playing it: a published story stays playable.
+    // A draft may be saved half-linked while the author works on it.
+    const problems = graph.validate(scenes);
+    if (before?.isPublic && flow === 'branching' && problems.length) {
+      return res.status(422).json({ error: 'This story has scenes that lead nowhere', problems });
+    }
+    const retired = before ? graph.retiredOptions(before.scenes || [], scenes, before.version || 0) : [];
+
+    const update = { $set: { storyId, ownerId, metadata, scenes, flow }, $inc: { version: 1 } };
+    if (retired.length) update.$push = { retiredOptions: { $each: retired, $slice: -MAX_RETIRED } };
     const story = await Story.findOneAndUpdate(
       { storyId, ownerId },
-      { storyId, ownerId, metadata, scenes },
+      update,
       { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
     );
 
-    return res.json({ storyId: story.storyId, sceneCount: story.scenes.length });
+    return res.json({
+      storyId: story.storyId, sceneCount: story.scenes.length, version: story.version, flow, problems,
+      // The ids it gave, so the editor links to the same nodes next time.
+      nodes: story.scenes.map((s) => s.nodeId),
+    });
   } catch (err) {
     // The id is someone else's: the upsert, looking for this account's, tried
     // to insert a second one and hit the unique index. A 500 said the story
@@ -175,7 +197,7 @@ async function getPublicStory(req, res) {
 
     const story = await Story.findOne(
       { storyId },
-      { _id: 0, storyId: 1, metadata: 1, scenes: 1, isPublic: 1, ownerId: 1, createdAt: 1, updatedAt: 1 }
+      { _id: 0, storyId: 1, metadata: 1, scenes: 1, flow: 1, version: 1, isPublic: 1, ownerId: 1, createdAt: 1, updatedAt: 1 }
     );
     // Same "not found" response whether the story doesn't exist or is just
     // not published yet — this must not leak which of the two is true.
@@ -206,6 +228,17 @@ async function getPublicStory(req, res) {
     }
 
     const { ownerId, ...publicStory } = story.toObject();
+    // Off by configuration (a commercial ContAR could not use a non-commercial
+    // licence): the option keeps its words and its voice, without the picture.
+    if (!graph.arasaacEnabled()) {
+      publicStory.scenes = publicStory.scenes.map((s) => (s.interaction?.options ? {
+        ...s,
+        interaction: {
+          ...s.interaction,
+          options: s.interaction.options.map((o) => (o.pictogram?.source === 'arasaac' ? { ...o, pictogram: null } : o)),
+        },
+      } : s));
+    }
     // Which scenes have a cover, for the player's thumbnails. The owner's own
     // scenes only: a story may list any id, and this must not say whether
     // someone else's draft exists. A story without pictures still plays, so a
@@ -264,6 +297,14 @@ async function setStoryPublished(req, res) {
     }
 
     const isPublic = Boolean(req.body?.isPublic);
+
+    // Not with a scene that leads nowhere, or a child could be left at one.
+    if (isPublic) {
+      const draft = await Story.findOne({ storyId, ownerId }).select('scenes').lean();
+      const nodes = graph.sanitizeNodes(draft?.scenes || []);
+      const problems = graph.flowOf(nodes) === 'branching' ? graph.validate(nodes) : [];
+      if (problems.length) return res.status(422).json({ error: 'This story has scenes that lead nowhere', problems });
+    }
 
     const story = await Story.findOneAndUpdate(
       { storyId, ownerId },

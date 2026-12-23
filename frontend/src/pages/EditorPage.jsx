@@ -618,6 +618,10 @@ export default function EditorPage() {
                 durationSeconds: Number(item?.durationSeconds) || 0,
                 advanceOn: normalizeAdvanceOn(item?.advanceOn),
                 markerUrl: item?.markerUrl || '',
+                // The scene's place in the story's graph and what the child
+                // does at its end: dropped here, the next save erased them.
+                nodeId: item?.nodeId || '',
+                interaction: item?.interaction || null,
               }))
           : [];
         // Merge rather than replace: keep any scene the store already has for
@@ -702,7 +706,8 @@ export default function EditorPage() {
       });
       if (!copy?.sceneId) throw new Error('missing sceneId');
 
-      useSceneStore.getState().insertStoryScene(index + 1, { ...item, sceneId: copy.sceneId });
+      // A node of its own: the copy is another place in the story.
+      useSceneStore.getState().insertStoryScene(index + 1, { ...item, sceneId: copy.sceneId, nodeId: '' });
       useSceneStore.getState().setSceneTitlesById({ [copy.sceneId]: t('epCopyOf', { title }) });
       addToast(t('epSceneDuplicated'), 'success', 3000);
     } catch (err) {
@@ -840,9 +845,16 @@ export default function EditorPage() {
           durationSeconds: Number(item.durationSeconds) || 0,
           advanceOn: normalizeAdvanceOn(item.advanceOn),
           markerUrl: item.markerUrl || '',
+          nodeId: item.nodeId || '',
+          ...(item.interaction && { interaction: item.interaction }),
         })),
       };
       const result = await saveStory(payload);
+      // The ids as the server kept them (it gives one to a scene that had none,
+      // or a second copy of the same), so links made next point at the same nodes.
+      if (Array.isArray(result?.nodes) && result.nodes.length === storyScenes.length) {
+        useSceneStore.getState().setStoryScenes((scenes) => scenes.map((s, i) => ({ ...s, nodeId: result.nodes[i] })));
+      }
       const savedStoryId = result?.storyId || currentStoryId || '';
       if (savedStoryId && !currentStoryId) setCurrentStoryId(savedStoryId);
       addToast(t('epStorySaved'), 'success');

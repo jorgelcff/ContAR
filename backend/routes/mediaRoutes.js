@@ -33,9 +33,11 @@ function contentHash(buffer) {
 
 const AUDIO_DIR = path.join(__dirname, '..', 'uploads', 'audio');
 const MODEL_DIR = path.join(__dirname, '..', 'uploads', 'models');
+const IMAGE_DIR = path.join(__dirname, '..', 'uploads', 'images');
 if (!cloudinaryConfigured) {
   fs.mkdirSync(AUDIO_DIR, { recursive: true });
   fs.mkdirSync(MODEL_DIR, { recursive: true });
+  fs.mkdirSync(IMAGE_DIR, { recursive: true });
 }
 
 // Write a buffer to a local uploads dir and return its public URL. Mirrors the
@@ -75,6 +77,16 @@ const modelUpload = multer({
   },
 });
 
+// Pictograms for a story's options: the author's own pictures, and copies of
+// ARASAAC's, so that a child's device never asks a third party for them.
+// Small on purpose: a pictogram is a card on a phone screen.
+const IMAGE_TYPES = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp' };
+const imageUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 1024 * 1024 },
+  fileFilter: (_req, file, cb) => cb(null, Boolean(IMAGE_TYPES[file.mimetype])),
+});
+
 // ── Rate limiters ─────────────────────────────────────────────────────────────
 
 // Counted per account, not per address: a room of people behind one NAT used
@@ -83,6 +95,7 @@ const modelUpload = multer({
 // repeated uploads of the same file cost no storage either way.
 const audioLimiter = () => perAccountLimiter(60, 'MEDIA_AUDIO_RATE_LIMIT_MAX');
 const modelLimiter = () => perAccountLimiter(60, 'MEDIA_MODEL_RATE_LIMIT_MAX');
+const imageLimiter = () => perAccountLimiter(120, 'MEDIA_IMAGE_RATE_LIMIT_MAX');
 
 // ── Routes ────────────────────────────────────────────────────────────────────
 
@@ -106,6 +119,29 @@ router.post('/audio', requireAuth, audioLimiter(), audioUpload.single('file'), a
   } catch (err) {
     console.error('Audio upload failed', err);
     res.status(502).json({ error: 'Falha ao enviar o áudio para o armazenamento' });
+  }
+});
+
+router.post('/image', requireAuth, imageLimiter(), (req, res, next) => {
+  imageUpload.single('file')(req, res, (err) => {
+    if (err?.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'Imagem muito grande. O limite é 1 MB.' });
+    return err ? next(err) : next();
+  });
+}, async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Envie uma imagem PNG, JPEG ou WebP' });
+  try {
+    if (cloudinaryConfigured) {
+      const result = await uploadBuffer(req.file.buffer, {
+        folder: 'contar/pictograms',
+        resourceType: 'image',
+        publicId: contentHash(req.file.buffer),
+      });
+      return res.json({ url: result.secure_url });
+    }
+    return res.json({ url: saveToDisk(req, req.file.buffer, IMAGE_DIR, 'images', IMAGE_TYPES[req.file.mimetype]) });
+  } catch (err) {
+    console.error('Image upload failed', err);
+    return res.status(502).json({ error: 'Falha ao enviar a imagem para o armazenamento' });
   }
 });
 

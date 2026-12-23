@@ -35,7 +35,7 @@ test('any story of a group can be taken out, not only the last one', async ({ pa
   const { participantId } = await call('post', `/groups/${groupId}/participants`);
   await call('post', `/groups/${groupId}/participants/${participantId}/consent`, {
     conductor: 'Ana', contact: 'ana@example.com', guardianName: 'Maria', relationship: 'mother', language: 'pt',
-    acceptsRecording: true, acceptsHealthData: true, guardianChecked: true, termVersion: '2.0',
+    acceptsRecording: true, acceptsHealthData: true, guardianChecked: true, termVersion: '2.1',
   });
   await page.goto(`/groups/${groupId}/${participantId}`);
   await page.getByRole('link', { name: 'Tirar na página do grupo' }).click();

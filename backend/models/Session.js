@@ -30,6 +30,12 @@ const SessionSchema = new mongoose.Schema({
   consentId: { type: String, required: true, index: true },
   mode: { type: String, enum: ['browser', 'ar'], required: true },
   appVersion: { type: String, default: '' },
+  // The story's version when the session began: what each option meant then
+  // (docs/historias-interativas.md, section 7). Missing on older sessions.
+  storyVersion: { type: Number, default: undefined },
+  // Whether the consent covers choices and taps (term 1.1 or 2.1). Decided
+  // once, at the start: the events of one session follow one rule.
+  recordsChoices: { type: Boolean, default: false },
   startedAt: { type: Date, required: true },
   // startedAt plus how long it lasted, so it is as approximate as the start.
   endedAt: { type: Date, required: true },

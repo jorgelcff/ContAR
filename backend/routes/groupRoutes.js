@@ -2,6 +2,7 @@ const express = require('express');
 const groups = require('../controllers/groupController');
 const children = require('../controllers/childController');
 const invites = require('../controllers/inviteController');
+const play = require('../controllers/playController');
 const admin = require('../controllers/adminController');
 const { requireAuth } = require('../middleware/authMiddleware');
 const { noStore } = require('../middleware/recordingAccess');
@@ -52,6 +53,10 @@ groupRoutes.post(`${child}/stories`, writes(), ...allowed, children.assignToChil
 groupRoutes.delete(`${child}/stories/:storyId`, writes(), requireGroup, requireParticipant, children.unassignFromChild);
 groupRoutes.get(`${child}/export`, reads(), requireGroup, requireParticipant, requireOwner, children.exportChild);
 groupRoutes.post(`${child}/sessions`, writes(), ...allowed, children.createSession);
+// The mediated session: a QR code for a device, the panel watching it.
+groupRoutes.post(`${child}/passes`, writes(), ...allowed, play.createPass);
+groupRoutes.get(`${child}/passes/:passId`, reads(), requireGroup, requireParticipant, play.getPass);
+groupRoutes.post(`${child}/passes/:passId/end`, writes(), requireGroup, requireParticipant, play.endByMediator);
 const session = `${child}/sessions/:sessionId`;
 groupRoutes.get(session, reads(), requireGroup, requireParticipant, children.getSession);
 groupRoutes.delete(session, writes(), requireGroup, requireParticipant, requireOwner, children.deleteSession);

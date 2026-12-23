@@ -227,32 +227,41 @@ async function getPublicStory(req, res) {
       ).catch((err) => console.error('view count failed:', err.message));
     }
 
-    const { ownerId, ...publicStory } = story.toObject();
-    // Off by configuration (a commercial ContAR could not use a non-commercial
-    // licence): the option keeps its words and its voice, without the picture.
-    if (!graph.arasaacEnabled()) {
-      publicStory.scenes = publicStory.scenes.map((s) => (s.interaction?.options ? {
-        ...s,
-        interaction: {
-          ...s.interaction,
-          options: s.interaction.options.map((o) => (o.pictogram?.source === 'arasaac' ? { ...o, pictogram: null } : o)),
-        },
-      } : s));
-    }
-    // Which scenes have a cover, for the player's thumbnails. The owner's own
-    // scenes only: a story may list any id, and this must not say whether
-    // someone else's draft exists. A story without pictures still plays, so a
-    // failure here is not one.
-    const photographed = await Scene.find({
-      ownerId, sceneId: { $in: publicStory.scenes.map((s) => s.sceneId) }, thumbnailAt: { $ne: null },
-    }).select('sceneId thumbnailAt').lean().catch(() => []);
-    const takenAt = new Map(photographed.map((s) => [s.sceneId, s.thumbnailAt]));
-    publicStory.scenes = publicStory.scenes.map((s) => ({ ...s, thumbnailAt: takenAt.get(s.sceneId) || null }));
-    return res.json(publicStory);
+    return res.json(await viewerCopy(story.toObject()));
   } catch (err) {
     console.error('getPublicStory error:', err);
     return res.status(500).json({ error: 'Failed to load story' });
   }
+}
+
+/**
+ * The story as a player gets it: without its owner, with the covers its owner
+ * photographed, and without ARASAAC's pictures when that is switched off. The
+ * same for a visitor and for a device in a mediated session.
+ */
+async function viewerCopy(story) {
+  const { ownerId, ...publicStory } = story;
+  // Off by configuration (a commercial ContAR could not use a non-commercial
+  // licence): the option keeps its words and its voice, without the picture.
+  if (!graph.arasaacEnabled()) {
+    publicStory.scenes = publicStory.scenes.map((s) => (s.interaction?.options ? {
+      ...s,
+      interaction: {
+        ...s.interaction,
+        options: s.interaction.options.map((o) => (o.pictogram?.source === 'arasaac' ? { ...o, pictogram: null } : o)),
+      },
+    } : s));
+  }
+  // Which scenes have a cover, for the player's thumbnails. The owner's own
+  // scenes only: a story may list any id, and this must not say whether
+  // someone else's draft exists. A story without pictures still plays, so a
+  // failure here is not one.
+  const photographed = await Scene.find({
+    ownerId, sceneId: { $in: publicStory.scenes.map((s) => s.sceneId) }, thumbnailAt: { $ne: null },
+  }).select('sceneId thumbnailAt').lean().catch(() => []);
+  const takenAt = new Map(photographed.map((s) => [s.sceneId, s.thumbnailAt]));
+  publicStory.scenes = publicStory.scenes.map((s) => ({ ...s, thumbnailAt: takenAt.get(s.sceneId) || null }));
+  return publicStory;
 }
 
 // POST /api/story/:id/finished — the visitor reached the last scene.
@@ -342,4 +351,4 @@ async function deleteStory(req, res) {
 }
 
 module.exports = {
-  markStoryFinished, saveStory, getStory, listStories, getPublicStory, setStoryPublished, deleteStory };
+  markStoryFinished, saveStory, getStory, listStories, getPublicStory, setStoryPublished, deleteStory, viewerCopy };

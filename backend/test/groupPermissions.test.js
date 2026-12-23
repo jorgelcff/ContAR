@@ -7,6 +7,7 @@ const Consent = require('../models/Consent');
 const Group = require('../models/Group');
 const Invite = require('../models/Invite');
 const Participant = require('../models/Participant');
+const PlayPass = require('../models/PlayPass');
 const Session = require('../models/Session');
 const User = require('../models/User');
 const { groupRoutes, inviteRoutes, adminRoutes } = require('../routes/groupRoutes');
@@ -66,6 +67,9 @@ const ROUTES = [
   ['delete', `${P}/stories/:story`, ANYONE_IN],
   ['get', `${P}/export`, OWNER_ONLY],
   ['post', `${P}/sessions`, ANYONE_IN, { storyId: ':story', mode: 'browser', childAssent: 'yes' }],
+  ['post', `${P}/passes`, ANYONE_IN, { storyId: ':story', mode: 'ar' }],
+  ['get', `${P}/passes/:pass`, ANYONE_IN],
+  ['post', `${P}/passes/:pass/end`, ANYONE_IN],
   ['get', `${P}/sessions/:sitting`, ANYONE_IN],
   ['delete', `${P}/sessions/:sitting`, OWNER_ONLY],
   ['post', `${P}/sessions/:sitting/events`, ANYONE_IN, { from: 0, events: [{ type: 'paused', scene: 0, t: 1 }] }],
@@ -117,16 +121,18 @@ async function world() {
   await call(who.author, 'put', `/api/story/${storyId}/publish`, { isPublic: true }).expect(200);
   await call(who.owner, 'post', `/api/groups/${group.groupId}/stories`, { storyId }).expect(201);
   const { sessionId } = (await call(who.owner, 'post', `${itsPath}/sessions`, { storyId, mode: 'browser', childAssent: 'yes' }).expect(201)).body;
+  const { passId } = (await call(who.owner, 'post', `${itsPath}/passes`, { storyId, mode: 'browser' }).expect(201)).body;
   const { code } = (await call(who.inviter, 'post', `${itsPath}/invite`, asking)).body;
   await request(app).post('/api/invites/accept').send({ ...accepted, code }).expect(201);
   const consent = await Consent.findOne({ participantId: child.participantId, method: 'screen' }).lean();
-  return { who, group, child, consent, elsewhere, stranger, storyId, sessionId };
+  return { who, group, child, consent, elsewhere, stranger, storyId, sessionId, passId };
 }
 
 const fill = (value, w) => JSON.parse(JSON.stringify(value ?? null)
   .replaceAll(':g', w.group.groupId)
   .replaceAll(':story', w.storyId)
   .replaceAll(':sitting', w.sessionId)
+  .replaceAll(':pass', w.passId)
   .replaceAll(':p', w.child.participantId)
   .replaceAll(':member', w.who.member.userId)
   .replaceAll(':author', w.who.author.email)
@@ -134,7 +140,7 @@ const fill = (value, w) => JSON.parse(JSON.stringify(value ?? null)
 
 /** Everything the routes could have changed. */
 const everything = async () => JSON.stringify(await Promise.all(
-  [Group, Participant, Consent, Invite, User, Session].map((model) => model.find().sort({ _id: 1 }).lean()),
+  [Group, Participant, Consent, Invite, User, Session, PlayPass].map((model) => model.find().sort({ _id: 1 }).lean()),
 ));
 
 beforeEach(() => {
@@ -149,7 +155,7 @@ describe('who may use the groups', () => {
         Object.keys(route.methods).map((method) => `${method} ${base}${route.path === '/' ? '' : route.path}`)
       ))));
     const listed = ROUTES.map(([method, path]) => `${method} ${path}`
-      .replace(':member', ':userId').replace(':story', ':storyId').replace(':sitting', ':sessionId').replace(':g', ':groupId').replace(/:p(?=\/|$)/, ':participantId'));
+      .replace(':member', ':userId').replace(':story', ':storyId').replace(':sitting', ':sessionId').replace(':pass', ':passId').replace(':g', ':groupId').replace(/:p(?=\/|$)/, ':participantId'));
     expect(listed.sort()).toEqual(real.sort());
     expect(real.length).toBeGreaterThan(30);
   });

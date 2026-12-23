@@ -13,8 +13,10 @@ const { MAX_EVENTS, cleanEvent, isFinal, isInteraction } = require('./sessionDat
 const HOUR_MS = 60 * 60 * 1000;
 const NO_CONSENT = { error: 'There is no active consent for this participant' };
 
-async function startSession(req, res, { storyId, consent, belongsTo, activeConsent }) {
-  const { mode, appVersion } = req.body;
+async function startSession(req, res, {
+  storyId, consent, belongsTo, activeConsent, mode = req.body?.mode, onStarted,
+}) {
+  const { appVersion } = req.body || {};
   if (!['browser', 'ar'].includes(mode)) return res.status(400).json({ error: 'Invalid mode' });
   // The hour, not the minute: the exact time could be matched to a timetable.
   const startedAt = new Date(Math.floor(Date.now() / HOUR_MS) * HOUR_MS);
@@ -39,6 +41,7 @@ async function startSession(req, res, { storyId, consent, belongsTo, activeConse
     return res.status(403).json(NO_CONSENT);
   }
   await Consent.updateOne({ consentId: consent.consentId }, { $set: { lastSessionAt: startedAt } });
+  if (onStarted) await onStarted(session);
   // The player sends no choice at all to a session that may not keep them.
   return res.status(201).json({ sessionId: session._id, recordsChoices });
 }
@@ -48,7 +51,7 @@ async function startSession(req, res, { storyId, consent, belongsTo, activeConse
  * stored. A send whose answer got lost is repeated, and without it the same
  * pause would count twice.
  */
-async function appendEvents(req, res, { filter, activeConsent }) {
+async function appendEvents(req, res, { filter, activeConsent, onStored }) {
   const { from, events: sent } = req.body || {};
   if (!Number.isInteger(from) || from < 0 || !Array.isArray(sent) || !sent.length || sent.length > 500) {
     return res.status(400).json({ error: 'Invalid events' });
@@ -80,6 +83,7 @@ async function appendEvents(req, res, { filter, activeConsent }) {
     { $push: { events: { $each: fresh } }, $max: { endedAt: new Date(session.startedAt.getTime() + last) } },
   );
   if (!modifiedCount) return res.status(409).json({ error: 'Session changed meanwhile' });
+  if (onStored) await onStored(fresh);
   return res.json({ count: stored + fresh.length });
 }
 

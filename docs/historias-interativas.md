@@ -13,7 +13,9 @@ Etapa A aprovada em 2026-12-23, com as decisões da seção 9 e os ajustes de co
 
 ### Por que estas regras
 
-As revisões sobre RA para crianças e adolescentes com TEA encontram resultados promissores, mas **preliminares** (Berenguer et al., 2020; revisão do *J. Autism Dev. Disord.*, 2024). As regras abaixo vêm de orientação de especialistas e de prática clínica: poucas opções por vez para não sobrecarregar, apoio visual, previsibilidade para manter a criança engajada. Não vêm de um estudo que meça, por exemplo, que 3 é o número certo. Por isso elas são **parâmetros**, não constantes espalhadas pelo código: se o estudo do TCC mostrar outra coisa, muda-se num lugar só.
+As revisões sobre RA para crianças e adolescentes com TEA encontram resultados promissores, mas **preliminares** (Berenguer et al., 2020; revisão do *J. Autism Dev. Disord.*, 2024). Elas não fixam número de opções nem tempos.
+
+Por isso **o máximo de 3 opções, a repetição da pergunta após 20 s e a espera sem limite são decisões de projeto deste trabalho, a validar com especialistas**, não resultados de estudos. A literatura consultada não sustenta números exatos: o guia de prática do Choice Board fala em quadros de 2 a 8 opções, conforme a criança. Os valores ficam como **padrões ajustáveis num lugar só do código** (`utils/interactionRules.js`): 3 opções no máximo, 20 s de repetição, nenhum limite de espera. Se a validação com especialistas ou o estudo do TCC indicar outra coisa, muda-se ali.
 
 ## 2. A história como grafo
 
@@ -52,7 +54,11 @@ interaction: {
 ### Pictogramas
 
 Cada pictograma guarda **de onde veio e sob que licença**, e o crédito aparece no player, junto às opções:
-- **ARASAAC:** guarda o número do pictograma, a licença (CC BY-NC-SA 4.0) e o crédito ("Sergio Palao, ARASAAC, Governo de Aragão"). Licença e crédito são preenchidos pelo servidor, não pelo navegador.
+- **ARASAAC:** guarda o número do pictograma, a licença e o crédito, preenchidos pelo servidor, não pelo navegador. Conferido em 2026-12-23 nos [termos de uso do site principal](https://arasaac.org/terms-of-use):
+  - a licença é **Creative Commons BY-NC-SA**. O site não diz a versão, e o ContAR guarda "CC BY-NC-SA", sem inventar uma;
+  - uso só **sem fins lucrativos**, citando a fonte e o autor. Obras derivadas mantêm a mesma licença;
+  - o crédito é o texto que o site dá: "Pictograms author: Sergio Palao. Origin: ARASAAC (http://www.arasaac.org). License: CC (BY-NC-SA). Owner: Government of Aragon (Spain)", com a tradução equivalente nos outros idiomas;
+  - o logo do ARASAAC só é exigido em sinalização de espaços públicos, que não é o caso do player.
 - **Imagem enviada pelo autor:** guarda a licença e o crédito que o autor informa. O padrão é "Imagem do autor".
 - **A imagem é sempre servida pelo ContAR**, nunca direto do servidor do ARASAAC. Ao escolher, o editor baixa o pictograma e o envia como uma imagem do autor. Assim o celular da criança não faz nenhum pedido ao ARASAAC, e a licença permite redistribuir com o crédito. A busca, no editor, consulta a API do ARASAAC a partir do navegador do autor.
 - **Desligável:** com `ARASAAC_ENABLED=false` no servidor, o editor esconde a busca, o servidor recusa pictogramas novos do ARASAAC e o player mostra as opções que tinham um só com texto e áudio. É para o caso de o ContAR virar comercial, quando a licença não permitiria mais.
@@ -84,6 +90,7 @@ Em todos: a pergunta é feita **depois** da narração terminar, nunca por cima 
 ### 3.2 Escolher entre 2 ou 3 pictogramas
 Cartões grandes, numa linha, cada um com **pictograma, texto e áudio**.
 - O áudio da opção é gerado pela mesma síntese de voz da narração, no idioma e na voz da cena, quando o autor salva. Se não houver áudio (síntese indisponível), o player lê o texto com a voz do aparelho.
+- **Nenhum áudio de opção toca sozinho.** Ele toca a pedido: um toque na opção ou no botão de ouvir dela, um de cada vez, e um novo pedido interrompe o anterior. Respeita o volume e o mudo do player: com o mudo ligado, nada toca e o texto continua na tela. A repetição de 3.4 repete só a pergunta, nunca as opções.
 - **Segundo toque para confirmar:** o primeiro toque lê a opção em voz alta e a destaca; a escolha só vale com um segundo toque na mesma opção ou com o botão "É esta". É uma **preferência do player** (`confirmChoice`), que o mediador pode mudar por criança. O padrão segue o modo calmo: ligada nele e desligada fora dele.
 - Teclado e acionador: as opções ficam em sequência de foco, setas mudam, Enter escolhe. O foco vai para a primeira opção.
 
@@ -237,7 +244,7 @@ Os textos novos entram nos 4 idiomas no commit que os cria.
 
 - Berenguer, C. et al. (2020). [Exploring the Impact of Augmented Reality in Children and Adolescents with Autism Spectrum Disorder: A Systematic Review](https://pmc.ncbi.nlm.nih.gov/articles/PMC7504463). *IJERPH* 17(17), 6143. Li o resumo.
 - [Revisão sistemática sobre boas práticas de RA no apoio ao autismo](https://link.springer.com/10.1007/s10803-024-06709-4), *Journal of Autism and Developmental Disorders*, 2024. Não li o texto completo.
-- [Designing Accessible Visual Programming Tools for Children with Autism Spectrum Condition](https://arxiv.org/pdf/1911.07624): especialistas recomendam limitar as opções.
-- [Choice Board](https://resources.leicestershire.gov.uk/sites/resource/files/field/pdf/2022/6/9/Choice-Board.pdf), guia de prática do Leicestershire County Council: poucas opções por vez reduzem a ansiedade.
-- [Estudo com 24 crianças autistas e um robô](https://discovery.ucl.ac.uk/10146432/1/3468849.pdf): previsibilidade e engajamento.
-- [Termos de uso do ARASAAC](https://aulaabierta.arasaac.org/en/terms-of-use): licença CC BY-NC-SA.
+- [Designing Accessible Visual Programming Tools for Children with Autism Spectrum Condition](https://arxiv.org/pdf/1911.07624): entrevistas com 7 especialistas sobre ferramentas de **programação visual**, não sobre histórias ou RA. Entre outras coisas, falam em limitar as opções.
+- [Choice Board](https://resources.leicestershire.gov.uk/sites/resource/files/field/pdf/2022/6/9/Choice-Board.pdf), guia de prática do Leicestershire County Council: quadros de escolha de 2 a 8 opções, conforme a criança.
+- [Estudo da UCL com um robô](https://discovery.ucl.ac.uk/10146432/1/3468849.pdf), com 24 crianças autistas: **sem diferença significativa no engajamento** entre as condições; só o olhar se dispersou mais na condição menos previsível.
+- [Termos de uso do ARASAAC](https://arasaac.org/terms-of-use), site principal, conferidos em 2026-12-23: licença CC BY-NC-SA, uso sem fins lucrativos, crédito obrigatório.

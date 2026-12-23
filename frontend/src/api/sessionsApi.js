@@ -26,9 +26,8 @@ export const deleteSession = (id) => remove(`/sessions/${encodeURIComponent(id)}
 export const deleteStorySessions = (storyId) => remove('/sessions', { storyId });
 export const exportSessions = (storyId, format) => get('/sessions/export', { storyId, format });
 
-export const getConsentTerm = (params) => get('/consents/term', params);
+// From before the groups: listed, read and withdrawn, never added to any more.
 export const listParticipants = () => get('/consents');
-export const createConsent = (body) => post('/consents', body);
 export const getConsent = (id) => get(`/consents/${encodeURIComponent(id)}`);
 export const revokeConsent = (id, keepSessions) => post(`/consents/${encodeURIComponent(id)}/revoke`, { keepSessions });
 

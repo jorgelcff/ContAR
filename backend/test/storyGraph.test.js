@@ -1,9 +1,7 @@
 const request = require('supertest');
 const app = require('../app');
 const Story = require('../models/Story');
-const Consent = require('../models/Consent');
 const Session = require('../models/Session');
-const { CURRENT_VERSION } = require('../consent/terms');
 const graph = require('../utils/storyGraph');
 const { planMigration, migrateStories } = require('../utils/storyMigration');
 const { createAuthedUser } = require('./helpers');
@@ -290,53 +288,7 @@ describe('pictures from ARASAAC', () => {
   });
 });
 
-describe('a session and its consent', () => {
-  let owner;
-  beforeEach(async () => {
-    process.env.CONSENT_SECRET = 'unit_test_consent_secret_0123456789abcdef';
-    owner = await createAuthedUser();
-    process.env.SESSION_RECORDING_EMAILS = owner.email;
-  });
-  const acceptance = {
-    guardianName: 'Maria', relationship: 'mother', conductor: 'Ana, UFPE', contact: 'ana@example.com',
-    method: 'screen', language: 'pt', termVersion: CURRENT_VERSION,
-    acceptsRecording: true, acceptsHealthData: true, guardianChecked: true, childAssent: 'yes',
-  };
-
-  it('keeps the story\'s version, and records choices only under the term that names them', async () => {
-    const { storyId } = (await save(owner, branching())).body;
-    await save(owner, branching(), { storyId });
-    const { consentId } = (await as(owner, 'post', '/api/consents', acceptance)).body;
-    const opened = await as(owner, 'post', '/api/sessions', { storyId, consentId, mode: 'browser' });
-    expect([opened.status, opened.body.recordsChoices]).toEqual([201, true]);
-    expect(await Session.findById(opened.body.sessionId).lean()).toMatchObject({ storyVersion: 2, recordsChoices: true });
-
-    // A consent to the version before, which said nothing about choices.
-    await Consent.updateOne({ consentId }, { $set: { 'term.version': '1.0' } });
-    const older = await as(owner, 'post', '/api/sessions', { storyId, consentId, mode: 'browser' });
-    expect([older.status, older.body.recordsChoices]).toEqual([201, false]);
-  });
-
-  it('takes the choices a consent names, and refuses them, whole, where it does not', async () => {
-    const { storyId } = (await save(owner, branching())).body;
-    const { consentId } = (await as(owner, 'post', '/api/consents', acceptance)).body;
-    const choices = [
-      { type: 'scene_started', scene: 0, t: 0, node: 'aaaa01' },
-      { type: 'interaction_shown', scene: 0, t: 5, node: 'aaaa01', kind: 'choice', count: 2 },
-      { type: 'option_chosen', scene: 0, t: 9, node: 'aaaa01', optionId: 'praia01' },
-    ];
-    const yes = (await as(owner, 'post', '/api/sessions', { storyId, consentId, mode: 'browser' })).body.sessionId;
-    expect((await as(owner, 'post', `/api/sessions/${yes}/events`, { from: 0, events: choices })).body.count).toBe(3);
-    expect((await Session.findById(yes).lean()).events[2]).toEqual({ type: 'option_chosen', scene: 0, t: 9, node: 'aaaa01', optionId: 'praia01' });
-
-    await Consent.updateOne({ consentId }, { $set: { 'term.version': '1.0' } });
-    const no = (await as(owner, 'post', '/api/sessions', { storyId, consentId, mode: 'browser' })).body.sessionId;
-    const refused = await as(owner, 'post', `/api/sessions/${no}/events`, { from: 0, events: choices });
-    expect(refused.status).toBe(400);
-    expect((await Session.findById(no).lean()).events).toEqual([]);
-    // What that consent did name still goes in, with the scene's node.
-    expect((await as(owner, 'post', `/api/sessions/${no}/events`, { from: 0, events: [choices[0]] })).body.count).toBe(1);
-  });
+// Sessions and what they record of the choices: test/play.test.js.
 
 describe('what an event may carry', () => {
   it('keeps ids, never words, and refuses a choice without its option', () => {
@@ -411,5 +363,4 @@ describe('what the mediator is told about the answers', () => {
     expect(choicesOf([session('o2', 2, [{ type: 'option_chosen', scene: 0, t: 6, node: 'aaaa01', optionId: 'praia01' }])], new Map([['st', story]]), () => '')[0]
       .last.path[0].answer).toMatchObject({ label: { pt: { text: 'Praia' } }, note: 'changed', auto: false });
   });
-});
 });

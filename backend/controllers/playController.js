@@ -207,6 +207,9 @@ async function openSession(req, res) {
 async function addEvents(req, res) {
   const { pass } = req;
   if (!pass.sessionId) return res.status(404).json({ error: 'Session not found' });
+  // Stops being written when the mediator leaves the group, the group is
+  // suspended or the story is taken from the child, as it stops being read.
+  if (!await storyFor(pass)) return res.status(404).json({ error: 'Session not found' });
   return appendEvents(req, res, {
     filter: { _id: pass.sessionId, participantId: pass.participantId, groupId: pass.groupId },
     activeConsent: () => activeConsentOf(pass.participantId),

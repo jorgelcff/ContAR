@@ -1,5 +1,7 @@
 // Many accounts per file; read once, when the routes are built.
 process.env.AUTH_RATE_LIMIT_MAX = '5000';
+// Every test here claims codes from the same address.
+process.env.PLAY_CLAIM_RATE_LIMIT_MAX = '100000';
 process.env.BCRYPT_COST = '4';
 const crypto = require('crypto');
 const request = require('supertest');
@@ -13,6 +15,7 @@ const User = require('../models/User');
 const { GROUP_VERSION } = require('../consent/terms');
 const { progress } = require('../utils/sessionData');
 const { createAuthedUser } = require('./helpers');
+const { throughQr } = require('./playHelpers');
 
 const paper = {
   conductor: 'Ana, Escola X', contact: 'ana@example.com', guardianName: 'Maria Responsável', relationship: 'mother',
@@ -49,12 +52,13 @@ const makeStory = async (user, title = 'A praia', isPublic = false) => {
   if (isPublic) await as(user, 'put', `/api/story/${storyId}/publish`, { isPublic: true });
   return { storyId, sceneId };
 };
-const begin = (c, storyId, more = {}) => as(owner, 'post', of(c, '/sessions'), { storyId, mode: 'browser', childAssent: 'yes', ...more });
+/** Starting a mediated session: the code for the QR code (test/play.test.js has the rest of it). */
+const begin = (c, storyId, more = {}) => as(owner, 'post', of(c, '/passes'), { storyId, mode: 'browser', childAssent: 'yes', ...more });
 const event = (type, t = 0, scene = 0) => ({ type, scene, t });
-/** One sitting, start to end. */
+/** One sitting, start to end, through a QR code. */
 const sit = async (c, storyId, events) => {
-  const { sessionId } = (await begin(c, storyId)).body;
-  await as(owner, 'post', of(c, `/sessions/${sessionId}/events`), { from: 0, events }).expect(200);
+  const { sessionId, send } = await throughQr(as, owner, of(c), storyId);
+  await send(0, events).expect(200);
   return sessionId;
 };
 
@@ -193,7 +197,7 @@ describe('a session in a group', () => {
   });
 
   it('belongs to the group: nothing in it says who conducted it', async () => {
-    await begin(child, storyId);
+    await throughQr(as, owner, of(child), storyId);
     const stored = await Session.findOne().lean();
     expect(stored).toMatchObject({ groupId, participantId: child.participantId, participantCode: child.code });
     expect(stored.ownerId).toBeUndefined();
@@ -203,8 +207,8 @@ describe('a session in a group', () => {
   });
 
   it('stops being written when the permission ends or the mediator leaves', async () => {
-    const { sessionId } = (await as(colleague, 'post', of(child, '/sessions'), { storyId, mode: 'ar', childAssent: 'yes' })).body;
-    const send = (from) => as(colleague, 'post', of(child, `/sessions/${sessionId}/events`), { from, events: [event('paused', from)] });
+    const device = await throughQr(as, colleague, of(child), storyId, { mode: 'ar' });
+    const send = (from) => device.send(from, [event('paused', from)]);
     expect((await send(0)).status).toBe(200);
     await as(owner, 'delete', here(`/mediators/${colleague.userId}`));
     expect((await send(1)).status).toBe(404);

@@ -1,11 +1,10 @@
 const Consent = require('../models/Consent');
 const Session = require('../models/Session');
 const Story = require('../models/Story');
-const { encrypt, decrypt, drawParticipantCode, drawGuardianCode, hashGuardianCode } = require('../config/recording');
-const { CURRENT_VERSION, renderTerm, hashTerm } = require('../consent/terms');
+const { decrypt, hashGuardianCode } = require('../config/recording');
+const { renderTerm } = require('../consent/terms');
 const { childOf, eraseParticipant, revoke, note, noteGroup } = require('../utils/sessionRetention');
 const { isActive, isPending, describeMediators } = require('../utils/groupData');
-const { text, acceptanceGaps, requesterGaps } = require('../utils/acceptance');
 const Group = require('../models/Group');
 const { storiesOf } = require('../utils/groupStories');
 const Participant = require('../models/Participant');
@@ -23,65 +22,7 @@ const publicFields = (consent) => ({
   termVersion: consent.term.version,
 });
 
-// GET /api/consents/term
-function getTerm(req, res) {
-  return res.json({ term: renderTerm({
-    language: req.query.language,
-    conductor: text(req.query.conductor, 120),
-    contact: text(req.query.contact, 120),
-  }) });
-}
-
-async function newParticipantCode(ownerId) {
-  for (let tries = 0; tries < 20; tries += 1) {
-    const code = drawParticipantCode();
-    if (!await Consent.exists({ ownerId, participantCode: code })) return code;
-  }
-  throw new Error('no free participant code');
-}
-
-// POST /api/consents
-async function createConsent(req, res) {
-  const ownerId = req.user.userId;
-  const body = req.body || {};
-  const guardianName = text(body.guardianName, 120);
-  const conductor = text(body.conductor, 120);
-  const contact = text(body.contact, 120);
-  const missing = [
-    ...acceptanceGaps(body),
-    ...requesterGaps(body),
-    !['screen', 'paper'].includes(body.method) && 'method',
-    // Reasonable effort to check it really is the guardian (art. 14, § 5º).
-    body.guardianChecked !== true && 'guardianChecked',
-    !['yes', 'not_possible'].includes(body.childAssent) && 'childAssent',
-  ].filter(Boolean);
-  if (missing.length) return res.status(400).json({ error: `Missing or invalid: ${missing.join(', ')}` });
-  // The page was open on an older text: what was read is not what would be stored.
-  if (body.termVersion !== CURRENT_VERSION) return res.status(409).json({ error: 'The term has changed. Read it again.' });
-
-  let participantCode = text(body.participantCode, 8);
-  if (participantCode) {
-    if (!await Consent.exists({ ownerId, participantCode })) return res.status(404).json({ error: 'Participant not found' });
-    await revoke({ ownerId, participantCode }, 'renewed');
-  } else {
-    participantCode = await newParticipantCode(ownerId);
-  }
-
-  const term = renderTerm({ language: body.language, conductor, contact });
-  const guardianCode = drawGuardianCode();
-  const consent = await Consent.create({
-    ownerId,
-    participantCode,
-    guardianName: encrypt(guardianName),
-    relationship: body.relationship,
-    guardianCodeHash: hashGuardianCode(guardianCode),
-    term: { version: term.version, language: term.language, conductor, contact, hash: hashTerm(term) },
-    method: body.method,
-    childAssent: body.childAssent,
-  });
-  // The only time the code exists outside the guardian's hands.
-  return res.status(201).json({ ...publicFields(consent), guardianCode });
-}
+// Consents are no longer taken here: a child's is a group's (controllers/groupController.js).
 
 // GET /api/consents — one row per child: the latest consent.
 async function listConsents(req, res) {
@@ -211,5 +152,5 @@ async function guardianRevoke(req, res) {
 }
 
 module.exports = {
-  getTerm, createConsent, listConsents, getConsent, revokeConsent, guardianView, guardianRevoke,
+  listConsents, getConsent, revokeConsent, guardianView, guardianRevoke,
 };

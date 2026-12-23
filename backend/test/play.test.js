@@ -1,5 +1,7 @@
 // Many accounts per file; read once, when the routes are built.
 process.env.AUTH_RATE_LIMIT_MAX = '5000';
+// Every test here claims codes from the same address.
+process.env.PLAY_CLAIM_RATE_LIMIT_MAX = '100000';
 process.env.BCRYPT_COST = '4';
 const request = require('supertest');
 const app = require('../app');
@@ -9,6 +11,7 @@ const PlayPass = require('../models/PlayPass');
 const Session = require('../models/Session');
 const User = require('../models/User');
 const { GROUP_VERSION } = require('../consent/terms');
+const { addMonths } = require('../utils/sessionRetention');
 const { createAuthedUser } = require('./helpers');
 
 /**
@@ -289,6 +292,58 @@ describe('the device', () => {
     const before = await open();
     expect((await before.play.post('/session').expect(201)).body.recordsChoices).toBe(false);
     await before.play.post('/events', { from: 0, events: [choice] }).expect(400);
+  });
+
+  it('keeps the hour, the length and the story’s version, and no exact moment anywhere', async () => {
+    await as(owner, 'post', '/api/story', { storyId: story.storyId, metadata: { title: 'A praia' }, scenes: [{ sceneId: story.sceneId, order: 0 }] }).expect(200);
+    const { play } = await open();
+    const { sessionId } = (await play.post('/session', { appVersion: '2026.12.23' }).expect(201)).body;
+    await play.post('/events', { from: 0, events: [event('scene_started'), event('paused', 95)] }).expect(200);
+    const stored = await Session.findById(sessionId).lean();
+    expect(stored.startedAt.getTime() % 3600000).toBe(0);
+    expect(stored.endedAt - stored.startedAt).toBe(95000);
+    expect(stored.expiresAt).toEqual(addMonths(stored.startedAt, 6));
+    expect(stored.storyVersion).toBe(2);
+    expect(Object.keys(stored).sort()).toEqual([
+      '__v', '_id', 'appVersion', 'consentId', 'endedAt', 'events', 'expiresAt', 'groupId', 'mode', 'participantCode', 'participantId',
+      'recordsChoices', 'startedAt', 'storyId', 'storyVersion',
+    ]);
+  });
+
+  it('stores only the known fields of an event', async () => {
+    const { play } = await open();
+    const { sessionId } = (await play.post('/session').expect(201)).body;
+    await play.post('/events', { from: 0, events: [event('settings', 1, 0, {
+      name: 'Pedro', settings: { calm: true, speechRate: 0.8, volume: 0.3, captions: 'x', diagnosis: 'TEA' },
+    })] }).expect(200);
+    expect((await Session.findById(sessionId).lean()).events).toEqual([
+      { type: 'settings', scene: 0, t: 1, settings: { calm: true, speechRate: 0.8 } },
+    ]);
+    for (const bad of [event('photo'), event('paused', -1), event('paused', 1.5), event('paused', 1, 'a'), null]) {
+      await play.post('/events', { from: 1, events: [bad] }).expect(400);
+    }
+    await play.post('/events', { from: 1, events: [] }).expect(400);
+  });
+
+  it('counts a repeated send once', async () => {
+    const { play } = await open();
+    const { sessionId } = (await play.post('/session').expect(201)).body;
+    const first = [event('scene_started'), event('paused', 4)];
+    await play.post('/events', { from: 0, events: first }).expect(200);
+    expect((await play.post('/events', { from: 0, events: [...first, event('resumed', 9)] })).body).toEqual({ count: 3 });
+    expect((await play.post('/events', { from: 0, events: first })).body).toEqual({ count: 3 });
+    await play.post('/events', { from: 7, events: [event('paused', 10)] }).expect(409);
+    expect((await Session.findById(sessionId).lean()).events.map((e) => e.type)).toEqual(['scene_started', 'paused', 'resumed']);
+  });
+
+  it('refuses a batch with choices whole where they are not named, and takes the rest', async () => {
+    await Consent.updateMany({ participantId: child.participantId }, { $set: { 'term.version': '2.0' } });
+    const { play } = await open();
+    const { sessionId } = (await play.post('/session').expect(201)).body;
+    const batch = [event('scene_started', 0, 0, { node: 'aaaa01' }), event('option_chosen', 9, 0, { node: 'aaaa01', optionId: 'praia01' })];
+    await play.post('/events', { from: 0, events: batch }).expect(400);
+    expect((await Session.findById(sessionId).lean()).events).toEqual([]);
+    expect((await play.post('/events', { from: 0, events: [batch[0]] })).body.count).toBe(1);
   });
 
   it('loses the story when it is taken from the child, or its mediator leaves', async () => {

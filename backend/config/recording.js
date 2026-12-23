@@ -53,17 +53,6 @@ function hashGuardianCode(code) {
   return crypto.createHmac('sha256', key('guardian-code')).update(clean).digest('hex');
 }
 
-/** Only accounts the deployment names: anyone else would be collecting children's data through ContAR. */
-function mayRecord(user) {
-  if (!user || !recordingConfigured()) return false;
-  if (!user.emailVerified && process.env.AUTO_VERIFY_EMAIL !== '1') return false;
-  const allowed = String(process.env.SESSION_RECORDING_EMAILS || '')
-    .split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
-  // Every account, for the disposable test backend only.
-  if (allowed.includes('*')) return process.env.NODE_ENV !== 'production';
-  return allowed.includes(String(user.email || '').toLowerCase());
-}
-
 module.exports = {
-  recordingConfigured, encrypt, decrypt, drawParticipantCode, drawGuardianCode, hashGuardianCode, mayRecord,
+  recordingConfigured, encrypt, decrypt, drawParticipantCode, drawGuardianCode, hashGuardianCode,
 };

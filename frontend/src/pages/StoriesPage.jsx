@@ -114,7 +114,8 @@ export default function StoriesPage() {
   // Only for the few accounts that may record, or that once did.
   const [hasSessions, setHasSessions] = useState(false);
   useEffect(() => {
-    getSessionAccess().then((a) => setHasSessions(a.enabled || a.hasData)).catch(() => {});
+    // Only for an account with sessions from before the groups: nothing new is recorded there.
+    getSessionAccess().then((a) => setHasSessions(a.hasData)).catch(() => {});
   }, []);
 
   // Focus title input when form opens

@@ -1,23 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Header from '../components/ui/Header';
-import ConsentForm from '../components/sessions/ConsentForm';
 import ConsentTerm from '../components/sessions/ConsentTerm';
 import SessionRow from '../components/sessions/SessionRow';
 import WithdrawConsent from '../components/sessions/WithdrawConsent';
 import { RELATIONSHIPS } from '../components/sessions/fields';
-import { ACTION, DANGER, PRIMARY } from '../components/sessions/styles';
+import { ACTION, DANGER } from '../components/sessions/styles';
 import { getStory } from '../api/sceneApi';
 import {
-  deleteSession, deleteStorySessions, exportSessions, getConsent, getSession, getSessionAccess, listParticipants,
-  listSessions, revokeConsent,
+  deleteSession, deleteStorySessions, exportSessions, getConsent, getSession, listParticipants, listSessions, revokeConsent,
 } from '../api/sessionsApi';
-import { recorder } from '../store/useRecording';
 import { stripEmojis } from '../utils/text';
 import { download } from '../utils/sessionView';
 
-function Participant({ participant, canRecord, playable, onStart, onRenew, onChanged }) {
+function Participant({ participant, onChanged }) {
   const { t, i18n } = useTranslation();
   const [consent, setConsent] = useState(null);
   const [withdrawing, setWithdrawing] = useState(false);
@@ -41,14 +38,6 @@ function Participant({ participant, canRecord, playable, onStart, onRenew, onCha
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {canRecord && (active ? (
-            <>
-              <button type="button" disabled={!playable} onClick={() => onStart(participant, 'browser')} className={PRIMARY}>{t('sessionStartBrowser')}</button>
-              <button type="button" disabled={!playable} onClick={() => onStart(participant, 'ar')} className={ACTION}>{t('sessionStartAr')}</button>
-            </>
-          ) : (
-            <button type="button" onClick={() => onRenew(code)} className={ACTION}>{t('consentAskAgain')}</button>
-          ))}
           <button type="button" aria-expanded={Boolean(consent)} onClick={toggleConsent} className={ACTION}>{t('consentView')}</button>
           <button type="button" aria-expanded={withdrawing} onClick={() => setWithdrawing((v) => !v)} className={DANGER}>
             {t(revokedAt ? 'consentErase' : 'consentWithdraw')}
@@ -80,33 +69,26 @@ function Participant({ participant, canRecord, playable, onStart, onRenew, onCha
   );
 }
 
-/** The recorded sessions of one story, and the children who may have them recorded. */
+/**
+ * The sessions of one story recorded before the groups, and the children they
+ * were recorded for (docs/sessoes-lgpd.md). Nothing is added here any more: a
+ * child's session is now a group's, started from the child's page. What was
+ * kept can still be read, exported, erased and withdrawn.
+ */
 export default function SessionsPage() {
   const { storyId } = useParams();
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
-  // null: no form. '': a new child. A code: asking again for that one.
-  const [asking, setAsking] = useState(null);
 
-  const load = useCallback(() => Promise.race([
-    // Coming back from a session, its last events may still be on their way,
-    // and it would be listed as if it had never ended. Offline, they never are.
-    recorder.settled, new Promise((resolve) => { setTimeout(resolve, 3000); }),
-  ]).then(() => Promise.all([
-    getStory(storyId), getSessionAccess(), listParticipants(), listSessions(storyId),
-  ])).then(([story, access, { participants }, { sessions, total }]) => {
-    setData({ story, canRecord: access.enabled, participants, sessions, total });
+  const load = useCallback(() => Promise.all([
+    getStory(storyId), listParticipants(), listSessions(storyId),
+  ]).then(([story, { participants }, { sessions, total }]) => {
+    setData({ story, participants, sessions, total });
     setError('');
   }).catch(() => setError(t('sessionsErrorLoad'))), [storyId, t]);
   useEffect(() => { load(); }, [load]);
 
-  const start = ({ consentId, participantCode }, mode) => {
-    recorder.arm({ storyId, consentId, participantCode, mode });
-    // Replaced, so the browser's "back" does not bring the child to this list.
-    navigate(mode === 'ar' ? `/ar?mode=pseudo&storyId=${storyId}` : `/story/${storyId}`, { replace: true });
-  };
   const exportAs = async (format) => {
     try {
       const content = await exportSessions(storyId, format);
@@ -130,26 +112,13 @@ export default function SessionsPage() {
         </div>
         {error && <p role="alert" className="text-red-300">{error}</p>}
 
-        {asking !== null ? (
-          <ConsentForm participantCode={asking} onDone={() => { setAsking(null); load(); }} onCancel={() => setAsking(null)} />
-        ) : data && (
+        {data && (
           <>
             <section aria-labelledby="participants">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 id="participants" className="text-xl font-bold">{t('participantsTitle')}</h2>
-                {data.canRecord && (
-                  <button type="button" onClick={() => setAsking('')} className={ACTION}>{t('participantNew')}</button>
-                )}
-              </div>
-              <p className="mt-1 max-w-2xl text-sm text-gray-400">{t(data.canRecord ? 'participantsHint' : 'sessionsNotEnabled')}</p>
-              {data.canRecord && !data.story.scenes?.length && <p className="mt-2 text-sm text-amber-300">{t('sessionsStoryEmpty')}</p>}
+              <h2 id="participants" className="text-xl font-bold">{t('participantsTitle')}</h2>
+              <p className="mt-1 max-w-2xl text-sm text-gray-400">{t('sessionsLegacyHint')}</p>
               <ul className="mt-4">
-                {data.participants.map((p) => (
-                  <Participant
-                    key={p.consentId} participant={p} canRecord={data.canRecord} playable={data.story.scenes?.length > 0}
-                    onStart={start} onRenew={setAsking} onChanged={load}
-                  />
-                ))}
+                {data.participants.map((p) => <Participant key={p.consentId} participant={p} onChanged={load} />)}
               </ul>
             </section>
 

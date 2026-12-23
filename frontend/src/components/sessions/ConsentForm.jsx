@@ -1,19 +1,20 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../auth/AuthContext';
-import { createConsent, getConsentTerm } from '../../api/sessionsApi';
 import ConsentTerm from './ConsentTerm';
 import { AcceptanceFields, Check, Field, GuardianCode, LANGUAGES, NO_ANSWER, answered, termLanguage } from './fields';
 import { ACTION, FIELD, PRIMARY } from './styles';
 import './sessions.css';
 
 /**
- * Registering a child: who is asking, the term, the guardian's answer, and the
- * code they leave with. There is no field for the child's name, on purpose.
+ * Registering what a guardian signed on paper for a child in a group: who is
+ * asking, the term, the guardian's answer, and the code they leave with. There
+ * is no field for the child's name, on purpose. On a screen the guardian
+ * answers on their own (InvitePage); consents of one account, outside a group,
+ * are no longer taken (docs/mediacao.md).
  *
- * @param participantCode  set to ask again for a child already registered.
- * @param paper  { getTerm, submit }: for a child in a group, where the screen is
- *   the guardian's own (InvitePage) and this is only for what was signed.
+ * @param participantCode  the child's code in the group.
+ * @param paper  { getTerm, submit }
  */
 export default function ConsentForm({ participantCode = '', paper, onDone, onCancel }) {
   const { t, i18n } = useTranslation();
@@ -22,20 +23,20 @@ export default function ConsentForm({ participantCode = '', paper, onDone, onCan
     conductor: user?.name || '',
     contact: user?.email || '',
     language: termLanguage(i18n.language),
-    method: paper ? 'paper' : 'screen',
+    method: 'paper',
   });
   const [term, setTerm] = useState(null);
   // Nothing comes ticked or chosen: a default is not an answer.
   const [answer, setAnswer] = useState({
-    ...NO_ANSWER, childAssent: '', guardianChecked: false,
+    ...NO_ANSWER, guardianChecked: false,
   });
   const [created, setCreated] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   const change = (next) => setAnswer((a) => ({ ...a, ...next }));
-  const childSaidNo = answer.childAssent === 'no';
-  const complete = answered(answer) && answer.guardianChecked && (paper || (answer.childAssent && !childSaidNo));
+  // The child is asked later, before their first session (components/groups/MediatedSession.jsx).
+  const complete = answered(answer) && answer.guardianChecked;
 
   const attempt = async (what) => {
     setBusy(true);
@@ -52,13 +53,13 @@ export default function ConsentForm({ participantCode = '', paper, onDone, onCan
     e.preventDefault();
     attempt(async () => {
       const { conductor, contact, language } = who;
-      setTerm((await (paper?.getTerm || getConsentTerm)({ conductor, contact, language })).term);
+      setTerm((await paper.getTerm({ conductor, contact, language })).term);
     });
   };
   const submit = (e) => {
     e.preventDefault();
     attempt(async () => {
-      setCreated(await (paper?.submit || createConsent)({
+      setCreated(await paper.submit({
         ...who, ...answer, termVersion: term.version, ...(participantCode && { participantCode }),
       }));
     });
@@ -102,12 +103,7 @@ export default function ConsentForm({ participantCode = '', paper, onDone, onCan
               {LANGUAGES.map(([code, name]) => <option key={code} value={code} lang={code}>{name}</option>)}
             </select>
           </Field>
-          {paper ? <p className="text-sm text-gray-300">{t('consentPaperHint')}</p> : <Field label={t('consentMethod')} hint={who.method === 'paper' ? t('consentPaperHint') : ''}>
-            <select className={FIELD} value={who.method} onChange={(e) => setWho({ ...who, method: e.target.value })}>
-              <option value="screen">{t('consentMethodScreen')}</option>
-              <option value="paper">{t('consentMethodPaper')}</option>
-            </select>
-          </Field>}
+          <p className="text-sm text-gray-300">{t('consentPaperHint')}</p>
           <div className="flex flex-wrap gap-2">
             <button type="submit" disabled={busy} className={PRIMARY}>{t('consentShowTerm')}</button>
             <button type="button" onClick={onCancel} className={ACTION}>{t('cancel')}</button>
@@ -124,24 +120,9 @@ export default function ConsentForm({ participantCode = '', paper, onDone, onCan
               {t('consentSignature')}: ______________________________________
             </p>
           </div>
-          {who.method === 'paper' && (
-            <button type="button" onClick={() => window.print()} className={`${ACTION} self-start`}>{t('sessionsPrint')}</button>
-          )}
+          <button type="button" onClick={() => window.print()} className={`${ACTION} self-start`}>{t('sessionsPrint')}</button>
 
           <AcceptanceFields.Who answer={answer} change={change} />
-
-          {!paper && <fieldset className="flex flex-col gap-2 rounded-xl border border-gray-700 p-5">
-            <legend className="px-2 font-semibold">{t('consentChildTitle')}</legend>
-            <p lang={term.language} className="text-lg leading-relaxed text-white">{term.child}</p>
-            {[['yes', 'consentChildYes'], ['no', 'consentChildNo'], ['not_possible', 'consentChildNotPossible']].map(([value, label]) => (
-              <label key={value} className="flex min-h-11 items-center gap-3">
-                <input type="radio" name="child-assent" checked={answer.childAssent === value}
-                  onChange={() => change({ childAssent: value })} className="h-5 w-5 accent-cyan-600" />
-                {t(label)}
-              </label>
-            ))}
-            {childSaidNo && <p role="status" className="text-amber-300">{t('consentChildSaidNo')}</p>}
-          </fieldset>}
 
           <Check checked={answer.guardianChecked} onChange={(v) => change({ guardianChecked: v })}>{t('consentGuardianChecked')}</Check>
 

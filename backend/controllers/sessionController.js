@@ -1,52 +1,18 @@
 const Consent = require('../models/Consent');
 const Session = require('../models/Session');
-const Story = require('../models/Story');
-const User = require('../models/User');
-const { mayRecord } = require('../config/recording');
-const { isActive } = require('../utils/groupData');
 const { note } = require('../utils/sessionRetention');
 const { summary, withEvents, toCsv } = require('../utils/sessionData');
-const { NO_CONSENT, startSession, appendEvents } = require('../utils/recordingFlow');
 
 const LIST_LIMIT = 200;
 
-async function activeConsent(consentId, ownerId) {
-  const consent = await Consent.findOne({ consentId: String(consentId || ''), ownerId, participantCode: { $ne: '' } }).lean();
-  return isActive(consent) ? consent : null;
-}
-
-// GET /api/sessions/access — may this account record, and is there anything to look at?
+// GET /api/sessions/access — is there anything from before the groups to look at?
 async function getAccess(req, res) {
   const ownerId = req.user.userId;
-  const [user, consent, session] = await Promise.all([
-    User.findById(ownerId).select('email emailVerified').lean(),
+  const [consent, session] = await Promise.all([
     Consent.exists({ ownerId, participantCode: { $ne: '' } }),
     Session.exists({ ownerId }),
   ]);
-  return res.json({ enabled: mayRecord(user), hasData: Boolean(consent || session) });
-}
-
-// POST /api/sessions
-async function createSession(req, res) {
-  const ownerId = req.user.userId;
-  const { consentId } = req.body || {};
-  const storyId = String(req.body?.storyId || '');
-  const [story, consent] = await Promise.all([Story.exists({ storyId, ownerId }), activeConsent(consentId, ownerId)]);
-  if (!story) return res.status(404).json({ error: 'Story not found' });
-  if (!consent) return res.status(403).json(NO_CONSENT);
-
-  return startSession(req, res, {
-    storyId, consent, belongsTo: { ownerId }, activeConsent: () => activeConsent(consentId, ownerId),
-  });
-}
-
-// POST /api/sessions/:id/events
-function addEvents(req, res) {
-  const ownerId = req.user.userId;
-  return appendEvents(req, res, {
-    filter: { _id: String(req.params.id), ownerId },
-    activeConsent: (session) => activeConsent(session.consentId, ownerId),
-  });
+  return res.json({ hasData: Boolean(consent || session) });
 }
 
 const ofStory = (req) => ({ ownerId: req.user.userId, storyId: String(req.query.storyId || '') });
@@ -97,5 +63,5 @@ async function deleteStorySessions(req, res) {
 }
 
 module.exports = {
-  getAccess, createSession, addEvents, listSessions, getSession, exportSessions, deleteSession, deleteStorySessions,
+  getAccess, listSessions, getSession, exportSessions, deleteSession, deleteStorySessions,
 };

@@ -8,7 +8,6 @@ const { isActive, describeParticipants } = require('../utils/groupData');
 const { reaches, storiesOf } = require('../utils/groupStories');
 const { noteGroup } = require('../utils/sessionRetention');
 const { cleanProfile, progress, summary, withEvents, toCsv } = require('../utils/sessionData');
-const { startSession, appendEvents } = require('../utils/recordingFlow');
 const { choicesOf } = require('../utils/choiceSummary');
 const { passStatus } = require('../utils/playPass');
 const { INTERACTION_EVENTS } = require('../models/Session');
@@ -118,38 +117,7 @@ const unassignFromChild = (req, res) => unassign(req, res, Participant, theChild
 
 // ── Sessions ──────────────────────────────────────────────────────────────
 
-// POST …/sessions — { storyId, mode, appVersion, childAssent }
-async function createSession(req, res) {
-  const { consent, group, participant } = req;
-  const storyId = String(req.body?.storyId || '');
-  const story = await Story.findOne({ storyId }).select('ownerId isPublic').lean();
-  const assigned = [...(group.stories || []), ...(participant.stories || [])].includes(storyId);
-  if (!assigned || !reaches(group, story)) return res.status(404).json({ error: 'Story not found' });
-
-  // Asked once, before anything is recorded. There is no way to send a "no":
-  // the player then simply does not record.
-  if (!consent.childAssent) {
-    const { childAssent } = req.body;
-    if (!['yes', 'not_possible'].includes(childAssent)) {
-      return res.status(409).json({ error: 'The child has not been asked yet', askChild: true });
-    }
-    await Consent.updateOne({ consentId: consent.consentId }, { $set: { childAssent } });
-  }
-  return startSession(req, res, {
-    storyId,
-    consent,
-    belongsTo: { groupId: group.groupId, participantId: participant.participantId },
-    activeConsent: () => activeConsentOf(participant.participantId),
-  });
-}
-
-// POST …/sessions/:sessionId/events
-function addEvents(req, res) {
-  return appendEvents(req, res, {
-    filter: { ...sessionsOf(req), _id: String(req.params.sessionId) },
-    activeConsent: () => activeConsentOf(req.participant.participantId),
-  });
-}
+// Recorded only through a mediated session: controllers/playController.js.
 
 const oneSession = (req) => Session.findOne({ ...sessionsOf(req), _id: String(req.params.sessionId) }).lean();
 
@@ -178,5 +146,5 @@ async function exportChild(req, res) {
 module.exports = {
   requireActive, getChild, setSettings,
   assignToGroup, unassignFromGroup, assignToChild, unassignFromChild,
-  createSession, addEvents, getSession, deleteSession, exportChild,
+  getSession, deleteSession, exportChild,
 };

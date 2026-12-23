@@ -52,7 +52,6 @@ groupRoutes.put(`${child}/settings`, writes(), ...allowed, children.setSettings)
 groupRoutes.post(`${child}/stories`, writes(), ...allowed, children.assignToChild);
 groupRoutes.delete(`${child}/stories/:storyId`, writes(), requireGroup, requireParticipant, children.unassignFromChild);
 groupRoutes.get(`${child}/export`, reads(), requireGroup, requireParticipant, requireOwner, children.exportChild);
-groupRoutes.post(`${child}/sessions`, writes(), ...allowed, children.createSession);
 // The mediated session: a QR code for a device, the panel watching it.
 groupRoutes.post(`${child}/passes`, writes(), ...allowed, play.createPass);
 groupRoutes.get(`${child}/passes/:passId`, reads(), requireGroup, requireParticipant, play.getPass);
@@ -60,9 +59,6 @@ groupRoutes.post(`${child}/passes/:passId/end`, writes(), requireGroup, requireP
 const session = `${child}/sessions/:sessionId`;
 groupRoutes.get(session, reads(), requireGroup, requireParticipant, children.getSession);
 groupRoutes.delete(session, writes(), requireGroup, requireParticipant, requireOwner, children.deleteSession);
-// A send every ten seconds is 90 per window for each device in the room.
-groupRoutes.post(`${session}/events`, perAccountLimiter(5000, 'SESSION_EVENTS_RATE_LIMIT_MAX'),
-  requireGroup, requireParticipant, requireLive, children.addEvents);
 
 // No account here, only the code. One counter for the three. Roomier than the
 // one for the code that opens a child's records: a whole school accepting on

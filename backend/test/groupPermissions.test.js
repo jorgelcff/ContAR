@@ -1,5 +1,7 @@
 // Many accounts per file; read once, when the routes are built.
 process.env.AUTH_RATE_LIMIT_MAX = '5000';
+// Every test here claims codes from the same address.
+process.env.PLAY_CLAIM_RATE_LIMIT_MAX = '100000';
 process.env.BCRYPT_COST = '4';
 const request = require('supertest');
 const app = require('../app');
@@ -13,6 +15,7 @@ const User = require('../models/User');
 const { groupRoutes, inviteRoutes, adminRoutes } = require('../routes/groupRoutes');
 const { GROUP_VERSION } = require('../consent/terms');
 const { createAuthedUser } = require('./helpers');
+const { throughQr } = require('./playHelpers');
 
 /**
  * Every route of the groups, asked by every kind of account. A route added
@@ -66,13 +69,11 @@ const ROUTES = [
   ['post', `${P}/stories`, ANYONE_IN, { storyId: ':story' }],
   ['delete', `${P}/stories/:story`, ANYONE_IN],
   ['get', `${P}/export`, OWNER_ONLY],
-  ['post', `${P}/sessions`, ANYONE_IN, { storyId: ':story', mode: 'browser', childAssent: 'yes' }],
   ['post', `${P}/passes`, ANYONE_IN, { storyId: ':story', mode: 'ar' }],
   ['get', `${P}/passes/:pass`, ANYONE_IN],
   ['post', `${P}/passes/:pass/end`, ANYONE_IN],
   ['get', `${P}/sessions/:sitting`, ANYONE_IN],
   ['delete', `${P}/sessions/:sitting`, OWNER_ONLY],
-  ['post', `${P}/sessions/:sitting/events`, ANYONE_IN, { from: 0, events: [{ type: 'paused', scene: 0, t: 1 }] }],
   ['get', '/api/admin/mediators', ADMIN],
   ['put', '/api/admin/role', ADMIN, { email: ':author', role: 'author' }],
   // Not suspended, so not even an admin finds it.
@@ -120,7 +121,7 @@ async function world() {
   const { storyId } = (await call(who.author, 'post', '/api/story', { metadata: { title: 'A praia' }, scenes: [] })).body;
   await call(who.author, 'put', `/api/story/${storyId}/publish`, { isPublic: true }).expect(200);
   await call(who.owner, 'post', `/api/groups/${group.groupId}/stories`, { storyId }).expect(201);
-  const { sessionId } = (await call(who.owner, 'post', `${itsPath}/sessions`, { storyId, mode: 'browser', childAssent: 'yes' }).expect(201)).body;
+  const { sessionId } = await throughQr(call, who.owner, itsPath, storyId);
   const { passId } = (await call(who.owner, 'post', `${itsPath}/passes`, { storyId, mode: 'browser' }).expect(201)).body;
   const { code } = (await call(who.inviter, 'post', `${itsPath}/invite`, asking)).body;
   await request(app).post('/api/invites/accept').send({ ...accepted, code }).expect(201);

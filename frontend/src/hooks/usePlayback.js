@@ -329,14 +329,19 @@ export default function usePlayback(storyId, {
     setProgress(0);
     setNarrationUnavailable(false);
     voice.load(narration);
-    if (!narration.audioUrl) return undefined;
-    // A scene waiting on a narration that never loads would wait forever.
-    // After this it falls back to its configured seconds: a story that runs
-    // short beats one that stalls.
-    const giveUp = setTimeout(() => setNarrationUnavailable(true), NARRATION_WAIT_LIMIT_MS);
-    return () => clearTimeout(giveUp);
+    return undefined;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sceneState, mayLoad, narration.audioUrl, narration.text, turn]);
+
+  // A scene waiting on a narration that never loads would wait forever. After
+  // this it falls back to its configured seconds: a story that runs short
+  // beats one that stalls. Only while it is really waited for: counted from
+  // the title screen, a visitor slow to tap found the first line given up on.
+  useEffect(() => {
+    if (!isPlaying || !ready || !narration.audioUrl) return undefined;
+    const giveUp = setTimeout(() => setNarrationUnavailable(true), NARRATION_WAIT_LIMIT_MS);
+    return () => clearTimeout(giveUp);
+  }, [isPlaying, ready, sceneState, narration.audioUrl, narration.text, turn]);
 
   useEffect(() => {
     if (!hasStarted || !narration.audioUrl) return;
@@ -356,7 +361,7 @@ export default function usePlayback(storyId, {
   // null: the narration's length has not arrived yet. Hold the scene.
   // A line lasts its recording, or the time to read it, and then a short
   // pause before the next one; only the last keeps a scene's breath at the end.
-  const durationMs = line
+  const lineMs = line
     ? sceneAdvanceMs({
       advanceOn: ADVANCE_ON_NARRATION,
       durationSeconds: readingSeconds(line.text) || 1,
@@ -365,7 +370,13 @@ export default function usePlayback(storyId, {
       audioDuration: voice.duration,
       audioUnavailable: narrationUnavailable,
       tailSeconds: lastLine ? NARRATION_TAIL_SECONDS : 0.15,
-    }) + (lastLine ? 0 : turnGapMs(calm))
+    })
+    : null;
+  // Not known is not zero: null plus the pause made 400 ms, and every line
+  // whose recording was still on its way was passed over but the last.
+  const talkMs = lineMs === null ? null : lineMs + (lastLine ? 0 : turnGapMs(calm));
+  const durationMs = line
+    ? talkMs
     : sceneAdvanceMs({
       advanceOn: entry?.advanceOn,
       durationSeconds: entry?.durationSeconds,

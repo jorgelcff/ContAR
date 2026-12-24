@@ -28,6 +28,7 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 24/12/2026 | Durante uma pergunta, enquadrar os personagens da cintura para cima, acima das respostas; a última fala só continua na tela se couber | No celular, as respostas cobriam os dois rostos | Projeto; visto na história de demonstração. Falta validar se tirar a última fala atrapalha a compreensão |
 | 24/12/2026 | Na AR Rápida, carregar em duas partes: a primeira cena antes de abrir a câmera, com porcentagem, e a próxima durante a atual. Aviso parado, sem nada girando, e "Tentar de novo" | A câmera abria sem personagem e sem aviso, o que parecia travamento; baixar a história inteira antes faria esperar por cenas que talvez não sejam vistas | Projeto. Os 12 s até avisar que a internet pode estar lenta são um valor escolhido, a validar |
 | 24/12/2026 | Escolher e ajustar o personagem 2 ocupa o menu lateral inteiro, com "Voltar"; as falas e as vozes ficam na aba Fala | Dentro do cartão, os controles não cabiam e os números saíam cortados; o rótulo "Frente ↔ trás" estava invertido em relação ao movimento | Projeto, a partir do uso do editor. Falta validar com terapeutas e professores |
+| 24/12/2026 | Prova de conceito, fora do player: mover a boca som por som, com os visemas que a Azure manda junto da voz, usando as formas que cada rosto tiver (uma por som, ARKit, VALID) ou só a mandíbula | Hoje a RA e o segundo personagem abrem e fecham a boca só pelo volume, e em nenhum modo os lábios fecham de todo em p, b e m | Projeto; comparação em `/teste/boca`. Falta validar se a boca mais articulada ajuda ou distrai |
 | 24/12/2026 | Não testar com crianças por agora | Faltam o CEP e a definição do controlador dos dados | Ética e LGPD |
 | 23/12/2026 | No máximo 3 opções por pergunta | Poucas escolhas por vez | Projeto; o guia Choice Board fala em 2 a 8 |
 | 23/12/2026 | Repetir a pergunta uma vez após 20 s; no modo calmo, não repetir e esperar sem limite | Dar tempo sem pressionar | Projeto; nenhuma fonte lida fixa o tempo |
@@ -90,11 +91,14 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | Testes com o carregamento em duas partes | 465 unitários no frontend passam; no e2e, só as 3 falhas antigas | Mesma entrega |
 | Tempo de cada fala na tela com o áudio atrasado 1,5 s (gravações de 2 s) | Antes da correção: 0,1 s e 0,6 s. Depois: 5,0 s e 5,4 s, contando a espera pelo áudio | Chromium em computador, rede simulada, 24/12/2026. A duração ainda desconhecida somada à pausa entre falas virava 400 ms; por isso só acontecia na primeira exibição, sem o áudio guardado no navegador |
 | Deformação da cabeça ao criar a mandíbula sintética num personagem deslocado e girado | Antes da correção: até 44 cm num esqueleto de teste. Depois: menos de 0,1 mm | Teste unitário, 24/12/2026. Aparecia como uma ponta na cabeça do personagem 2 |
+| Ponto da boca no avatar padrão | Antes: atrás da cabeça e cerca de 11 cm acima da boca. Depois: na boca, conferido por imagem | Chromium sem GPU, 24/12/2026, branch `feat/boca-poc` |
+| Formas por som em avatares reais | Conferidas em imagem parada: A, P/B/M, O, U e F/V nos dois avatares da demonstração; A, P/B/M e O num avatar VALID | Chrome num computador e Chromium sem GPU, 24/12/2026. Não medido em movimento com a voz real |
 
 **Limites conhecidos**
 
 - Não há medição registrada em celular real, com um ou com dois avatares. A meta para dois é de pelo menos 30 quadros por segundo.
-- Os avatares do Avaturn em uso não têm formas de boca: o lip sync usa uma mandíbula sintética movida pelo áudio.
+- Correção de 24/12/2026: este registro dizia que os avatares em uso não têm formas de boca. Vale para o avatar padrão, que usa uma mandíbula sintética. Os dois avatares da história de demonstração têm: um, do Streamoji, com as 52 do ARKit; o outro, do Avaturn, com 72 no rosto, sendo 15 visemas. A compressão no envio as preservou no segundo; o primeiro não foi recomprimido.
+- O avatar padrão não tem olhos modelados nem abertura entre os lábios: a mandíbula sintética só estica o queixo.
 - A pergunta usa a voz padrão do idioma, e o personagem não move a boca enquanto ela é falada.
 
 ## Em aberto
@@ -103,7 +107,9 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - [ ] Teste em celular real das histórias interativas e da sessão mediada
 - [ ] Medir em celular real a memória e os quadros por segundo com as texturas reduzidas, e a qualidade no rosto de perto
 - [ ] Carregamento da AR Rápida em celular real, com 4G. Falta também conferir se o Cloudinary informa o tamanho dos arquivos; sem ele o aviso aparece sem porcentagem
-- [ ] No avatar padrão, a boca estimada para a mandíbula sintética fica do lado de trás da cabeça: o movimento da boca ao falar precisa ser conferido, também nos avatares do Avaturn
+- [ ] Levar a boca som por som ao player e à RA: exige guardar os visemas junto do áudio, que hoje se perdem ao salvar
+- [ ] Trocar o avatar padrão por um com formas de boca
+- [ ] Num avatar do Avaturn, os dentes aparecem com a borda irregular quando a boca abre
 - [ ] No editor aberto no celular, o personagem 2 sai pela lateral da prévia: a câmera não se ajusta à tela estreita
 - [ ] Medir dois personagens em celular real com `/teste/fps`; meta de 30 quadros por segundo. Se não alcançar, `DIALOGUE_ENABLED=false` desliga o segundo
 - [ ] Biblioteca própria de avatares inclusivos: proposta, ainda não decidida
@@ -124,6 +130,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 24/12/2026 | Carregamento da AR Rápida em duas partes | `c67dd9a`, `1212a19` |
 | 24/12/2026 | Falas de um diálogo não passam mais antes de o áudio chegar | `16d6507`, `ce7f4a2` |
 | 24/12/2026 | Submenu do personagem 2 no editor | branch `feat/submenu-personagem-2` |
+| 24/12/2026 | Prova de conceito da boca som por som, e mandíbula sintética no lugar certo | branch `feat/boca-poc` |
 
 ## Como manter
 

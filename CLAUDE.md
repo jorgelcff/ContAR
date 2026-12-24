@@ -104,10 +104,11 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   Nome exato de preset vence palavra-chave (`"disagree"` contém `"agree"`).
 - **Retarget** alinha a orientação dos corpos (`bodyFrame` em `utils/retarget.js`):
   o `run.glb` tem o personagem virado para −Z.
-- **Lip sync**: os avatares do `jlcf.avaturn.dev` são T1, sem blendshapes de
-  boca; a boca mexe por uma mandíbula sintética (`utils/syntheticJaw.js`), que
-  lê vértices **através da skin** — obrigatório para modelos quantizados.
-  `default_model.glb` é comprimido (meshopt + WebP, 0,66 MB).
+- **Lip sync**: há avatares com formas de boca (Avaturn T2, Streamoji, VALID) e sem
+  (`default_model.glb`, Avaturn T1). Nos sem, a boca mexe por uma mandíbula sintética
+  (`utils/syntheticJaw.js`), que acha a boca pelo perfil do rosto e lê vértices **através da skin** — obrigatório para modelos quantizados.
+  `default_model.glb` é comprimido (meshopt + WebP, 0,66 MB). `/teste/boca` compara a boca
+  por volume com a boca som por som (`utils/mouthShapes.js`), ainda fora do player.
 - **Personagens**: um arquivo, um endereço (`utils/modelUrl.js`, com as mesmas regras
   em `backend/utils/modelUrl.js`): nunca acrescente parâmetro para "forçar" recarga,
   porque cada endereço é um download novo. Todo arquivo entra por `adoptFile` em

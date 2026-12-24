@@ -16,17 +16,17 @@ import './player.css';
  *
  * The same in the 2D player and over the camera in AR.
  */
-export default function PlayerChoice({ playback, className = '' }) {
+export default function PlayerChoice({ playback, className = '', onTop }) {
   const { question } = playback;
   if (!question) return null;
   // A new question each time it is reached, even the same one after a loop:
   // what was tapped, heard or waited belongs to that time.
-  return <Question key={`${question.nodeId}:${playback.steps?.visited.length ?? 0}`} playback={playback} question={question} className={className} />;
+  return <Question key={`${question.nodeId}:${playback.steps?.visited.length ?? 0}`} playback={playback} question={question} className={className} onTop={onTop} />;
 }
 
 const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
-function Question({ playback, question, className }) {
+function Question({ playback, question, className, onTop }) {
   const { t } = useTranslation();
   const prefs = useViewerPrefs();
   const calm = useCalm();
@@ -52,6 +52,18 @@ function Question({ playback, question, className }) {
   const remindedRef = useRef(false);
   const firstRef = useRef(null);
   const listRef = useRef(null);
+  const boxRef = useRef(null);
+
+  // Tells whoever is behind it where it starts, as it grows with its answers
+  // and as the phone turns.
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!onTop || !box) return undefined;
+    const observer = new ResizeObserver(() => onTop(box.offsetTop));
+    observer.observe(box);
+    if (box.offsetParent) observer.observe(box.offsetParent);
+    return () => { observer.disconnect(); onTop(null); };
+  }, [onTop]);
 
   useEffect(() => {
     liveRef.current = true;
@@ -134,6 +146,7 @@ function Question({ playback, question, className }) {
 
   return (
     <div
+      ref={boxRef}
       className={`escolha ${pulse ? 'escolha-pulso' : ''} ${held ? 'escolha-pausada' : ''} ${className}`}
       role="group"
       aria-label={prompt.text || t('choiceGroup')}

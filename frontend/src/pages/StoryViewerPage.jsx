@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ErrorBoundary from '../components/ui/ErrorBoundary';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -23,6 +23,7 @@ import { usePlayAccess } from '../hooks/usePlayAccess';
 import { stripEmojis, linkifyText } from '../utils/text';
 import { secondCharacter } from '../utils/dialogue';
 import { useDialogueEnabled } from '../hooks/useAppConfig';
+import { wordsFit } from '../utils/stageFraming';
 import './viewer.css';
 
 const SceneCanvas = lazy(() => import('../components/3d/SceneCanvas'));
@@ -162,6 +163,14 @@ export default function StoryViewerPage() {
   // story, come up out of the dark stage instead of cutting.
   const stageRef = useRef(null);
   const [stepsHeight, setStepsHeight] = useState(0);
+  // How much of the stage's bottom a question covers, its answers included.
+  const [asked, setAsked] = useState({ footroom: 0, height: 0 });
+  const onQuestionTop = useCallback((top) => {
+    const stage = stageRef.current;
+    setAsked(top === null || !stage
+      ? { footroom: 0, height: 0 }
+      : { footroom: Math.max(0, stage.offsetTop + stage.offsetHeight - top), height: stage.offsetHeight });
+  }, []);
   const avatarLoading = avatarReport.status === 'loading';
   useEffect(() => {
     if (!calm || avatarLoading) return;
@@ -374,7 +383,7 @@ export default function StoryViewerPage() {
             {!opening && <SceneSteps playback={playback} slim={fullscreen} onHeight={setStepsHeight} className="passos-palco" />}
 
             <PlayerPrompt playback={playback} className={transitionNote ? 'passagem-palco' : `decisao-palco ${fullscreen ? '' : 'decisao-larga'}`} />
-            <PlayerChoice playback={playback} className={`escolha-palco ${fullscreen ? 'escolha-cheia' : ''}`} />
+            <PlayerChoice playback={playback} onTop={onQuestionTop} className={`escolha-palco ${fullscreen ? 'escolha-cheia' : ''}`} />
 
             {/* Fullscreen toggle. Offered on narrow screens only, but once on it
                 stays in every width: a phone turned on its side is wider than
@@ -452,8 +461,11 @@ export default function StoryViewerPage() {
                         speechText={opening ? '' : narration.text}
                         opening={opening}
                         headroom={opening ? 0 : stepsHeight}
+                        footroom={opening ? 0 : asked.footroom}
                         sentenceTimeline={narration.sentenceTimeline}
-                        textDisplayMode={captionMode(captions, sceneData?.content?.narrative?.displayMode || 'bubble')}
+                        textDisplayMode={wordsFit(asked.height, stepsHeight, asked.footroom)
+                          ? captionMode(captions, sceneData?.content?.narrative?.displayMode || 'bubble')
+                          : 'none'}
                         pace={motionRate}
                         calm={calm}
                         vrmaUrl={sceneData?.content?.avatar?.vrmaUrl || ''}

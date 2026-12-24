@@ -25,6 +25,7 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 24/12/2026 | Texturas de no máximo 1024 no celular, reduzidas ao carregar | Memória de vídeo, sobretudo com dois personagens em cena | Estimativa e teste em celular emulado |
 | 24/12/2026 | "Meus personagens" é montado a partir das cenas, mais o que a pessoa guardou; tirar da lista não apaga o arquivo | Histórias antigas já aparecem, e outra cena pode usar o mesmo arquivo | Projeto |
 | 24/12/2026 | Publicar dois personagens em turnos antes de medir num celular, com um modo de desligar no servidor | Ainda não haverá teste com crianças, e a página `/teste/fps` mede no aparelho | Projeto; desenho em `historias-interativas.md`, seção 5 |
+| 24/12/2026 | Durante uma pergunta, enquadrar os personagens da cintura para cima, acima das respostas; a última fala só continua na tela se couber | No celular, as respostas cobriam os dois rostos | Projeto; visto na história de demonstração. Falta validar se tirar a última fala atrapalha a compreensão |
 | 24/12/2026 | Não testar com crianças por agora | Faltam o CEP e a definição do controlador dos dados | Ética e LGPD |
 | 23/12/2026 | No máximo 3 opções por pergunta | Poucas escolhas por vez | Projeto; o guia Choice Board fala em 2 a 8 |
 | 23/12/2026 | Repetir a pergunta uma vez após 20 s; no modo calmo, não repetir e esperar sem limite | Dar tempo sem pressionar | Projeto; nenhuma fonte lida fixa o tempo |
@@ -71,6 +72,9 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 |---|---|---|
 | Tamanho do avatar padrão | De 2,5 MB para 0,66 MB | meshopt e WebP, 27/09/2026 |
 | Avatar do Avaturn original, comprimido no envio | De 2,63 MB para 0,80 MB em 0,7 s, com os mesmos ossos e nomes | Chromium sem GPU num servidor, 24/12/2026, branch `feat/meus-personagens`; comparação visual por duas capturas |
+| Segundo avatar do Avaturn, comprimido no envio | De 12,86 MB para 2,82 MB em 6,5 s, contando o envio | Chrome num computador, site publicado (`7a988ee`), 24/12/2026 |
+| Avatar já comprimido com Draco | 3,20 MB, sem mudança: o otimizador não refaz esse formato | Mesma condição |
+| Fala antiga na troca de cena | A primeira fala da cena anterior voltava à tela por até 2,4 s, enquanto a próxima carregava; corrigido | Chrome num computador, história de demonstração, 24/12/2026 |
 | Downloads do mesmo personagem de 1,9 MB | Endereço repetido: 1. Cada endereço com `_t` novo: mais 1 | Chrome, servidor local com cache de 7 dias, 24/12/2026 |
 | Validade do cache dos VALID | De 7 dias para 1 ano | Cabeçalhos do jsDelivr, 24/12/2026 |
 | Galeria VALID, 210 personagens | Mediana de 1,87 MB; a maior tem 2,52 MB | Tamanho dos arquivos no GitHub, 24/12/2026 |
@@ -92,6 +96,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - [ ] Submissão ao CEP e definição do controlador dos dados
 - [ ] Teste em celular real das histórias interativas e da sessão mediada
 - [ ] Medir em celular real a memória e os quadros por segundo com as texturas reduzidas, e a qualidade no rosto de perto
+- [ ] Falas de um diálogo passaram rápido demais uma vez, na primeira exibição da história de demonstração; não se repetiu em 3 exibições e a causa não foi achada
 - [ ] Medir dois personagens em celular real com `/teste/fps`; meta de 30 quadros por segundo. Se não alcançar, `DIALOGUE_ENABLED=false` desliga o segundo
 - [ ] Biblioteca própria de avatares inclusivos: proposta, ainda não decidida
 
@@ -106,7 +111,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 23/12/2026 | Histórias interativas, parte 1 | `b6e46b9` a `19fa076` |
 | 24/12/2026 | Diálogo da pergunta para toque e celular deitado | `052f9a4` |
 | 24/12/2026 | Dois personagens em turnos | `cec9526` a `fe13a5b` |
-| 24/12/2026 | Meus personagens, endereço único e compressão no envio | branch `feat/meus-personagens` |
+| 24/12/2026 | Meus personagens, endereço único e compressão no envio | `719bce3` a `7a988ee` |
+| 24/12/2026 | Enquadramento durante perguntas e troca de cena em diálogos | branch `fix/demo-celular-e-troca-de-cena` |
 
 ## Como manter
 

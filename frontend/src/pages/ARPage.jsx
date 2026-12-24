@@ -22,7 +22,8 @@ import { useIsGuided } from '../store/useRecording';
 import { getPlayAccess } from '../utils/playAccess';
 import PlayerPrompt from '../components/player/PlayerPrompt';
 import SceneSteps from '../components/player/SceneSteps';
-import { createNarrationMouth } from '../utils/narrationMouth';
+import { DEFAULT_MODEL, isDefaultModel as isStockModel } from '../utils/defaultModel';
+import { createSpeechMouth, showSound, SHUT } from '../utils/speechMouth';
 import PseudoARScene from './ar/PseudoARScene';
 import {
   ARDialogue,
@@ -52,7 +53,7 @@ const SceneCanvas = lazy(() => import('../components/3d/SceneCanvas'));
 // every render would retrigger the narration-timeline effect for no reason.
 const EMPTY_SENTENCE_TIMELINE = [];
 
-function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language = '', narrativeAudioUrl, narrativeText, narrativeIsFallback, posePreset, displayMode, onBack }) {
+function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language = '', narrativeAudioUrl, narrativeText, narrativeMouth = '', narrativeIsFallback, posePreset, displayMode, onBack }) {
   const { t } = useTranslation();
   const containerRef = useRef(null);
   // Root handed to WebXR as the dom-overlay: transparent and click-through, so
@@ -86,7 +87,9 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
   const scaleRef = useRef(initialScale);
   // Lip sync
   const lipSyncRef = useRef(null);
-  const [narrationMouth] = useState(createNarrationMouth);
+  const [speechMouth] = useState(createSpeechMouth);
+  // What is being said, for the mouth: read by the frame loop.
+  const wordsRef = useRef(null);
   const [supported, setSupported] = useState(null);
   const [arActive, setArActive] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -127,6 +130,10 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
   // The words drive the gestures of whoever says them.
   const rigText = dialogue.listening ? '' : narrationText;
   narrationTextRef.current = rigText;
+  wordsRef.current = {
+    track: storyId ? story.narration.mouth : narrativeMouth,
+    text: storyId ? story.narration.text : narrativeText,
+  };
   // Real per-sentence timing, story mode only — a standalone shared scene
   // (no storyId) has no timeline plumbed to this component at all, so it
   // falls back to the text estimate automatically (see setNarrationTimeline).
@@ -441,19 +448,17 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
         focus: focusRef.current,
         audio: story.audioRef.current,
         analyser: story.analyserRef.current,
+        words: wordsRef.current,
         still: Boolean(motionRef.current?.calm),
       });
 
-      // Lip sync from the narration — see utils/narrationMouth.js for why this
+      // The mouth, sound by sound — see utils/narrationMouth.js for why this
       // no longer reads the live analyser alone (silent on iPhone). Shut while
       // the second character says the line.
-      if (focusRef.current === 1 && dialogueRef.current?.model) {
-        lipSyncRef.current?.resetMouth();
-      } else if (lipSyncRef.current?.hasMouth) {
-        const mouthOpen = narrationMouth.level(story.audioRef.current, story.analyserRef.current);
-        if (mouthOpen > 0) lipSyncRef.current.setMouthOpen(mouthOpen);
-        else lipSyncRef.current.resetMouth();
-      }
+      const listening = focusRef.current === 1 && dialogueRef.current?.model;
+      const said = speechMouth.read(story.audioRef.current, story.analyserRef.current, wordsRef.current);
+      poseRigRef.current?.say(listening ? SHUT : said, delta);
+      showSound(container, listening ? 1 : 0, said);
 
       renderer.render(scene, camera);
     });
@@ -859,7 +864,7 @@ export default function ARPage() {
     if (paramUrl) return paramUrl;
     const storedUrl = getArUsableAvatarUrl(stored);
     if (storedUrl) return storedUrl;
-    return '/default_model.glb';
+    return DEFAULT_MODEL;
   };
 
   const [modelUrl, setModelUrl] = useState(
@@ -960,7 +965,7 @@ export default function ARPage() {
   // Only say "default demo avatar" when that is actually what will load. The
   // story viewer and the editor both link here with the scene's avatar in the
   // URL, and that used to be announced as the demo too.
-  const isDefaultModel = modelUrl === '/default_model.glb';
+  const isDefaultModel = isStockModel(modelUrl);
   // A phone or tablet: no fine pointer and no hover.
   const onPhone = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
     && window.matchMedia('(pointer: coarse) and (hover: none)').matches;
@@ -1008,6 +1013,7 @@ export default function ARPage() {
         sceneId={searchParams.get("sceneId") || ""}
         narrativeAudioUrl={effectiveNarrativeAudioUrl}
         narrativeText={effectiveSpeechText}
+        narrativeMouth={fetchedNarration?.mouth}
         narrativeIsFallback={effectiveNarrativeIsFallback}
         posePreset={effectivePosePreset}
         displayMode={effectiveTextDisplayMode}
@@ -1030,6 +1036,7 @@ export default function ARPage() {
         storyId={searchParams.get("storyId") || ""}
         narrativeAudioUrl={effectiveNarrativeAudioUrl}
         narrativeText={effectiveSpeechText}
+        narrativeMouth={fetchedNarration?.mouth}
         narrativeIsFallback={effectiveNarrativeIsFallback}
         posePreset={effectivePosePreset}
         displayMode={effectiveTextDisplayMode}
@@ -1323,7 +1330,7 @@ export default function ARPage() {
   );
 }
 
-function ThreeJsFallbackScene({ modelUrl, storyId, language = '', narrativeAudioUrl, narrativeText, narrativeIsFallback, onBack }) {
+function ThreeJsFallbackScene({ modelUrl, storyId, language = '', narrativeAudioUrl, narrativeText, narrativeMouth = '', narrativeIsFallback, onBack }) {
   const { t } = useTranslation();
   const audio = useAudio();
   const [scale, setScale] = useState(1);
@@ -1344,15 +1351,15 @@ function ThreeJsFallbackScene({ modelUrl, storyId, language = '', narrativeAudio
   const calm = useCalm();
   const { motionRate, captions } = useViewerPrefs();
 
-  const hiroHref = buildQueryUrl('/ar', { mode: 'marker', modelUrl: modelUrl || '/default_model.glb', useHiro: '1' });
+  const hiroHref = buildQueryUrl('/ar', { mode: 'marker', modelUrl: modelUrl || DEFAULT_MODEL, useHiro: '1' });
 
   // Load the narration saved in the editor (non-story mode). Playback is
   // started by the user via the "Tocar fala" button, not automatically.
   useEffect(() => {
     if (storyId || !narrativeAudioUrl) return;
     audio.loadUrl(narrativeAudioUrl);
-    if (narrativeText) audio.generateVisemeTimelineFromText(narrativeText);
-  }, [storyId, narrativeAudioUrl, narrativeText]); // eslint-disable-line react-hooks/exhaustive-deps
+    audio.loadMouth({ mouth: narrativeMouth, text: narrativeText });
+  }, [storyId, narrativeAudioUrl, narrativeText, narrativeMouth]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const avatarUrl = currentScene?.content?.avatar?.modelUrl || modelUrl;
   const authoredPose = currentScene?.content?.avatar?.posePreset || 'idle';
@@ -1436,6 +1443,7 @@ function ThreeJsFallbackScene({ modelUrl, storyId, language = '', narrativeAudio
               pace={motionRate}
               calm={calm}
               visemeTimeline={audio.visemeTimeline}
+              audioElRef={audio.audioElRef}
               audioCurrentTime={audio.audioCurrentTime}
               isSpeaking={audio.isSpeaking || audio.isPlaying}
               lipSyncConfig={audio.lipSyncConfig}

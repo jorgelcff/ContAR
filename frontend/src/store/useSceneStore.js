@@ -72,10 +72,13 @@ const createSpeechSlice = (set, get) => ({
       ...(state.narrations[state.editingLanguage] || {}), text,
     } },
   })),
-  setNarrativeAudioUrl: (url) => set((state) => ({
+  // `mouth`: when each sound of this recording is said (utils/mouthCues.js).
+  // Set with the recording and never apart from it, or a new voice would move
+  // the mouth to the old one's sounds.
+  setNarrativeAudioUrl: (url, mouth = '') => set((state) => ({
     narrativeAudioUrl: url,
     narrations: { ...state.narrations, [state.editingLanguage]: {
-      ...(state.narrations[state.editingLanguage] || {}), audioUrl: url,
+      ...(state.narrations[state.editingLanguage] || {}), audioUrl: url, mouth,
     } },
   })),
   // A freshly generated/regenerated recording invalidates whatever sentence
@@ -138,12 +141,13 @@ function buildNarrative(state) {
     const text = String(entry.text || '');
     const audioUrl = String(entry.audioUrl || '');
     if (!text.trim() && !audioUrl.trim()) continue;
-    translations[lang] = { text, audioUrl };
+    translations[lang] = { text, audioUrl, mouth: audioUrl ? String(entry.mouth || '') : '' };
   }
 
   return {
     text: String(base.text || ''),
     audioUrl: String(base.audioUrl || ''),
+    mouth: base.audioUrl ? String(base.mouth || '') : '',
     language: narrationLanguage,
     // Real audio timing for THIS recording only — never carried into
     // translations, which are separate recordings with their own timing (or

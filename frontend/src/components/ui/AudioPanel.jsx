@@ -365,8 +365,6 @@ export default function AudioPanel({
             <p className="mb-2 text-sm font-semibold text-gray-200 flex items-center gap-1.5">
               <Icon name="settings" className="w-3.5 h-3.5" /> {t('apLipSync')}
             </p>
-            <label className="block mb-1">Crossfade: {Math.round(Number(lipSyncConfig?.timelineCrossfadeSec || 0.08) * 1000)} ms</label>
-            <input type="range" min="0.02" max="0.18" step="0.005" value={lipSyncConfig?.timelineCrossfadeSec || 0.08} onChange={(e) => onLipSyncConfigChange({ timelineCrossfadeSec: Number(e.target.value) })} className="w-full mb-2" />
             <label className="block mb-1">{t('apVisemeMode')}</label>
             <select value={lipSyncConfig?.visemeMode || 'heuristic'} onChange={(e) => onLipSyncConfigChange({ visemeMode: e.target.value })} className="w-full rounded bg-gray-800 border border-gray-700 px-2 py-1 text-xs">
               <option value="timeline">{t('apTimelineSync')}</option>

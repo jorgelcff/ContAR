@@ -37,7 +37,7 @@ export function dialogueLanguages(content) {
 }
 
 /**
- * The lines in one language, in order: [{ speaker, text, audioUrl, voice }],
+ * The lines in one language, in order: [{ speaker, text, audioUrl, mouth, voice }],
  * and which language that turned out to be. A visitor whose language the
  * conversation lacks hears the first one it has, and is told (isFallback).
  *
@@ -61,6 +61,7 @@ export function dialogueLines(content, language, { twoOnStage = true } = {}) {
         speaker: second ? entry.speaker : 0,
         text: String(words?.text || ''),
         audioUrl: String(words?.audioUrl || ''),
+        mouth: String(words?.mouth || ''),
         voice: String(words?.voice || ''),
       };
     }),

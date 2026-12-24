@@ -10,6 +10,7 @@ import { baseLanguage } from '../utils/narration';
 import { VALID_BASE } from '../utils/modelUrl';
 import { MouthShapes, SOUNDS, soundAt } from '../utils/mouthShapes';
 import { createNarrationMouth } from '../utils/narrationMouth';
+import { DEFAULT_MODEL } from '../utils/defaultModel';
 import { faceFrame } from '../utils/syntheticJaw';
 import { defaultVoiceFor, voicesForLanguage } from '../utils/ttsVoices';
 
@@ -19,7 +20,8 @@ const SECONDARY = 'flex min-h-11 items-center justify-center rounded-lg border b
 const chip = (on) => `min-h-11 min-w-11 rounded-lg px-3 text-sm font-medium ${on ? 'bg-gray-200 text-gray-900' : 'bg-gray-700 text-gray-200 hover:bg-gray-600'}`;
 
 const SAMPLES = [
-  { url: '/default_model.glb', key: 'mouthDefault' },
+  { url: DEFAULT_MODEL, key: 'mouthDefault' },
+  { url: '/default_model.glb', key: 'mouthEarlier' },
   { url: `${VALID_BASE}/avatars/Black/Black_M_3_Casual.glb`, key: 'mouthValid' },
 ];
 // What each sound is called, by the letters that make it.
@@ -27,9 +29,9 @@ const LETTERS = { A: 'A', B: 'P · B · M', C: 'E · I', D: 'T · D · N · L', 
 
 /**
  * Off the menu (/teste/boca): the same avatar twice, saying the same words.
- * On the left the mouth as AR and a dialogue's second character move it today,
- * by loudness; on the right by sound (utils/mouthShapes.js). A proof of
- * concept to look at before the player changes.
+ * On the left the mouth as AR and a dialogue's second character used to move
+ * it, by loudness; on the right by sound (utils/mouthShapes.js), as the player
+ * does now.
  */
 export default function MouthTestPage() {
   const { t, i18n } = useTranslation();

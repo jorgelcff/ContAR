@@ -141,7 +141,7 @@ export default function usePlayback(storyId, {
   const lastLine = !inLines || turn === talk.lines.length - 1;
   const toLine = (n) => setTurnState({ key: sceneState.key, n });
   const narration = line
-    ? { text: line.text, audioUrl: line.audioUrl, language: talk.language, sentenceTimeline: NO_TIMELINE, isFallback: talk.isFallback }
+    ? { text: line.text, audioUrl: line.audioUrl, mouth: line.mouth, language: talk.language, sentenceTimeline: NO_TIMELINE, isFallback: talk.isFallback }
     : pickNarration(currentScene?.content?.narrative, narrationLanguage);
   const offeredLanguages = inLines ? dialogueLanguages(currentScene?.content) : narrationLanguages(currentScene?.content?.narrative);
   // A visitor whose language the story does not have is asked which of the

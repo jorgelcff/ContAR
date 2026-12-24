@@ -19,7 +19,7 @@ export function voiceFromAudio(audio) {
   return {
     duration: audio.audioDuration,
     loadsBeforeStart: true,
-    load({ audioUrl, text, sentenceTimeline }) {
+    load({ audioUrl, text, mouth, sentenceTimeline }) {
       audio.applySentenceTimeline(sentenceTimeline);
       if (!audioUrl) {
         audio.stop();
@@ -27,10 +27,7 @@ export function voiceFromAudio(audio) {
         return;
       }
       audio.loadUrl(audioUrl);
-      // A recording with no text has nothing to derive visemes from, and must
-      // not keep the previous language's: the mouth would shape other words.
-      if (text) audio.generateVisemeTimelineFromText(text);
-      else audio.clearVisemeTimeline();
+      audio.loadMouth({ mouth, text });
     },
     play: () => { audio.play().catch(() => {}); },
     pause: () => audio.pause(),

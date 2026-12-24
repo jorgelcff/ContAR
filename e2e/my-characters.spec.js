@@ -70,7 +70,7 @@ test.describe('My characters', () => {
 
     await setup.getByRole('button', { name: /trocar/i }).click();
     await setup.getByTestId('second-chooser').getByRole('button', { name: /personagem padrão/i }).click();
-    await expect(setup).toHaveAttribute('data-model-url', /default_model/);
+    await expect(setup).toHaveAttribute('data-model-url', /default_avatar/);
     await setup.getByRole('button', { name: /trocar/i }).click();
     await setup.getByTestId('second-chooser').getByRole('button', { name: /meus personagens/i }).click();
     await page.getByText('Beto', { exact: true }).click();

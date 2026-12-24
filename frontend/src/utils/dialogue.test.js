@@ -22,8 +22,8 @@ describe('dialogue', () => {
     expect(language).toBe('en');
     expect(isFallback).toBe(false);
     expect(lines).toEqual([
-      { speaker: 0, text: 'Hi, Lia!', audioUrl: '', voice: '' },
-      { speaker: 1, text: '', audioUrl: 'https://a/2en.mp3', voice: '' },
+      { speaker: 0, text: 'Hi, Lia!', audioUrl: '', mouth: '', voice: '' },
+      { speaker: 1, text: '', audioUrl: 'https://a/2en.mp3', mouth: '', voice: '' },
     ]);
   });
 

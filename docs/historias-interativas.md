@@ -146,7 +146,7 @@ dialogue: [                      // opcional; se existir, substitui a narração
 - Pausar, voltar e o ritmo da fala valem para o diálogo inteiro.
 
 ### Lip sync
-Os avatares atuais (Avaturn T1) não têm formas de boca, e a boca mexe por uma **mandíbula sintética** (`utils/syntheticJaw.js`) ligada ao áudio. Como as falas são em turnos, só um áudio toca por vez: a análise do som vai para a mandíbula **de quem fala**, e a do outro fica fechada.
+A boca segue os sons da fala (`utils/speechMouth.js`), com as formas que o rosto tiver; num avatar sem formas de boca, mexe por uma **mandíbula sintética** (`utils/syntheticJaw.js`). Como as falas são em turnos, só um áudio toca por vez: os sons vão para a boca **de quem fala**, e a do outro fica fechada.
 
 ### Impacto no SceneCanvas
 `components/3d/SceneCanvas.jsx` tem ~2.400 linhas e guarda **um** avatar (`avatarRef`). Antes do segundo personagem, extrai-se um `AvatarActor` (carregar, posar, gesto de fala, lip sync, descartar), usado duas vezes. As duas RAs passam a usá-lo também.

@@ -64,7 +64,7 @@ describe('which narration a visitor gets', () => {
 
   it('survives a scene with no narration at all', () => {
     expect(pickNarration(undefined, 'en')).toEqual({
-      text: '', audioUrl: '', language: '', sentenceTimeline: [], isFallback: false,
+      text: '', audioUrl: '', mouth: '', language: '', sentenceTimeline: [], isFallback: false,
     });
     expect(pickNarration({}, 'en').text).toBe('');
   });

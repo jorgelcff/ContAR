@@ -22,7 +22,7 @@
 export const ENVELOPE_RATE = 60;
 
 /** Below this (after normalising) the mouth is closed — pauses between words. */
-const GATE = 0.12;
+export const GATE = 0.12;
 
 /** Analyser RMS above this counts as "the node is really hearing something". */
 const ANALYSER_ALIVE_RMS = 0.01;
@@ -114,7 +114,8 @@ export function loadEnvelope(url) {
   return envelopeCache.get(url).promise;
 }
 
-function cachedEnvelope(url) {
+/** The curve, if it has been decoded already; null until then. */
+export function cachedEnvelope(url) {
   return envelopeCache.get(url)?.env || null;
 }
 

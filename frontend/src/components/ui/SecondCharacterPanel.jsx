@@ -10,6 +10,7 @@ import { canonicalModelUrl } from '../../utils/modelUrl';
 import { modelSource } from '../../utils/modelSource';
 import { fileTitle, MAX_MODEL_MB, MAX_PICKED_MB, optimizeModel } from '../../utils/optimizeModel';
 import { placementPreset, PLACEMENTS, presetFor } from '../../utils/dialoguePlacement';
+import { DEFAULT_MODEL } from '../../utils/defaultModel';
 
 // The poses that read as part of a conversation; the full list stays with the
 // first character, in the Avatar tab.
@@ -38,7 +39,7 @@ export default function SecondCharacterPanel({ view, onView, onBack, uploading, 
   const fileRef = useRef(null);
   const blobRef = useRef('');
   const sameModel = /^https?:\/\//i.test(avatarUrl || '') ? avatarUrl : '';
-  const defaultModel = `${window.location.origin}/default_model.glb`;
+  const defaultModel = `${window.location.origin}${DEFAULT_MODEL}`;
   const placement = second ? presetFor(transform, second.transform) : null;
 
   // Chosen once, the second stands to the first one's right.

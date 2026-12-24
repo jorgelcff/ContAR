@@ -24,7 +24,7 @@ import { LipSyncController } from '../../controllers/LipSyncController';
 import { injectSyntheticJaw } from '../../utils/syntheticJaw';
 import { AvatarActor } from '../../components/3d/AvatarActor';
 import { DialogueStage } from '../../components/3d/DialogueStage';
-import { createNarrationMouth } from '../../utils/narrationMouth';
+import { createSpeechMouth, SHUT } from '../../utils/speechMouth';
 import { secondCharacter } from '../../utils/dialogue';
 import { useDialogueEnabled } from '../../hooks/useAppConfig';
 
@@ -320,7 +320,7 @@ export class ARDialogue {
     this.root = modelRoot;
     this.first = null;
     this.secondRaw = null;
-    this.mouth = createNarrationMouth();
+    this.mouth = createSpeechMouth();
     this.stage = new DialogueStage({
       parent: modelRoot,
       loader,
@@ -353,8 +353,8 @@ export class ARDialogue {
 
   setLine(text) { this.stage.setLine(text); }
 
-  frame({ delta, primaryRig, focus, audio, analyser, still }) {
-    const mouth = focus === 1 && this.stage.actor ? this.mouth.level(audio, analyser) : 0;
+  frame({ delta, primaryRig, focus, audio, analyser, words, still }) {
+    const mouth = focus === 1 && this.stage.actor ? this.mouth.read(audio, analyser, words) : SHUT;
     this.stage.frame({ delta, primary: primaryRig, focus: this.stage.actor ? focus : null, mouth, still });
   }
 

@@ -5,7 +5,7 @@ import { LANGUAGES } from './dialogue';
 // section 5), and the shape the server stores (backend/utils/dialogue.js).
 //
 //   second: { modelUrl, posePreset, transform: { positionX, …, rotationY (degrees), scale } } | null
-//   lines:  [{ id, speaker: 0 | 1, line: { [language]: { text, audioUrl } } }]
+//   lines:  [{ id, speaker: 0 | 1, line: { [language]: { text, audioUrl, mouth } } }]
 //   voices: [{ [language]: voiceId }, { [language]: voiceId }]  (one per character)
 
 export const MAX_LINES = 40;
@@ -37,6 +37,8 @@ export function editLine(lines, id, language, patch) {
     const was = l.line[language] || { text: '', audioUrl: '' };
     const next = { ...was, ...patch };
     if ('text' in patch && patch.text !== was.text && !('audioUrl' in patch)) next.audioUrl = '';
+    // When each sound is said belongs to one recording: it leaves with it.
+    if (next.audioUrl !== was.audioUrl && !('mouth' in patch)) next.mouth = '';
     return { ...l, line: { ...l.line, [language]: next } };
   });
 }
@@ -87,7 +89,8 @@ export function dialogueForSave({ second, lines, voices }) {
       const audioUrl = str(words?.audioUrl);
       if (!text.trim() && !audioUrl.trim()) continue;
       const voice = voices?.[avatar2 ? l.speaker : 0]?.[language];
-      line[language] = { text, audioUrl, ...(voice ? { voice } : {}) };
+      const mouth = audioUrl ? str(words?.mouth) : '';
+      line[language] = { text, audioUrl, ...(mouth ? { mouth } : {}), ...(voice ? { voice } : {}) };
     }
     if (!Object.keys(line).length) continue;
     // Without a second character every line is the first one's: the server
@@ -128,7 +131,7 @@ export function dialogueFromContent(content) {
     const line = {};
     for (const language of LANGUAGES) {
       const words = l?.line?.[language];
-      if (words) line[language] = { text: str(words.text), audioUrl: str(words.audioUrl) };
+      if (words) line[language] = { text: str(words.text), audioUrl: str(words.audioUrl), mouth: str(words.mouth) };
     }
     return { id: newId(), speaker: l?.speaker === 1 ? 1 : 0, line };
   });
@@ -152,7 +155,7 @@ export function withLineAudio(lines, made) {
     if (!mine.length) return l;
     const line = { ...l.line };
     for (const m of mine) {
-      if (str(line[m.language]?.text).trim() === m.text) line[m.language] = { ...line[m.language], audioUrl: m.url };
+      if (str(line[m.language]?.text).trim() === m.text) line[m.language] = { ...line[m.language], audioUrl: m.url, mouth: str(m.mouth) };
     }
     return { ...l, line };
   });

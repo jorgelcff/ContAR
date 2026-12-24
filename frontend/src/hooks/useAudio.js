@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { generateTTS } from '../api/sceneApi';
+import { cuesFromText, fitCues, measuredCues, packCues, unpackCues } from '../utils/mouthCues';
 
 const DEFAULT_AUDIO_PROCESSING = {
   inputGain: 1.35,
@@ -15,7 +16,6 @@ export const DEFAULT_LIP_SYNC_CONFIG = {
   speechBandMix: 0.65,
   enableBandEnergy: true,
   visemeMode: 'timeline',
-  timelineCrossfadeSec: 0.08,
   timelineMouthWeight: 0.72,
   timelineSpeechWeight: 0.28,
   enableJawFallback: true,
@@ -259,7 +259,7 @@ export default function useAudio({ onAudioBlob } = {}) {
     try {
       const raw = await file.text();
       const parsed = JSON.parse(raw);
-      const normalized = normalizeVisemeTimelineToDuration(
+      const normalized = fitCues(
         normalizeVisemeTimeline(parsed),
         audioDuration
       );
@@ -285,9 +285,8 @@ export default function useAudio({ onAudioBlob } = {}) {
   }
 
   // Apply a precise viseme timeline supplied by the TTS provider (Azure)
-  // as { start, end, value }[]. Set raw — the audioDuration effect re-normalizes
-  // it once the freshly loaded clip's duration is known. Returns false if empty
-  // so callers can fall back to the text heuristic.
+  // as { start, end, value }[], or stored with the recording (unpackCues).
+  // Returns false if empty so callers can fall back to the text heuristic.
   function applyVisemeTimeline(timeline) {
     if (!Array.isArray(timeline) || !timeline.length) return false;
     setVisemeTimeline(timeline);
@@ -317,7 +316,7 @@ export default function useAudio({ onAudioBlob } = {}) {
       setUrl(URL.createObjectURL(blob));
 
       if (Array.isArray(ttsTimeline) && ttsTimeline.length) {
-        setVisemeTimeline(ttsTimeline);
+        setVisemeTimeline(measuredCues(ttsTimeline));
         setLipSyncConfig((prev) => ({ ...prev, visemeMode: 'timeline' }));
       }
       // A freshly generated narration replaces whatever timing the previous
@@ -328,7 +327,7 @@ export default function useAudio({ onAudioBlob } = {}) {
       // Passed alongside the blob (rather than left for the caller to read
       // back from this hook's own state) so a persistence callback can save it
       // synchronously, without waiting on a React state update it can't see yet.
-      onAudioBlob?.(blob, { sentenceTimeline });
+      onAudioBlob?.(blob, { sentenceTimeline, mouth: packCues(ttsTimeline) });
     } catch (err) {
       setError(err?.response?.data?.error || err?.message || 'Falha ao gerar fala.');
     } finally {
@@ -352,8 +351,8 @@ export default function useAudio({ onAudioBlob } = {}) {
     setAudioCurrentTime(0);
 
     // Generate text-based viseme timeline as lip sync approximation
-    const timeline = normalizeVisemeTimelineToDuration(
-      textToVisemeTimeline(src),
+    const timeline = fitCues(
+      cuesFromText(src),
       null // keep natural timing
     );
     setVisemeTimeline(timeline);
@@ -412,8 +411,8 @@ export default function useAudio({ onAudioBlob } = {}) {
       return;
     }
 
-    const generated = normalizeVisemeTimelineToDuration(
-      textToVisemeTimeline(source),
+    const generated = fitCues(
+      cuesFromText(source),
       audioDuration
     );
     if (!generated.length) {
@@ -424,6 +423,14 @@ export default function useAudio({ onAudioBlob } = {}) {
     setError('');
     setVisemeTimeline(generated);
     setLipSyncConfig((prev) => ({ ...prev, visemeMode: 'timeline' }));
+  }
+
+  // The mouth of a recording just loaded: what was stored with it, or a guess
+  // from its words. With neither, nothing: it must not keep the previous one's.
+  function loadMouth({ mouth, text }) {
+    if (applyVisemeTimeline(unpackCues(mouth))) return;
+    if (text) generateVisemeTimelineFromText(text);
+    else clearVisemeTimeline();
   }
 
   function teardownMic() {
@@ -571,7 +578,7 @@ export default function useAudio({ onAudioBlob } = {}) {
 
   useEffect(() => {
     if (!Number.isFinite(audioDuration) || audioDuration <= 0) return;
-    setVisemeTimeline((prev) => normalizeVisemeTimelineToDuration(prev, audioDuration));
+    setVisemeTimeline((prev) => fitCues(prev, audioDuration));
   }, [audioDuration]);
 
   async function startRecording() {
@@ -632,6 +639,9 @@ export default function useAudio({ onAudioBlob } = {}) {
 
   return {
     analyserRef,
+    // Its currentTime is the voice's own clock: audioCurrentTime is only
+    // refreshed every 80 ms, about as long as a sound lasts.
+    audioElRef,
     audioUrl,
     isPlaying,
     isRecording,
@@ -653,6 +663,7 @@ export default function useAudio({ onAudioBlob } = {}) {
     applyVisemeTimeline,
     applySentenceTimeline,
     generateVisemeTimelineFromText,
+    loadMouth,
     generateWithAzure,
     speakWithWebSpeech,
     stopWebSpeech,
@@ -689,91 +700,3 @@ function normalizeVisemeTimeline(payload) {
     .filter(Boolean)
     .sort((a, b) => a.start - b.start);
 }
-
-function normalizeVisemeTimelineToDuration(cues, durationSec) {
-  if (!Array.isArray(cues) || cues.length === 0) return [];
-
-  const duration = Number(durationSec);
-  if (!Number.isFinite(duration) || duration <= 0) {
-    return cues;
-  }
-
-  const lastEnd = Number(cues[cues.length - 1]?.end || 0);
-  if (!Number.isFinite(lastEnd) || lastEnd <= 0) {
-    return cues;
-  }
-
-  // Skip tiny differences to avoid pointless state churn.
-  if (Math.abs(lastEnd - duration) <= 0.03) {
-    return cues;
-  }
-
-  const scale = duration / lastEnd;
-  return cues.map((cue) => {
-    const start = Math.max(0, cue.start * scale);
-    const end = Math.max(start + 0.01, cue.end * scale);
-    return { ...cue, start, end };
-  });
-}
-
-function textToVisemeTimeline(input) {
-  const text = String(input || '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
-
-  const cues = [];
-  let cursor = 0;
-
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    const next = text[i + 1] || '';
-    const cue = charToRhubarbCue(ch, next);
-    if (!cue) continue;
-
-    const duration = cueDuration(cue, ch);
-    cues.push({ start: cursor, end: cursor + duration, value: cue });
-    cursor += duration;
-  }
-
-  // Merge contiguous identical cues.
-  const merged = [];
-  cues.forEach((cue) => {
-    const last = merged[merged.length - 1];
-    if (last && last.value === cue.value && Math.abs(last.end - cue.start) < 1e-6) {
-      last.end = cue.end;
-    } else {
-      merged.push({ ...cue });
-    }
-  });
-
-  return merged;
-}
-
-function charToRhubarbCue(ch, next) {
-  if (!ch) return null;
-  if (/\s|[,.!?;:]/.test(ch)) return 'X';
-  if (/[ae]/.test(ch)) return 'A';
-  if (/[i]/.test(ch)) return 'C';
-  if (/[o]/.test(ch)) return 'E';
-  if (/[u]/.test(ch)) return 'F';
-  if (/[bmp]/.test(ch)) return 'B';
-  if (/[fv]/.test(ch)) return 'G';
-  if (/[tdnlr]/.test(ch)) return 'D';
-  if (/[szxj]/.test(ch)) return 'H';
-  if (ch === 'c' && /[eiy]/.test(next)) return 'H';
-  if (/[kgq]/.test(ch)) return 'A';
-  if (ch === 'h') return 'X';
-  return 'D';
-}
-
-function cueDuration(cue, ch) {
-  if (cue === 'X') return /\s/.test(ch) ? 0.08 : 0.06;
-  if (cue === 'B') return 0.075;
-  if (cue === 'G' || cue === 'H') return 0.09;
-  if (cue === 'C') return 0.11;
-  if (cue === 'E' || cue === 'F') return 0.12;
-  if (cue === 'A') return 0.13;
-  return 0.1;
-}
-

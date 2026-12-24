@@ -9,6 +9,7 @@ import { useDialogueEnabled } from '../../hooks/useAppConfig';
 import { defaultVoiceFor, secondVoiceFor, voicesForLanguage } from '../../utils/ttsVoices';
 import { modelSource } from '../../utils/modelSource';
 import { MAX_LINES, missingLineAudio, withLineAudio } from '../../utils/dialogueDraft';
+import { packCues } from '../../utils/mouthCues';
 
 /**
  * The Fala tab in dialogue mode (docs/historias-interativas.md, section 5):
@@ -41,9 +42,9 @@ export default function DialoguePanel({ language, uploading, onSetup }) {
     try {
       const made = await Promise.all(missing.map(async (m) => {
         try {
-          const { audioBase64 } = await generateTTS(m.text, m.voice);
+          const { audioBase64, visemeTimeline } = await generateTTS(m.text, m.voice);
           const bytes = Uint8Array.from(atob(audioBase64), (c) => c.charCodeAt(0));
-          return { ...m, url: await uploadAudio(new Blob([bytes], { type: 'audio/mpeg' })) };
+          return { ...m, url: await uploadAudio(new Blob([bytes], { type: 'audio/mpeg' })), mouth: packCues(visemeTimeline) };
         } catch {
           return m;
         }

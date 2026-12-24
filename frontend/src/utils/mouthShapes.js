@@ -1,11 +1,10 @@
 /**
  * Which mouth each sound makes, on the faces that can make one.
  *
- * Proof of concept (/teste/boca). The stories' player opens and shuts the mouth
- * by loudness alone for a dialogue's second character and for everyone in AR,
- * and keeps it ajar during p, b and m everywhere, though the avatars from
- * Avaturn and Streamoji bring 52 shapes or more. Sounds come as the letters the
- * server makes of Azure's visemes (backend/controllers/ttsController.js):
+ * The mouth used to follow loudness alone for a dialogue's second character and
+ * for everyone in AR, and stayed ajar during p, b and m everywhere, though the
+ * avatars from Avaturn and Streamoji bring 52 shapes or more. /teste/boca shows
+ * both ways side by side. Sounds come as the letters the server makes of Azure's visemes (backend/controllers/ttsController.js):
  *
  *   A ah/eh · B p b m · C ee/ih · D t d n l r · E oh · F oo · G f v · H s sh · X silence
  */
@@ -81,6 +80,19 @@ export class MouthShapes {
     this.entries = this.entries.filter((e) => used.has(e.name));
     this.weights = Object.fromEntries([...used].map((n) => [n, 0]));
     this.open = 0;
+  }
+
+  /** Lets go of every shape at once. */
+  reset() {
+    this.open = 0;
+    for (const name of Object.keys(this.weights)) this.weights[name] = 0;
+    for (const { mesh, index } of this.entries) mesh.morphTargetInfluences[index] = 0;
+    if (this.kind === 'jaw') this.lipSync.resetMouth();
+  }
+
+  /** Not yet back to a closed mouth. */
+  get isOpen() {
+    return this.open > 0.01 || Object.values(this.weights).some((w) => w > 0.01);
   }
 
   /** @param {string} sound  @param {number} level  loudness, 0 to 1 */

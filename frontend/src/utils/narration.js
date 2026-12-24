@@ -39,9 +39,11 @@ function usable(entry) {
 }
 
 /**
- * @returns {{text: string, audioUrl: string, language: string, sentenceTimeline: Array, isFallback: boolean}}
+ * @returns {{text: string, audioUrl: string, mouth: string, language: string, sentenceTimeline: Array, isFallback: boolean}}
  *   isFallback is true when the visitor's language was not available and the
  *   original was used — the viewer says so rather than pretending.
+ *   mouth says when each sound of that recording is said (utils/mouthCues.js),
+ *   or is '' for one made before that was stored.
  *   sentenceTimeline is the original narration's real per-sentence audio
  *   timing (see backend ttsController.buildSentenceTimeline) — only ever
  *   non-empty for the original language, since a translation's audio is a
@@ -54,6 +56,7 @@ export function pickNarration(narrative, language) {
     text: String(narrative?.text || ''),
     audioUrl: String(narrative?.audioUrl || ''),
     language: baseLanguage(narrative?.language) || '',
+    mouth: String(narrative?.mouth || ''),
     sentenceTimeline: Array.isArray(narrative?.sentenceTimeline) ? narrative.sentenceTimeline : NO_TIMELINE,
     isFallback: false,
   };
@@ -70,6 +73,7 @@ export function pickNarration(narrative, language) {
     text: String(entry.text || ''),
     // Deliberately not `|| narrative.audioUrl`: see the note above.
     audioUrl: String(entry.audioUrl || ''),
+    mouth: String(entry.mouth || ''),
     language: wanted,
     sentenceTimeline: NO_TIMELINE,
     isFallback: false,

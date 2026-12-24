@@ -40,6 +40,9 @@ const SceneSchema = new mongoose.Schema({
     narrative: {
       text:     { type: String, default: '' },
       audioUrl: { type: String, default: '' },
+      // When each sound of that recording is said, for the mouth
+      // (utils/mouthTrack.js). Empty for one recorded before this existed.
+      mouth:    { type: String, default: '' },
       // Which language `text` and `audioUrl` above are in. Empty on every
       // scene saved before this existed, which the viewer reads as "the
       // original, whatever it is" — it will not claim a fallback happened.

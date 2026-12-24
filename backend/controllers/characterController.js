@@ -8,7 +8,7 @@ const MAX_CHARACTERS = 200;
 const USES_A_MODEL = { $or: [{ 'content.avatar.modelUrl': /^https?:/i }, { 'content.avatar2.modelUrl': /^https?:/i }] };
 const modelsOf = (scene) => [scene.content?.avatar?.modelUrl, scene.content?.avatar2?.modelUrl]
   // The default one is a button of its own in the editor.
-  .filter((url) => /^https?:/i.test(url || '') && !/\/default_model\.glb$/i.test(url));
+  .filter((url) => /^https?:/i.test(url || '') && !/\/default_(?:avatar|model)\.glb$/i.test(url));
 const webUrl = (value) => (typeof value === 'string' && value.length <= 2000 && /^https?:\/\/[^\s]+$/i.test(value) ? value : '');
 
 // GET /api/characters — what the caller kept, plus what their scenes use. The

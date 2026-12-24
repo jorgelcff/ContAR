@@ -18,7 +18,7 @@ test('the mouth page shows each sound, and says a sentence with the voice’s ow
   });
   await page.goto('/teste/boca');
   const main = page.getByTestId('mouth-test');
-  await expect(main).toHaveAttribute('data-kind', 'jaw', { timeout: 40_000 });
+  await expect(main).toHaveAttribute('data-kind', 'visemes', { timeout: 40_000 });
   const lips = main.getByRole('button', { name: 'P · B · M' });
   await lips.click();
   await expect(lips).toHaveAttribute('aria-pressed', 'true');

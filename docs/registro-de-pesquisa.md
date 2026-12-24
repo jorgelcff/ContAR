@@ -27,6 +27,7 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 24/12/2026 | Publicar dois personagens em turnos antes de medir num celular, com um modo de desligar no servidor | Ainda não haverá teste com crianças, e a página `/teste/fps` mede no aparelho | Projeto; desenho em `historias-interativas.md`, seção 5 |
 | 24/12/2026 | Durante uma pergunta, enquadrar os personagens da cintura para cima, acima das respostas; a última fala só continua na tela se couber | No celular, as respostas cobriam os dois rostos | Projeto; visto na história de demonstração. Falta validar se tirar a última fala atrapalha a compreensão |
 | 24/12/2026 | Na AR Rápida, carregar em duas partes: a primeira cena antes de abrir a câmera, com porcentagem, e a próxima durante a atual. Aviso parado, sem nada girando, e "Tentar de novo" | A câmera abria sem personagem e sem aviso, o que parecia travamento; baixar a história inteira antes faria esperar por cenas que talvez não sejam vistas | Projeto. Os 12 s até avisar que a internet pode estar lenta são um valor escolhido, a validar |
+| 24/12/2026 | Escolher e ajustar o personagem 2 ocupa o menu lateral inteiro, com "Voltar"; as falas e as vozes ficam na aba Fala | Dentro do cartão, os controles não cabiam e os números saíam cortados; o rótulo "Frente ↔ trás" estava invertido em relação ao movimento | Projeto, a partir do uso do editor. Falta validar com terapeutas e professores |
 | 24/12/2026 | Não testar com crianças por agora | Faltam o CEP e a definição do controlador dos dados | Ética e LGPD |
 | 23/12/2026 | No máximo 3 opções por pergunta | Poucas escolhas por vez | Projeto; o guia Choice Board fala em 2 a 8 |
 | 23/12/2026 | Repetir a pergunta uma vez após 20 s; no modo calmo, não repetir e esperar sem limite | Dar tempo sem pressionar | Projeto; nenhuma fonte lida fixa o tempo |
@@ -101,6 +102,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - [ ] Teste em celular real das histórias interativas e da sessão mediada
 - [ ] Medir em celular real a memória e os quadros por segundo com as texturas reduzidas, e a qualidade no rosto de perto
 - [ ] Carregamento da AR Rápida em celular real, com 4G. Falta também conferir se o Cloudinary informa o tamanho dos arquivos; sem ele o aviso aparece sem porcentagem
+- [ ] No editor aberto no celular, o personagem 2 sai pela lateral da prévia: a câmera não se ajusta à tela estreita
 - [ ] Medir dois personagens em celular real com `/teste/fps`; meta de 30 quadros por segundo. Se não alcançar, `DIALOGUE_ENABLED=false` desliga o segundo
 - [ ] Biblioteca própria de avatares inclusivos: proposta, ainda não decidida
 
@@ -118,7 +120,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 24/12/2026 | Meus personagens, endereço único e compressão no envio | `719bce3` a `7a988ee` |
 | 24/12/2026 | Enquadramento durante perguntas e troca de cena em diálogos | `2a96b2d`, `3f4f5bf` |
 | 24/12/2026 | Carregamento da AR Rápida em duas partes | `c67dd9a`, `1212a19` |
-| 24/12/2026 | Falas de um diálogo não passam mais antes de o áudio chegar | branch `fix/falas-puladas` |
+| 24/12/2026 | Falas de um diálogo não passam mais antes de o áudio chegar | `16d6507`, `ce7f4a2` |
+| 24/12/2026 | Submenu do personagem 2 no editor | branch `feat/submenu-personagem-2` |
 
 ## Como manter
 

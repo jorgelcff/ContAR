@@ -1,35 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { AvatarActor } from './AvatarActor';
+import { rigged } from './testRig';
 import { ARPoseRig, createARLipSync } from '../../pages/ar/arShared';
-
-/** A small rig with the bone names the mappers look for, skinned to one mesh. */
-function rigged({ clips = [] } = {}) {
-  const scene = new THREE.Group();
-  const bones = [];
-  const make = (name, parent, y) => {
-    const bone = new THREE.Bone();
-    bone.name = name;
-    bone.position.set(0, y, 0);
-    if (parent) parent.add(bone);
-    bones.push(bone);
-    return bone;
-  };
-  const hips = make('Hips', null, 1);
-  const spine = make('Spine', hips, 0.2);
-  const neck = make('Neck', spine, 0.3);
-  make('Head', neck, 0.15);
-  // A head-sized box around the head bone, all of it weighted to the head.
-  const geometry = new THREE.BoxGeometry(0.2, 0.25, 0.2, 2, 2, 2).translate(0, 1.75, 0);
-  const count = geometry.attributes.position.count;
-  geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Array(count * 4).fill(0).map((_, i) => (i % 4 === 0 ? 3 : 0)), 4));
-  geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(new Array(count * 4).fill(0).map((_, i) => (i % 4 === 0 ? 1 : 0)), 4));
-  const mesh = new THREE.SkinnedMesh(geometry, new THREE.MeshBasicMaterial());
-  scene.add(hips, mesh);
-  scene.updateMatrixWorld(true);
-  mesh.bind(new THREE.Skeleton(bones));
-  return { scene, animations: clips, userData: {} };
-}
 
 const clip = (name) => new THREE.AnimationClip(name, 1, [new THREE.NumberKeyframeTrack('Hips.position[x]', [0, 1], [0, 0])]);
 
@@ -75,5 +48,27 @@ describe('AvatarActor', () => {
     expect(createARLipSync(gltf.scene, rig.boneMapper)).toBe(rig.lipSync);
     expect(jaws()).toBe(before);
     rig.dispose();
+  });
+
+  it('turns a listener’s head toward the speaker, without adding up, and back', () => {
+    const actor = new AvatarActor(rigged());
+    const head = actor.boneMapper.get('head');
+    const yaw = () => {
+      actor.model.updateMatrixWorld(true);
+      const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion()));
+      return Math.atan2(forward.x, forward.z);
+    };
+    const step = (n) => { for (let i = 0; i < n; i += 1) actor.update(1 / 60); };
+    // The speaker stands to the listener's +X, level with its head.
+    actor.listenTo(new THREE.Vector3(2, 1.65, 0), { still: true });
+    step(1);
+    expect(yaw()).toBeCloseTo((35 * Math.PI) / 180, 3);
+    // A clip-less head would gain the turn every frame if it were not taken back.
+    step(120);
+    expect(yaw()).toBeCloseTo((35 * Math.PI) / 180, 3);
+    actor.listenTo(null, { still: true });
+    step(1);
+    expect(yaw()).toBeCloseTo(0, 5);
+    actor.dispose();
   });
 });

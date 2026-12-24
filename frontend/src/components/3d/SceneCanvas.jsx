@@ -13,6 +13,9 @@ import { VRMLoaderPlugin } from '@pixiv/three-vrm';
 import { VRMAnimationLoaderPlugin, createVRMAnimationClip } from '@pixiv/three-vrm-animation';
 import SpeechBubble from './SpeechBubble';
 import { AvatarActor } from './AvatarActor';
+import { DialogueStage } from './DialogueStage';
+import { stagedTransform } from '../../utils/dialogue';
+import { calmPreset } from '../../utils/viewerPrefs';
 import { BoneMapper, STANDARD_BONES } from '../../utils/BoneMapper';
 import { applyPosePreset, captureRestPoseSnapshot, pickAnimationClip, ANIMATED_PRESETS } from '../../utils/posePresets';
 import { loadClipsForPresets, presetMapFrom } from '../../utils/animationLibrary';
@@ -214,8 +217,8 @@ function createFloorFade() {
 export default function SceneCanvas({
   avatarUrl,
   transform,
-  posePreset,
-  speechText,
+  posePreset: authoredPosePreset,
+  speechText: lineText,
   sentenceTimeline,
   analyserRef,
   narrationAudioUrl = "",
@@ -253,8 +256,20 @@ export default function SceneCanvas({
   // Called when a tap lands on the narrator, with room around it
   // (utils/avatarHit.js): "tap the character" questions. Off when absent.
   onAvatarTap,
+  // A dialogue (docs/historias-interativas.md, section 5): the second
+  // character, { modelUrl, posePreset, transform } in the same shape as the
+  // first's, and who has the floor, 0 or 1 (null in a scene of one narrator,
+  // or before the first line). The words of the line are speechText.
+  second = null,
+  focus = null,
 }) {
   const { t } = useTranslation();
+  // While the second character speaks the first listens: idle, the head
+  // turned, the mouth shut, no gestures, and the bubble over the other.
+  const twoOnStage = Boolean(second?.modelUrl);
+  const listening = twoOnStage && focus === 1;
+  const posePreset = listening ? 'idle' : authoredPosePreset;
+  const speechText = listening ? '' : lineText;
   const containerRef = useRef(null);
   const rendererRef = useRef(null);
   const sceneRef = useRef(null);
@@ -317,6 +332,15 @@ export default function SceneCanvas({
   // avatar brings: a model that finished loading after these were set used to
   // play at its own speed, looping, whatever the scene said.
   const motionRef = useRef({});
+  // The second character (./DialogueStage.js) and its turn.
+  const stageRef = useRef(null);
+  const secondModelRef = useRef(null);
+  const secondTransformRef = useRef(null);
+  const secondMouthRef = useRef(null);
+  const focusRef = useRef(focus);
+  useEffect(() => { focusRef.current = focus; }, [focus]);
+  const secondUrl = twoOnStage ? second.modelUrl.trim() : '';
+  const [secondSettled, setSecondSettled] = useState('');
   useEffect(() => {
     const motion = { timeScale: animSpeed ?? 1, loopOnce: animLoopOnce ?? false, pace, calm };
     const changedLoop = motionRef.current.loopOnce !== motion.loopOnce;
@@ -326,6 +350,7 @@ export default function SceneCanvas({
     controller.setTimeScale(motion.timeScale);
     controller.setPace(pace);
     controller.setCalm(calm);
+    stageRef.current?.setMotion({ pace, calm });
     // Setting it again would restart the clip.
     if (changedLoop) controller.setLoopOnce(motion.loopOnce);
   }, [animSpeed, animLoopOnce, pace, calm]);
@@ -424,13 +449,18 @@ export default function SceneCanvas({
   // every scene change — and a next scene with the same avatar reloads
   // nothing, so nothing ever cleared it and the story stopped there.
   // settledAvatarUrl is only written by the loader's own completion.
+  // With two characters, the scene waits for both: the second arriving after
+  // its first line has begun would be a voice with nobody saying it.
   useEffect(() => {
     if (!avatarUrl) { onAvatarStatusRef.current?.('none', ''); return; }
-    if (settledAvatarUrl !== avatarUrl) { onAvatarStatusRef.current?.('loading', avatarUrl); return; }
+    if (settledAvatarUrl !== avatarUrl || (secondUrl && secondSettled !== secondUrl)) {
+      onAvatarStatusRef.current?.('loading', avatarUrl);
+      return;
+    }
     // Reported as settled on failure too: a model that will never arrive must
     // not hold the story open forever.
     onAvatarStatusRef.current?.(avatarLoadError ? 'error' : 'ready', avatarUrl);
-  }, [avatarUrl, settledAvatarUrl, avatarLoadError]);
+  }, [avatarUrl, settledAvatarUrl, avatarLoadError, secondUrl, secondSettled]);
   const [debugSnapshot, setDebugSnapshot] = useState({
     mouthOpen: 0,
     rms: 0,
@@ -750,6 +780,16 @@ export default function SceneCanvas({
     gltfLoader.setMeshoptDecoder(MeshoptDecoder);
     gltfLoader.setCrossOrigin("anonymous");
     loaderRef.current = createAvatarLoader(dracoLoader);
+    const stage = new DialogueStage({
+      parent: scene,
+      loader: loaderRef.current,
+      place: (model, gltf) => applyTransform(model, secondTransformRef.current, Boolean(gltf?.userData?.vrm)),
+      onSettled: (url) => {
+        secondModelRef.current = stage.model;
+        setSecondSettled(url);
+      },
+    });
+    stageRef.current = stage;
     vrmaLoaderRef.current = createVRMALoader();
 
     // The legacy /animation.glb idle used to be fetched here on every mount
@@ -769,7 +809,28 @@ export default function SceneCanvas({
       // AnimationController.setNarrationTimeline. Harmless when it doesn't:
       // that plan stays null and this call is a no-op.
       animControllerRef.current?.setNarrationTime(audioCurrentTimeRef.current);
-      animControllerRef.current?.update(delta);
+      // Through the actor, which also turns a listener's head after the clips.
+      if (actorRef.current) actorRef.current.update(delta);
+      else animControllerRef.current?.update(delta);
+
+      // The second character: its turn, its mouth from the same voice while it
+      // speaks, the first one's head toward it, and the ring under the speaker.
+      const secondOn = Boolean(stageRef.current?.actor);
+      let secondMouth = 0;
+      if (secondOn && focusRef.current === 1 && isSpeakingRef.current) {
+        if (!secondMouthRef.current) secondMouthRef.current = createNarrationMouth();
+        const url = narrationAudioUrlRef.current;
+        secondMouth = secondMouthRef.current.level({
+          src: url, currentSrc: url, paused: false, ended: false, currentTime: audioCurrentTimeRef.current,
+        }, analyserRefLocal.current?.current);
+      }
+      stageRef.current?.frame({
+        delta,
+        primary: actorRef.current,
+        focus: secondOn ? focusRef.current : null,
+        mouth: secondMouth,
+        still: stillness || motionRef.current.calm,
+      });
 
       // ── Lip sync: voice-band aware analysis + viseme mapping ──
       const analyser = analyserRefLocal.current?.current;
@@ -788,7 +849,9 @@ export default function SceneCanvas({
       // routes through Web Audio): drive the mouth straight from the viseme
       // timeline so lip sync still plays. audioCurrentTime is advanced by the
       // Web Speech timer in useAudio.
-      const mouthSource = pickMouthSource({
+      // The first character's mouth stays shut while the second one speaks:
+      // the analyser hears the voice whoever's line it is.
+      const mouthSource = secondOn && focusRef.current === 1 ? "none" : pickMouthSource({
         hasAnalyser: Boolean(analyser),
         hasMorphs,
         hasJaw: jawBones.length > 0,
@@ -1165,6 +1228,9 @@ export default function SceneCanvas({
       mouthMarkerRef.current?.geometry?.dispose?.();
       mouthMarkerRef.current?.material?.dispose?.();
       mouthMarkerRef.current = null;
+      stageRef.current?.dispose();
+      stageRef.current = null;
+      secondModelRef.current = null;
       renderer.dispose();
       if (container.contains(renderer.domElement)) {
         container.removeChild(renderer.domElement);
@@ -1172,6 +1238,25 @@ export default function SceneCanvas({
       setRenderCtx(null);
     };
   }, []);
+
+  /* ── The second character, in a dialogue ──────────────────────────── */
+  const secondPose = second?.posePreset || 'idle';
+  const secondTransform = useMemo(() => (twoOnStage ? stagedTransform(second) : null), [twoOnStage, second]);
+  useEffect(() => {
+    secondTransformRef.current = secondTransform;
+    const stage = stageRef.current;
+    if (!stage) return;
+    stage.setSecond(secondUrl ? { modelUrl: secondUrl, posePreset: calm ? calmPreset(secondPose) : secondPose } : null, {
+      motion: { pace, calm },
+    });
+    if (!secondUrl) secondModelRef.current = null;
+  // pace and calm reach a loaded actor through setMotion above.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [secondUrl, secondPose, secondTransform]);
+  // The second character's words, for its gestures, while it has the floor.
+  useEffect(() => {
+    stageRef.current?.setLine(listening ? lineText : '');
+  }, [listening, lineText, secondSettled]);
 
   /* ── Avatar loading (when URL changes) ───────────────────────────── */
   useEffect(() => {
@@ -1226,7 +1311,6 @@ export default function SceneCanvas({
       // mouthMarkerInfo (state, for the debug-panel text) intentionally
       // mirrors the ref above (read synchronously by the render loop) —
       // resetting both together when the avatar changes is correct here.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setMouthMarkerInfo({ source: "none", name: "" });
       if (mouthMarkerRef.current) {
         mouthMarkerRef.current.visible = false;
@@ -1799,6 +1883,10 @@ export default function SceneCanvas({
   return (
     <div
       ref={containerRef}
+      // Readable from outside the canvas (e2e, the fps page): how many
+      // characters stand on stage and who has the floor.
+      data-characters={secondUrl && secondSettled === secondUrl && stageRef.current?.model ? 2 : 1}
+      data-focus={focus ?? ''}
       className="relative flex-1 w-full h-full overflow-hidden"
       style={{ touchAction: "none", cursor: jawPlacementMode ? "crosshair" : undefined }}
     >
@@ -1859,14 +1947,14 @@ export default function SceneCanvas({
       )}
       {renderCtx && textDisplayMode === "bubble" && (
         <SpeechBubble
-          text={speechText}
-          avatarRef={avatarRef}
+          text={lineText}
+          avatarRef={listening && secondSettled === secondUrl ? secondModelRef : avatarRef}
           camera={renderCtx.camera}
           renderer={renderCtx.renderer}
           headroom={headroom}
         />
       )}
-      {textDisplayMode === "subtitle" && speechText && (
+      {textDisplayMode === "subtitle" && lineText && (
         // ar-dark: pins this caption to always-dark styling, matching the (also
         // theme-independent) 3D viewport behind it — see index.css's ar-dark rules.
         <div className="ar-dark absolute bottom-6 left-1/2 -translate-x-1/2 z-10 pointer-events-none px-4 w-full max-w-2xl">
@@ -1874,7 +1962,7 @@ export default function SceneCanvas({
               so a long narration grew until it covered the viewport and hid the
               narrator it was captioning. */}
           <div data-testid="narration-caption" className="bg-black/70 backdrop-blur-sm text-white text-base text-center font-medium leading-snug rounded-lg px-5 py-2.5 shadow-xl wrap-break-word max-h-[35vh] overflow-y-auto pointer-events-auto">
-            {speechText}
+            {lineText}
           </div>
         </div>
       )}

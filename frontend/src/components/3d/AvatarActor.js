@@ -4,6 +4,17 @@ import { BoneMapper } from '../../utils/BoneMapper';
 import { applyPosePreset, pickAnimationClip } from '../../utils/posePresets';
 import { loadClipsForPresets, presetMapFrom } from '../../utils/animationLibrary';
 import { injectSyntheticJaw } from '../../utils/syntheticJaw';
+import { headTurnToward } from '../../utils/dialogue';
+import * as THREE from 'three';
+
+const UP = new THREE.Vector3(0, 1, 0);
+const scratch = {
+  head: new THREE.Vector3(),
+  parent: new THREE.Quaternion(),
+  turn: new THREE.Quaternion(),
+  model: new THREE.Quaternion(),
+  euler: new THREE.Euler(0, 0, 0, 'YXZ'),
+};
 
 /**
  * One character on stage: its model, skeleton, mouth, pose and movement.
@@ -66,6 +77,30 @@ export class AvatarActor {
     if (this.idleClip && !this.avatarClips.includes(this.idleClip)) this.controller.addClips([this.idleClip]);
     this.preset = 'idle';
     this.setMotion(motion);
+    // Listening (docs/historias-interativas.md, section 5): the head turns
+    // toward whoever is speaking. Applied after the clips each frame and taken
+    // back before the next, so a clip that leaves the head alone never adds
+    // the turn up frame after frame.
+    this.listenTarget = null;
+    this.headYaw = 0;
+    this.headSaved = null;
+    this.still = false;
+  }
+
+  /**
+   * Turn the head toward a point in the world, the speaker's head; null turns
+   * it back. `still` (reduced motion, calm mode) turns at once instead of easing.
+   */
+  listenTo(target, { still = false } = {}) {
+    this.listenTarget = target || null;
+    this.still = still;
+  }
+
+  /** Where the head is, in the world: what a listener turns toward. */
+  headPosition(out = new THREE.Vector3()) {
+    const head = this.boneMapper?.get('head');
+    if (head) return head.getWorldPosition(out);
+    return this.model.getWorldPosition(out).setY(out.y + 1.6);
   }
 
   /** How the person watching wants it to move: see AnimationController.setPace and setCalm. */
@@ -122,7 +157,31 @@ export class AvatarActor {
   }
 
   update(delta) {
+    const head = this.boneMapper?.get('head');
+    if (head && this.headSaved) {
+      head.quaternion.copy(this.headSaved);
+      this.headSaved = null;
+    }
     this.controller?.update(delta);
+    if (head) this._turnHead(head, delta);
+  }
+
+  _turnHead(head, delta) {
+    let wanted = 0;
+    if (this.listenTarget) {
+      head.getWorldPosition(scratch.head);
+      this.model.getWorldQuaternion(scratch.model);
+      const facing = scratch.euler.setFromQuaternion(scratch.model, 'YXZ').y;
+      wanted = headTurnToward(scratch.head, this.listenTarget, facing);
+    }
+    this.headYaw = this.still ? wanted : THREE.MathUtils.damp(this.headYaw, wanted, 4, delta || 0);
+    if (Math.abs(this.headYaw) < 1e-4) { this.headYaw = 0; return; }
+    this.headSaved = head.quaternion.clone();
+    // A turn about the world's up axis, in the head's own parent space.
+    (head.parent || this.model).getWorldQuaternion(scratch.parent);
+    scratch.turn.setFromAxisAngle(UP, this.headYaw);
+    const local = scratch.parent.clone().invert().multiply(scratch.turn).multiply(scratch.parent);
+    head.quaternion.premultiply(local);
   }
 
   dispose() {

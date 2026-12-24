@@ -4,7 +4,9 @@ import i18n from '../i18n';
 import { getPublicStory, getScene } from '../api/sceneApi';
 import { preloadPresets } from '../utils/animationLibrary';
 import { baseLanguage, narrationLanguages, pickNarration } from '../utils/narration';
-import { ADVANCE_ON_NARRATION, normalizeAdvanceOn, readingSeconds, sceneAdvanceMs } from '../utils/sceneAdvance';
+import { ADVANCE_ON_NARRATION, NARRATION_TAIL_SECONDS, normalizeAdvanceOn, readingSeconds, sceneAdvanceMs } from '../utils/sceneAdvance';
+import { dialogueLanguages, dialogueLines, turnGapMs } from '../utils/dialogue';
+import { useDialogueEnabled } from './useAppConfig';
 import { classifyViewerError } from '../utils/viewerError';
 import { useCalm, useViewerPrefs } from '../store/useViewerPrefs';
 import { recorder } from '../store/useRecording';
@@ -19,6 +21,7 @@ const NARRATION_WAIT_LIMIT_MS = 12000;
 const TICK_MS = 50;
 
 const ALWAYS_READY = () => true;
+const NO_TIMELINE = [];
 
 /**
  * The one story player: which scene is on, when it moves on, pause, back, end.
@@ -122,8 +125,22 @@ export default function usePlayback(storyId, {
   const sceneIsLoaded = Boolean(sceneKey) && sceneState.key === sceneKey;
   const ready = sceneIsLoaded && Boolean(isReady(currentScene));
 
-  const narration = pickNarration(currentScene?.content?.narrative, narrationLanguage);
-  const offeredLanguages = narrationLanguages(currentScene?.content?.narrative);
+  // A scene in lines (docs/historias-interativas.md, section 5): its lines
+  // take the place of the narration, one at a time. With dialogue off on this
+  // server, or no second character, the first says them all.
+  const dialogueOn = useDialogueEnabled();
+  const talk = dialogueLines(currentScene?.content, narrationLanguage, { twoOnStage: dialogueOn });
+  const inLines = talk.lines.length > 0;
+  // Which line is on, for this scene only: a new scene starts from its first.
+  const [turnState, setTurnState] = useState({ key: '', n: 0 });
+  const turn = inLines && turnState.key === sceneKey ? Math.min(turnState.n, talk.lines.length - 1) : 0;
+  const line = inLines ? talk.lines[turn] : null;
+  const lastLine = !inLines || turn === talk.lines.length - 1;
+  const toLine = (n) => setTurnState({ key: sceneKey, n });
+  const narration = line
+    ? { text: line.text, audioUrl: line.audioUrl, language: talk.language, sentenceTimeline: NO_TIMELINE, isFallback: talk.isFallback }
+    : pickNarration(currentScene?.content?.narrative, narrationLanguage);
+  const offeredLanguages = inLines ? dialogueLanguages(currentScene?.content) : narrationLanguages(currentScene?.content?.narrative);
   // A visitor whose language the story does not have is asked which of the
   // available ones to hear, rather than handed the original unannounced.
   const needsLanguageChoice = offeredLanguages.length > 0
@@ -316,14 +333,14 @@ export default function usePlayback(storyId, {
     const giveUp = setTimeout(() => setNarrationUnavailable(true), NARRATION_WAIT_LIMIT_MS);
     return () => clearTimeout(giveUp);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sceneState, mayLoad, narration.audioUrl, narration.text]);
+  }, [sceneState, mayLoad, narration.audioUrl, narration.text, turn]);
 
   useEffect(() => {
     if (!hasStarted || !narration.audioUrl) return;
     if (isPlaying && ready) voice.play();
     else voice.pause();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasStarted, isPlaying, ready, sceneState, narration.audioUrl]);
+  }, [hasStarted, isPlaying, ready, sceneState, narration.audioUrl, turn]);
 
   useEffect(() => {
     voice.setOutput({ rate: speechRate, volume: muted ? 0 : volume });
@@ -334,16 +351,28 @@ export default function usePlayback(storyId, {
 
   // ── The clock ─────────────────────────────────────────────────
   // null: the narration's length has not arrived yet. Hold the scene.
-  const durationMs = sceneAdvanceMs({
-    advanceOn: entry?.advanceOn,
-    durationSeconds: entry?.durationSeconds,
-    text: narration.text,
-    hasNarrationAudio: Boolean(narration.audioUrl),
-    audioDuration: voice.duration,
-    audioUnavailable: narrationUnavailable,
-  });
+  // A line lasts its recording, or the time to read it, and then a short
+  // pause before the next one; only the last keeps a scene's breath at the end.
+  const durationMs = line
+    ? sceneAdvanceMs({
+      advanceOn: ADVANCE_ON_NARRATION,
+      durationSeconds: readingSeconds(line.text) || 1,
+      text: line.text,
+      hasNarrationAudio: Boolean(line.audioUrl),
+      audioDuration: voice.duration,
+      audioUnavailable: narrationUnavailable,
+      tailSeconds: lastLine ? NARRATION_TAIL_SECONDS : 0.15,
+    }) + (lastLine ? 0 : turnGapMs(calm))
+    : sceneAdvanceMs({
+      advanceOn: entry?.advanceOn,
+      durationSeconds: entry?.durationSeconds,
+      text: narration.text,
+      hasNarrationAudio: Boolean(narration.audioUrl),
+      audioDuration: voice.duration,
+      audioUnavailable: narrationUnavailable,
+    });
   const followsVoice = Boolean(narration.audioUrl)
-    && normalizeAdvanceOn(entry?.advanceOn) === ADVANCE_ON_NARRATION;
+    && (Boolean(line) || normalizeAdvanceOn(entry?.advanceOn) === ADVANCE_ON_NARRATION);
 
   // The clock runs at the speed of the voice, so whoever slows the speech down
   // still hears the whole line. A silent scene is read: slower speech asks for
@@ -358,20 +387,29 @@ export default function usePlayback(storyId, {
       elapsedRef.current += (now - last) * pace;
       last = now;
     };
+    const lines = inLines ? talk.lines.length : 1;
     const timer = setInterval(() => {
       count();
-      setProgress(Math.min(100, (elapsedRef.current / durationMs) * 100));
+      // The whole conversation is the scene: its bar fills line by line.
+      setProgress(Math.min(100, ((turn + Math.min(1, elapsedRef.current / durationMs)) / lines) * 100));
       if (elapsedRef.current < durationMs) return;
       // The clock says the line is over but the voice is still on it — it
       // stopped to buffer on a slow connection. Let it finish, within reason.
       if (followsVoice && voice.remaining() > 0.25
         && elapsedRef.current < durationMs + NARRATION_WAIT_LIMIT_MS) return;
       clearInterval(timer);
+      if (!lastLine) {
+        // On to the next line, from its own beginning.
+        elapsedRef.current = 0;
+        setNarrationUnavailable(false);
+        toLine(turn + 1);
+        return;
+      }
       endScene();
     }, TICK_MS);
     return () => { count(); clearInterval(timer); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isPlaying, ready, durationMs, sceneKey, scenes.length, followsVoice, pace, manualAdvance]);
+  }, [isPlaying, ready, durationMs, sceneKey, scenes.length, followsVoice, pace, manualAdvance, turn, lastLine]);
 
   // ── Warm the next scene ───────────────────────────────────────
   // In a branching story, the first of the ways on: the one the eye meets.
@@ -426,6 +464,7 @@ export default function usePlayback(storyId, {
 
   const restart = () => {
     voice.stop();
+    toLine(0);
     elapsedRef.current = 0;
     setProgress(0);
     setHasFinished(false);
@@ -444,8 +483,9 @@ export default function usePlayback(storyId, {
       setIsHeld((held) => !held);
       return;
     }
-    // Playing on from the end of a scene is hearing it again, from its start.
-    if (hasFinished || isWaiting) voice.stop();
+    // Playing on from the end of a scene is hearing it again, from its start,
+    // and a conversation from its first line.
+    if (hasFinished || isWaiting) { voice.stop(); toLine(0); }
     record(hasFinished || isWaiting ? 'replayed' : isPlaying ? 'paused' : 'resumed');
     setHasFinished(false);
     setIsWaiting(false);
@@ -475,5 +515,13 @@ export default function usePlayback(storyId, {
       })(),
     } : null,
     narration, narrationLanguage, setNarrationLanguage, offeredLanguages, needsLanguageChoice,
+    // Who is saying the current line: 0 or 1, or null in a scene of one
+    // narration. Only while it is being said, so the mouth and the bubble
+    // know when nobody is talking.
+    speaker: line && isPlaying && ready ? line.speaker : null,
+    // Who has the floor, playing or paused: the listener keeps looking at the
+    // speaker during a pause, and the bubble stays over who said the words.
+    focus: line ? line.speaker : null,
+    dialogue: inLines ? { turn, count: talk.lines.length, twoOnStage: talk.lines.some((l) => l.speaker === 1) } : null,
   };
 }

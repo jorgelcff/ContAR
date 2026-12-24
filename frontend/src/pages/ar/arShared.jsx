@@ -21,6 +21,10 @@ import { VRMLoaderPlugin } from '@pixiv/three-vrm';
 import { LipSyncController } from '../../controllers/LipSyncController';
 import { injectSyntheticJaw } from '../../utils/syntheticJaw';
 import { AvatarActor } from '../../components/3d/AvatarActor';
+import { DialogueStage } from '../../components/3d/DialogueStage';
+import { createNarrationMouth } from '../../utils/narrationMouth';
+import { secondCharacter } from '../../utils/dialogue';
+import { useDialogueEnabled } from '../../hooks/useAppConfig';
 
 export const AR_SCALE_KEY = 'contar:ar-scale';
 export const AR_SCALE_DEFAULT = 1.0;
@@ -232,6 +236,119 @@ export function useARViewer(poseRigRef, { posePreset, displayMode }) {
     posePreset: calm ? calmPreset(posePreset) : posePreset,
     displayMode: captionMode(captions, displayMode),
   };
+}
+
+// ── A dialogue in AR (docs/historias-interativas.md, section 5) ─────────────
+// The scene's second character, unless the server has dialogue off, and
+// whether the first one is listening now.
+export function useARDialogue(story, storyId) {
+  const enabled = useDialogueEnabled();
+  const content = storyId ? story.currentScene?.content : null;
+  const second = secondCharacter(content, { enabled });
+  const secondUrl = second ? normalizeAvatarUrl(second.modelUrl) : '';
+  return {
+    first: content?.avatar || null,
+    second: secondUrl ? second : null,
+    secondUrl,
+    listening: Boolean(secondUrl) && story.focus === 1,
+    focus: secondUrl && story.hasStarted ? story.focus : null,
+  };
+}
+
+const offsetOf = (raw) => {
+  const t = raw?.transform || {};
+  const p = Array.isArray(t.position) ? t.position : [0, 0, 0];
+  const r = Array.isArray(t.rotation) ? t.rotation : [0, 0, 0];
+  const s = Array.isArray(t.scale) ? t.scale : [1, 1, 1];
+  return { x: Number(p[0]) || 0, z: Number(p[2]) || 0, yaw: Number(r[1]) || 0, scale: Number(s[0]) || 1 };
+};
+
+/**
+ * Stands the second character where the editor put it, relative to the first:
+ * AR resizes the first to its own height (fitModelToGround), so the gap and the
+ * second's size follow that same factor, and both stand on the floor.
+ * Exported for the tests.
+ */
+export function placeSecondInAR(model, primary, firstRaw, secondRaw) {
+  const a = offsetOf(firstRaw);
+  const b = offsetOf(secondRaw ?? { transform: { position: [0.6, 0, 0] } });
+  const fit = primary ? primary.scale.x / a.scale : null;
+  model.position.set(0, 0, 0);
+  model.rotation.set(0, (primary?.rotation.y || 0) + b.yaw - a.yaw, 0);
+  if (fit) model.scale.setScalar(fit * b.scale);
+  else fitModelToGround(model);
+  model.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(model);
+  if (box.isEmpty()) return;
+  const center = box.getCenter(new THREE.Vector3());
+  const k = fit ?? model.scale.x;
+  model.position.set(-center.x + (b.x - a.x) * k, -box.min.y, -center.z + (b.z - a.z) * k);
+}
+
+/**
+ * The second character, as a 3D view takes it, when the first stands at the
+ * centre at the given scale (the 3D fallback of the AR page).
+ */
+export function secondBesideCentre(firstRaw, secondRaw, scale = 1) {
+  const a = offsetOf(firstRaw);
+  const b = offsetOf(secondRaw);
+  const k = scale / a.scale;
+  return {
+    ...secondRaw,
+    transform: {
+      position: [(b.x - a.x) * k, 0, (b.z - a.z) * k],
+      rotation: [0, b.yaw - a.yaw, 0],
+      scale: [b.scale * k, b.scale * k, b.scale * k],
+    },
+  };
+}
+
+/**
+ * The second character inside an AR view's model group, and its turns. The
+ * host keeps the first character, its rig and its loop; it calls frame() after
+ * its own rig's update and leaves alone whatever isOwn() says is this one's
+ * when it empties the group to change the first character.
+ */
+export class ARDialogue {
+  constructor({ modelRoot, loader, onSettled }) {
+    this.root = modelRoot;
+    this.first = null;
+    this.secondRaw = null;
+    this.mouth = createNarrationMouth();
+    this.stage = new DialogueStage({
+      parent: modelRoot,
+      loader,
+      onSettled,
+      place: (model) => placeSecondInAR(model, this.primary(), this.first, this.secondRaw),
+    });
+  }
+
+  static isOwn(child) { return Boolean(child?.userData?.dialogueStage); }
+
+  primary() { return this.root.children.find((c) => !ARDialogue.isOwn(c)) || null; }
+
+  get model() { return this.stage.model; }
+
+  setScene({ first, second, motion, posePreset }) {
+    this.first = first;
+    this.secondRaw = second;
+    const url = second ? normalizeAvatarUrl(second.modelUrl) : '';
+    this.stage.setSecond(url ? { modelUrl: url, posePreset: posePreset || second.posePreset || 'idle' } : null, { motion });
+  }
+
+  /** The first character has (re)arrived: stand the second beside it again. */
+  primaryArrived() { this.stage.replace(); }
+
+  setMotion(motion) { this.stage.setMotion(motion); }
+
+  setLine(text) { this.stage.setLine(text); }
+
+  frame({ delta, primaryRig, focus, audio, analyser, still }) {
+    const mouth = focus === 1 && this.stage.actor ? this.mouth.level(audio, analyser) : 0;
+    this.stage.frame({ delta, primary: primaryRig, focus: this.stage.actor ? focus : null, mouth, still });
+  }
+
+  dispose() { this.stage.dispose(); }
 }
 
 // ── Story player overlay (shared UI across modes) ─────────────────────────────

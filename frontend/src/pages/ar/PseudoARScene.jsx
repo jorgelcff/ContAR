@@ -34,6 +34,9 @@ const EMPTY_SENTENCE_TIMELINE = [];
 // the avatar appears anchored as the user pans the phone. No marker and no
 // WebXR session required — works on iOS Safari and Android Chrome alike.
 import { enterFullscreen, exitFullscreen } from '../../utils/fullscreen';
+import { calmPreset } from '../../utils/viewerPrefs';
+// The dialogue's names apart from the import above, which other work touches.
+import { ARDialogue, useARDialogue } from './arShared';
 
 // Height of an element as it changes, for what has to stay clear of it.
 function useHeight() {
@@ -85,12 +88,28 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
   const [speechPlaying, setSpeechPlaying] = useState(false);
   // The avatar is in front of the camera once the camera is running and the
   // model has finished loading (or failed — a story must not stall on it).
-  const story = useARStory(storyId, { ready: arActive && !loadingModel, language });
+  // With two characters it waits for the second too (failing counts as settled).
+  const [secondWanted, setSecondWanted] = useState('');
+  const [secondSettled, setSecondSettled] = useState('');
+  const story = useARStory(storyId, {
+    ready: arActive && !loadingModel && (!secondWanted || secondWanted === secondSettled),
+    language,
+  });
+  // A dialogue's second character (ARDialogue in ./arShared.jsx).
+  const dialogueRef = useRef(null);
+  const focusRef = useRef(null);
+  const dialogue = useARDialogue(story, storyId);
+  if (secondWanted !== dialogue.secondUrl) setSecondWanted(dialogue.secondUrl);
+  focusRef.current = dialogue.focus;
+  // The bubble goes over whoever says the line.
+  const secondModelRef = useRef(null);
+  secondModelRef.current = dialogue.listening && secondSettled === dialogue.secondUrl ? dialogueRef.current?.model : null;
 
   const cameraSupported = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
   const effectiveModelUrl = resolveSceneAvatarUrl(story, storyId, modelUrl);
   const viewer = useARViewer(poseRigRef, {
-    posePreset: resolveScenePosePreset(story, storyId, posePreset),
+    // The first character listens, idle, while the second one speaks.
+    posePreset: dialogue.listening ? 'idle' : resolveScenePosePreset(story, storyId, posePreset),
     displayMode: resolveSceneDisplayMode(story, storyId, displayMode),
   });
   const { motionRef, posePreset: effectivePosePreset, displayMode: effectiveDisplayMode } = viewer;
@@ -100,7 +119,9 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
     // a visitor hearing a translation read the subtitle in another language.
     ? (story.hasStarted ? story.narration.text : '')
     : (narrativeText || '');
-  narrationTextRef.current = narrationText;
+  // The words drive the gestures of whoever says them.
+  const rigText = dialogue.listening ? '' : narrationText;
+  narrationTextRef.current = rigText;
   // Real per-sentence timing, story mode only — a standalone shared scene
   // (no storyId) has no timeline plumbed to this component at all, so it
   // falls back to the text estimate automatically (see setNarrationTimeline).
@@ -271,17 +292,35 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
     modelRootRef.current = modelRoot;
 
     loaderRef.current = createAvatarGLTFLoader();
+    dialogueRef.current = new ARDialogue({
+      modelRoot,
+      loader: loaderRef.current,
+      onSettled: (url) => setSecondSettled(url),
+    });
 
     renderer.setAnimationLoop(() => {
       // Real audio position, if this scene has real sentence timing — see
       // AnimationController.setNarrationTimeline. Harmless no-op otherwise.
       poseRigRef.current?.setNarrationTime(story.audioRef.current?.currentTime ?? 0);
       // Drive pose animations (idle/walk/dance/…) + blink/breathing each frame.
-      poseRigRef.current?.update(clockRef.current.getDelta());
+      const delta = clockRef.current.getDelta();
+      poseRigRef.current?.update(delta);
+      // The second character, its mouth while it speaks, and the turns.
+      dialogueRef.current?.frame({
+        delta,
+        primaryRig: poseRigRef.current,
+        focus: focusRef.current,
+        audio: story.audioRef.current,
+        analyser: story.analyserRef.current,
+        still: Boolean(motionRef.current?.calm),
+      });
 
       // Lip sync from the narration — see utils/narrationMouth.js for why this
-      // no longer reads the live analyser alone (silent on iPhone).
-      if (lipSyncRef.current?.hasMouth) {
+      // no longer reads the live analyser alone (silent on iPhone). Shut while
+      // the second character says the line.
+      if (focusRef.current === 1 && dialogueRef.current?.model) {
+        lipSyncRef.current?.resetMouth();
+      } else if (lipSyncRef.current?.hasMouth) {
         const mouthOpen = narrationMouth.level(story.audioRef.current, story.analyserRef.current);
         if (mouthOpen > 0) lipSyncRef.current.setMouthOpen(mouthOpen);
         else lipSyncRef.current.resetMouth();
@@ -313,6 +352,8 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
       renderer.dispose();
       poseRigRef.current?.dispose();
       poseRigRef.current = null;
+      dialogueRef.current?.dispose();
+      dialogueRef.current = null;
       disposeObject3D(modelRootRef.current);
       sceneRef.current = null;
       cameraRef.current = null;
@@ -335,12 +376,11 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
     setLoadingModel(true);
     setError('');
 
-    while (modelRootRef.current.children.length) {
-      const child = modelRootRef.current.children.pop();
-      if (child) {
-        modelRootRef.current.remove(child);
-        disposeObject3D(child);
-      }
+    // The second character and its ring stay: they are the dialogue's.
+    for (const child of [...modelRootRef.current.children]) {
+      if (ARDialogue.isOwn(child)) continue;
+      modelRootRef.current.remove(child);
+      disposeObject3D(child);
     }
 
     // A load that another has replaced must not land. Both used to be added
@@ -378,6 +418,7 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
         rig.setNarrationTimeline(sentenceTimelineRef.current);
         // Only the clips this pose needs — see utils/animationLibrary.js.
         rig.usePreset(effectivePoseRef.current);
+        dialogueRef.current?.primaryArrived();
 
         setLoadingModel(false);
       },
@@ -402,8 +443,25 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
   // ── Narration text (drives the speaker gesture layer's sentence-by-sentence
   // accents — see AnimationController.setNarrationText) ───────────────────
   useEffect(() => {
-    poseRigRef.current?.setNarrationText(narrationText);
-  }, [narrationText]);
+    poseRigRef.current?.setNarrationText(rigText);
+    dialogueRef.current?.setLine(dialogue.listening ? narrationText : '');
+  }, [rigText, narrationText, dialogue.listening, secondSettled]);
+
+  // The scene's second character, when it has one.
+  const secondPose = dialogue.second?.posePreset || 'idle';
+  useEffect(() => {
+    dialogueRef.current?.setScene({
+      first: dialogue.first,
+      second: dialogue.second,
+      motion: motionRef.current,
+      posePreset: viewer.calm ? calmPreset(secondPose) : secondPose,
+    });
+  // Keyed on what changes the stage, not on the scene object's identity.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dialogue.secondUrl, secondPose, viewer.calm, JSON.stringify(dialogue.second?.transform), JSON.stringify(dialogue.first?.transform)]);
+  useEffect(() => {
+    dialogueRef.current?.setMotion(motionRef.current);
+  }, [motionRef, viewer.calm]);
 
   useEffect(() => {
     poseRigRef.current?.setNarrationTimeline(sentenceTimeline);
@@ -427,7 +485,14 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
       <video ref={videoRef} playsInline muted autoPlay className="absolute inset-0 h-full w-full object-cover" />
 
       {/* Transparent Three.js canvas on top of the camera feed */}
-      <div ref={containerRef} className={`absolute inset-0 ${viewer.calm ? 'palco-calmo' : ''}`} />
+      <div
+        ref={containerRef}
+        // How many characters stand here and who has the floor, readable
+        // from outside the canvas (e2e).
+        data-characters={dialogue.secondUrl && secondSettled === dialogue.secondUrl ? 2 : 1}
+        data-focus={dialogue.focus ?? ''}
+        className={`absolute inset-0 ${viewer.calm ? 'palco-calmo' : ''}`}
+      />
 
       {/* Not over the camera: on a small phone the site's bar, the browser's
           and the controls left the narrator half the screen (measured at
@@ -458,7 +523,7 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
       {arActive && (effectiveDisplayMode === 'bubble' && stage ? (
         <SpeechBubble
           text={narrationText}
-          avatarRef={modelRootRef}
+          avatarRef={secondModelRef.current ? secondModelRef : modelRootRef}
           camera={stage.camera}
           renderer={stage.renderer}
           headroom={storyBarHeight ? storyBarHeight + 12 : 0}

@@ -112,6 +112,7 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   em `backend/utils/modelUrl.js`): nunca acrescente parâmetro para "forçar" recarga,
   porque cada endereço é um download novo. Todo arquivo entra por `adoptFile` em
   `LeftPanel.jsx`, que comprime (`utils/optimizeModel.js`; VRM fica como veio) e envia.
+  O segundo personagem (`DialoguePanel.jsx`) segue as mesmas regras.
   "Meus personagens" (`/api/characters`) junta o que foi guardado e o que as cenas usam.
   No celular, `utils/capTextures.js` reduz texturas a 1024 ao carregar.
 - **Narração multilíngue**: `utils/narration.js`. Um idioma vale se tem texto
@@ -154,13 +155,13 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
 
 ## Estado em 2026-12-24
 
-Base: `origin/main` em `052f9a4`. Para o que mudou depois, use `git log`.
+Base: `origin/main` em `fe13a5b`. Para o que mudou depois, use `git log`.
 
 - **Pronto:** player com preferências, sessões com consentimento, grupos e
-  mediação, sessão mediada por QR code, histórias interativas (parte 1).
-- **Próxima entrega:** dois personagens por cena (parte 2), na branch
-  `feat/dois-personagens`. Medir em celular real antes de liberar; meta de pelo
-  menos 30 fps.
+  mediação, sessão mediada por QR code, histórias interativas (parte 1),
+  dois personagens em turnos (parte 2).
+- **Falta medir:** dois personagens em celular real, em `/teste/fps`; meta de
+  pelo menos 30 fps. Se não alcançar, `DIALOGUE_ENABLED=false`.
 - **Só proposta, não implementar sem pedido:** biblioteca própria de avatares
   inclusivos, com licença e crédito.
 - **Não decida sozinho:** pergunta de pesquisa, CEP, controlador dos dados e

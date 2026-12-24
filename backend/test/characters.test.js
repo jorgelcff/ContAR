@@ -69,6 +69,21 @@ describe('characters', () => {
     expect(await me.list()).toHaveLength(1);
   });
 
+  it('lists the second character of a dialogue, once per scene, and lets it go', async () => {
+    const user = await createAuthedUser();
+    const me = as(user);
+    const B = 'https://a.com/second.glb';
+    const make = (avatar2) => request(app).post('/api/scene').set('Authorization', user.authHeader)
+      .send({ metadata: { title: 'Conversa' }, content: { avatar: { modelUrl: A }, avatar2: { modelUrl: avatar2 } } });
+    await make(B);
+    await make(`${A}?_t=1`);
+    await make('https://site.example/default_model.glb');
+    const list = await me.list();
+    expect(Object.fromEntries(list.map((c) => [c.url.split('?')[0], c.scenes]))).toEqual({ [A]: 3, [B]: 1 });
+    expect((await me.remove(list.find((c) => c.url === B).id)).status).toBe(200);
+    expect(await me.list()).toHaveLength(1);
+  });
+
   it("keeps each account's list to itself", async () => {
     const me = as(await createAuthedUser());
     const other = as(await createAuthedUser());

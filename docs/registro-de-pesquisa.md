@@ -24,6 +24,7 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 24/12/2026 | Não recomprimir arquivos VRM | A ferramenta descarta as extensões VRM, onde ficam as expressões e a licença do modelo | Leitura do formato |
 | 24/12/2026 | Texturas de no máximo 1024 no celular, reduzidas ao carregar | Memória de vídeo, sobretudo com dois personagens em cena | Estimativa e teste em celular emulado |
 | 24/12/2026 | "Meus personagens" é montado a partir das cenas, mais o que a pessoa guardou; tirar da lista não apaga o arquivo | Histórias antigas já aparecem, e outra cena pode usar o mesmo arquivo | Projeto |
+| 24/12/2026 | Publicar dois personagens em turnos antes de medir num celular, com um modo de desligar no servidor | Ainda não haverá teste com crianças, e a página `/teste/fps` mede no aparelho | Projeto; desenho em `historias-interativas.md`, seção 5 |
 | 24/12/2026 | Não testar com crianças por agora | Faltam o CEP e a definição do controlador dos dados | Ética e LGPD |
 | 23/12/2026 | No máximo 3 opções por pergunta | Poucas escolhas por vez | Projeto; o guia Choice Board fala em 2 a 8 |
 | 23/12/2026 | Repetir a pergunta uma vez após 20 s; no modo calmo, não repetir e esperar sem limite | Dar tempo sem pressionar | Projeto; nenhuma fonte lida fixa o tempo |
@@ -74,7 +75,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | Validade do cache dos VALID | De 7 dias para 1 ano | Cabeçalhos do jsDelivr, 24/12/2026 |
 | Galeria VALID, 210 personagens | Mediana de 1,87 MB; a maior tem 2,52 MB | Tamanho dos arquivos no GitHub, 24/12/2026 |
 | Memória de texturas de um VALID (3 texturas) | De 67 MB para 17 MB, estimados | Cálculo do glTF Transform; a redução para 1024 foi confirmada em celular **emulado**, 24/12/2026 |
-| Testes de "Meus personagens" | Unitários: 415 no frontend e 423 no backend, todos passando. E2e: 158 passam e 3 falham | As 3 falham igual na `main` em `4adfb07`: `multilingual-story:58` (francês), `story-ending:52` e `story-scene-card:68`; 24/12/2026 |
+| Testes de "Meus personagens", já com os dois personagens | Unitários: 452 no frontend e 432 no backend, todos passando. E2e: 165 passam e 3 falham | As 3 falham igual na `main` em `4adfb07`: `multilingual-story:58` (francês), `story-ending:52` e `story-scene-card:68`; 24/12/2026 |
+| Quadros por segundo com um e com dois personagens | 12,3 e 7,8 | Página `/teste/fps`, Chromium sem GPU, 24/12/2026, relatado na entrega do diálogo; não representa um celular |
 | Quadros por segundo com um avatar | Cerca de 14 | Navegador de teste sem GPU; não representa um celular |
 | Testes unitários | 375 no frontend e 398 no backend, todos passando | Histórias interativas, 23/12/2026 |
 | Testes e2e | 146 passam e 3 falham | Mesma entrega; falhas relatadas como anteriores a ela |
@@ -90,7 +92,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - [ ] Submissão ao CEP e definição do controlador dos dados
 - [ ] Teste em celular real das histórias interativas e da sessão mediada
 - [ ] Medir em celular real a memória e os quadros por segundo com as texturas reduzidas, e a qualidade no rosto de perto
-- [ ] Dois personagens por cena, depois de medir o desempenho
+- [ ] Medir dois personagens em celular real com `/teste/fps`; meta de 30 quadros por segundo. Se não alcançar, `DIALOGUE_ENABLED=false` desliga o segundo
 - [ ] Biblioteca própria de avatares inclusivos: proposta, ainda não decidida
 
 ## Histórico de entregas
@@ -103,6 +105,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 23/12/2026 | Sessão mediada por QR code | `d5a60c3` a `e09c1da` |
 | 23/12/2026 | Histórias interativas, parte 1 | `b6e46b9` a `19fa076` |
 | 24/12/2026 | Diálogo da pergunta para toque e celular deitado | `052f9a4` |
+| 24/12/2026 | Dois personagens em turnos | `cec9526` a `fe13a5b` |
 | 24/12/2026 | Meus personagens, endereço único e compressão no envio | branch `feat/meus-personagens` |
 
 ## Como manter

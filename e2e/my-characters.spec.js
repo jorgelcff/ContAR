@@ -49,6 +49,30 @@ test.describe('My characters', () => {
     await expect(page.getByText(/ainda não há nada aqui/i)).toBeVisible();
   });
 
+  test('the second character of a dialogue is compressed, kept, and picked from the same list', async ({ authedPage: page }) => {
+    test.setTimeout(90_000);
+    const file = gridGlb();
+    let sent = 0;
+    page.on('response', async (r) => {
+      if (r.request().method() === 'POST' && r.url().endsWith('/api/media/model')) sent = (await r.json()).size;
+    });
+    await openEditor(page);
+    await page.locator('[data-tour="tab-fala"]').click();
+    const panel = page.getByTestId('dialogue-panel');
+    await panel.getByRole('button', { name: /adicionar segundo personagem/i }).click();
+    await panel.locator('input[type="file"]').setInputFiles({ name: 'Beto.glb', mimeType: 'model/gltf-binary', buffer: file });
+    const address = panel.locator('input[inputmode="url"]');
+    await expect(address).toHaveValue(/\/uploads\/models\//, { timeout: 30000 });
+    expect(sent).toBeLessThan(file.length / 2);
+    const kept = await address.inputValue();
+
+    await panel.getByRole('button', { name: /personagem padrão/i }).click();
+    await expect(address).toHaveValue(/default_model/);
+    await panel.getByRole('button', { name: 'Meus personagens' }).click();
+    await page.getByText('Beto', { exact: true }).click();
+    await expect(address).toHaveValue(kept);
+  });
+
   test('picking the same VALID character twice asks for one address', async ({ authedPage: page }) => {
     test.setTimeout(90_000);
     const models = [];

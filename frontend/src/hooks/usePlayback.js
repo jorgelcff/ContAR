@@ -416,6 +416,7 @@ export default function usePlayback(storyId, {
   const nextPosition = branching ? exitsOf(nodes, index).find((t) => t !== END) : index + 1;
   const nextSceneId = scenes[nextPosition]?.sceneId;
   const currentModelUrl = currentScene?.content?.avatar?.modelUrl || '';
+  const currentSecondUrl = currentScene?.content?.avatar2?.modelUrl || '';
   // With the avatar, wait for the current model: preloading the one already on
   // its way raced it, and a multi-megabyte file came down twice.
   const mayPreload = preloadAvatar ? Boolean(currentModelUrl) : hasStarted;
@@ -427,23 +428,28 @@ export default function usePlayback(storyId, {
       .then((data) => {
         if (!active) return;
         // The clip the next pose needs, or the character stands still waiting.
-        preloadPresets([data?.content?.avatar?.posePreset]);
-        const url = data?.content?.avatar?.modelUrl;
-        if (!preloadAvatar || !url || url === currentModelUrl || preloadedRef.current.has(url)) return;
-        preloadedRef.current.add(url);
+        // A dialogue waits for both of its characters.
+        const cast = [data?.content?.avatar, dialogueOn && data?.content?.avatar2].filter(Boolean);
+        preloadPresets(cast.map((c) => c.posePreset));
+        if (!preloadAvatar) return;
+        const urls = new Set(cast.map((c) => c.modelUrl).filter(Boolean));
         // Through three's own loader: that fills THREE.Cache under the key
         // GLTFLoader looks up. A bare fetch only warmed the HTTP cache, which
         // the loader missed.
         THREE.Cache.enabled = true;
-        new THREE.FileLoader()
-          .setResponseType('arraybuffer')
-          .load(url, () => {}, undefined, () => {
-            preloadedRef.current.delete(url); // failed — let it retry later
-          });
+        for (const url of urls) {
+          if (url === currentModelUrl || url === currentSecondUrl || preloadedRef.current.has(url)) continue;
+          preloadedRef.current.add(url);
+          new THREE.FileLoader()
+            .setResponseType('arraybuffer')
+            .load(url, () => {}, undefined, () => {
+              preloadedRef.current.delete(url); // failed — let it retry later
+            });
+        }
       })
       .catch(() => {});
     return () => { active = false; };
-  }, [nextSceneId, mayPreload, preloadAvatar, currentModelUrl]);
+  }, [nextSceneId, mayPreload, preloadAvatar, currentModelUrl, currentSecondUrl, dialogueOn]);
 
   // ── What the visitor can do ───────────────────────────────────
   /**

@@ -9,6 +9,11 @@
  * Whatever it does not fully understand is uploaded as it came.
  */
 export const MAX_TEXTURE = 1024;
+// What the server takes, and what may be picked: a bigger file often fits once
+// compressed. Shared by both characters of a scene.
+export const MAX_MODEL_MB = 10;
+export const MAX_PICKED_MB = 60;
+export const fileTitle = (file) => file.name.replace(/\.[^.]+$/, '');
 
 /** The JSON inside a .glb, or null. */
 export function glbJson(buffer) {

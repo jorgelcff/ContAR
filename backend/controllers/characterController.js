@@ -4,6 +4,11 @@ const { characterIdOf } = require('../utils/modelUrl');
 
 const SOURCES = ['upload', 'avaturn', 'studio', 'valid', 'gallery', 'link'];
 const MAX_CHARACTERS = 200;
+// A scene has one character, or two in a dialogue (utils/dialogue.js).
+const USES_A_MODEL = { $or: [{ 'content.avatar.modelUrl': /^https?:/i }, { 'content.avatar2.modelUrl': /^https?:/i }] };
+const modelsOf = (scene) => [scene.content?.avatar?.modelUrl, scene.content?.avatar2?.modelUrl]
+  // The default one is a button of its own in the editor.
+  .filter((url) => /^https?:/i.test(url || '') && !/\/default_model\.glb$/i.test(url));
 const webUrl = (value) => (typeof value === 'string' && value.length <= 2000 && /^https?:\/\/[^\s]+$/i.test(value) ? value : '');
 
 // GET /api/characters — what the caller kept, plus what their scenes use. The
@@ -14,8 +19,8 @@ async function listCharacters(req, res) {
     const ownerId = req.user.userId;
     const [kept, scenes] = await Promise.all([
       Character.find({ ownerId }).lean(),
-      Scene.find({ ownerId, 'content.avatar.modelUrl': /^https?:/i })
-        .select('sceneId metadata.title content.avatar.modelUrl thumbnailAt updatedAt')
+      Scene.find({ ownerId, ...USES_A_MODEL })
+        .select('sceneId metadata.title content.avatar.modelUrl content.avatar2.modelUrl thumbnailAt updatedAt')
         .sort({ updatedAt: -1 }).limit(1000).lean(),
     ]);
 
@@ -23,9 +28,10 @@ async function listCharacters(req, res) {
       id: c.characterId, url: c.url, name: c.name, source: c.source, thumbUrl: c.thumbUrl,
       hidden: c.hidden, usedAt: c.usedAt, scenes: 0, sceneTitle: '', cover: null,
     }]));
-    for (const scene of scenes) {
-      const { modelUrl } = scene.content.avatar;
-      const id = characterIdOf(modelUrl);
+    // By id, so a character talking to a copy of itself is one scene, not two.
+    const uses = scenes.flatMap((scene) => [...new Map(modelsOf(scene).map((url) => [characterIdOf(url), url]))]
+      .map(([id, modelUrl]) => ({ scene, id, modelUrl })));
+    for (const { scene, id, modelUrl } of uses) {
       const entry = byId.get(id) || {
         id, url: modelUrl, name: '', source: '', thumbUrl: '', hidden: false, usedAt: scene.updatedAt, scenes: 0, sceneTitle: '', cover: null,
       };
@@ -84,12 +90,12 @@ async function removeCharacter(req, res) {
     const { matchedCount } = await Character.updateOne({ ownerId, characterId }, { $set: { hidden: true } });
     if (!matchedCount) {
       // Known only from a scene: it needs an entry to carry the mark.
-      const scenes = await Scene.find({ ownerId, 'content.avatar.modelUrl': /^https?:/i }).select('content.avatar.modelUrl').lean();
-      const scene = scenes.find((s) => characterIdOf(s.content.avatar.modelUrl) === characterId);
-      if (!scene) return res.status(404).json({ error: 'Character not found' });
+      const scenes = await Scene.find({ ownerId, ...USES_A_MODEL }).select('content.avatar.modelUrl content.avatar2.modelUrl').lean();
+      const url = scenes.flatMap(modelsOf).find((model) => characterIdOf(model) === characterId);
+      if (!url) return res.status(404).json({ error: 'Character not found' });
       await Character.updateOne(
         { ownerId, characterId },
-        { $set: { url: scene.content.avatar.modelUrl, hidden: true } },
+        { $set: { url, hidden: true } },
         { upsert: true, setDefaultsOnInsert: true },
       );
     }

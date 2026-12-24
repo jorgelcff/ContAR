@@ -47,6 +47,11 @@ describe('withCanonicalModel', () => {
     });
   });
 
+  it('fixes the second character of a dialogue too', () => {
+    const scene = { content: { avatar: { modelUrl: 'https://a.com/x.glb' }, avatar2: { modelUrl: 'https://a.com/x.glb?_t=2', posePreset: 'wave' } } };
+    expect(withCanonicalModel(scene).content.avatar2).toEqual({ modelUrl: 'https://a.com/x.glb', posePreset: 'wave' });
+  });
+
   it('hands back the same object when there is nothing to fix', () => {
     const scene = { content: { avatar: { modelUrl: '/default_model.glb' } } };
     expect(withCanonicalModel(scene)).toBe(scene);

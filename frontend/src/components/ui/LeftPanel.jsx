@@ -13,12 +13,10 @@ import { keepCharacter, uploadModel } from '../../api/sceneApi';
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../auth/AuthContext';
 import { canonicalModelUrl, isAvaturnUrl } from '../../utils/modelUrl';
-import { optimizeModel } from '../../utils/optimizeModel';
+import { fileTitle, MAX_MODEL_MB, MAX_PICKED_MB, optimizeModel } from '../../utils/optimizeModel';
 
 // Cloudinary's free plan refuses more than this. Checked after compressing, so
 // a larger file gets a chance to fit.
-const MAX_MODEL_MB = 10;
-const MAX_PICKED_MB = 60;
 
 // The two less-travelled ways in, kept under "more options".
 const AVATAR_CREATORS = [
@@ -58,7 +56,6 @@ const chip = (selected) => `rounded-lg px-3 py-1.5 text-sm font-medium transitio
   selected ? 'bg-gray-200 text-gray-900' : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
 }`;
 
-const fileTitle = (file) => file.name.replace(/\.[^.]+$/, '');
 
 /** Everything an author can do without: closed until asked for. */
 function More({ label, children }) {

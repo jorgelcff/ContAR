@@ -43,10 +43,13 @@ export function validCharacter(url) {
   return name ? { name: name.replace(/^X_/, '').replaceAll('_', ' '), thumbUrl: `${VALID_BASE}/images/${name}.jpg` } : null;
 }
 
-/** A scene as the API sent it, with its model under the one address. */
+/** A scene as the API sent it, with its models under the one address. */
 export function withCanonicalModel(scene) {
-  const url = scene?.content?.avatar?.modelUrl;
-  const canonical = canonicalModelUrl(url);
-  if (!url || canonical === url) return scene;
-  return { ...scene, content: { ...scene.content, avatar: { ...scene.content.avatar, modelUrl: canonical } } };
+  let content = scene?.content;
+  for (const key of ['avatar', 'avatar2']) {
+    const url = content?.[key]?.modelUrl;
+    const canonical = canonicalModelUrl(url);
+    if (url && canonical !== url) content = { ...content, [key]: { ...content[key], modelUrl: canonical } };
+  }
+  return content === scene?.content ? scene : { ...scene, content };
 }

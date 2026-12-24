@@ -108,6 +108,12 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   boca; a boca mexe por uma mandíbula sintética (`utils/syntheticJaw.js`), que
   lê vértices **através da skin** — obrigatório para modelos quantizados.
   `default_model.glb` é comprimido (meshopt + WebP, 0,66 MB).
+- **Personagens**: um arquivo, um endereço (`utils/modelUrl.js`, com as mesmas regras
+  em `backend/utils/modelUrl.js`): nunca acrescente parâmetro para "forçar" recarga,
+  porque cada endereço é um download novo. Todo arquivo entra por `adoptFile` em
+  `LeftPanel.jsx`, que comprime (`utils/optimizeModel.js`; VRM fica como veio) e envia.
+  "Meus personagens" (`/api/characters`) junta o que foi guardado e o que as cenas usam.
+  No celular, `utils/capTextures.js` reduz texturas a 1024 ao carregar.
 - **Narração multilíngue**: `utils/narration.js`. Um idioma vale se tem texto
   **ou** áudio próprio; nunca empresta áudio nem texto de outro.
 - **Player**: a lógica de reprodução é uma só para 2D e AR

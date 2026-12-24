@@ -1,12 +1,15 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import AvaturnEmbed from './AvaturnEmbed';
 import AvatarGallery from './AvatarGallery';
 import ValidAvatarGallery from './ValidAvatarGallery';
 import CharacterStudioEmbed from './CharacterStudioEmbed';
+import MyCharacters from './MyCharacters';
 import Icon from './Icon';
 
 const CREATORS = {
+  mine:            { labelKey: 'mcTitle',                 icon: 'avatar' },
   avaturn:         { label: 'Criar Avatar — Avaturn',    icon: 'avatar' },
   characterstudio: { label: 'CharacterStudio',           icon: 'palette' },
   gallery:         { label: 'Galeria de Avatares (CC0)', icon: 'folder' },
@@ -14,6 +17,10 @@ const CREATORS = {
 };
 
 export default function AvatarCreatorModal({ creator, onExport, onClose }) {
+  const { t } = useTranslation();
+  // Every way in ends here: the model's address and what is known about it.
+  const pick = (source) => (url, meta) => { onExport(url, { source, ...meta }); onClose(); };
+
   // Close on Escape
   useEffect(() => {
     const handler = (e) => { if (e.key === 'Escape') onClose(); };
@@ -36,7 +43,7 @@ export default function AvatarCreatorModal({ creator, onExport, onClose }) {
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-700 shrink-0">
           <div className="flex items-center gap-2">
             <Icon name={meta.icon} className="w-4 h-4 text-gray-300" />
-            <p className="text-sm font-semibold text-gray-100">{meta.label}</p>
+            <p className="text-sm font-semibold text-gray-100">{meta.labelKey ? t(meta.labelKey) : meta.label}</p>
           </div>
           <button
             onClick={onClose}
@@ -48,9 +55,11 @@ export default function AvatarCreatorModal({ creator, onExport, onClose }) {
 
         {/* Content — fills remaining space */}
         <div className="flex-1 overflow-hidden">
+          {creator === 'mine' && <MyCharacters onSelect={pick('')} />}
+
           {creator === 'avaturn' && (
             <AvaturnEmbed
-              onExport={(url) => { onExport(url); onClose(); }}
+              onExport={(url) => pick('avaturn')(url, { exported: true })}
               onClose={onClose}
               fullHeight
             />
@@ -58,7 +67,7 @@ export default function AvatarCreatorModal({ creator, onExport, onClose }) {
 
           {creator === 'characterstudio' && (
             <CharacterStudioEmbed
-              onExport={(url) => { onExport(url); onClose(); }}
+              onExport={pick('studio')}
               onClose={onClose}
               fullHeight
             />
@@ -66,7 +75,7 @@ export default function AvatarCreatorModal({ creator, onExport, onClose }) {
 
           {creator === 'gallery' && (
             <AvatarGallery
-              onSelect={(url) => { onExport(url); onClose(); }}
+              onSelect={pick('gallery')}
               onClose={onClose}
               fullHeight
             />
@@ -74,7 +83,7 @@ export default function AvatarCreatorModal({ creator, onExport, onClose }) {
 
           {creator === 'valid' && (
             <ValidAvatarGallery
-              onSelect={(url) => { onExport(url); onClose(); }}
+              onSelect={pick('valid')}
               onClose={onClose}
               fullHeight
             />

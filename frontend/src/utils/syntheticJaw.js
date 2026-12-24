@@ -144,14 +144,26 @@ function _mouthFromGlobalBbox(mesh) {
 
 // ── Skeleton surgery: add bone + inverse ────────────────────────────────────
 
-function _addBoneToSkeleton(skeleton, newBone) {
+/**
+ * The jaw's inverse bind matrix: whatever leaves the skin exactly where the
+ * head puts it, for as long as the jaw is shut.
+ *
+ * The inverse of the jaw's own world matrix alone is only that for a model
+ * standing at the origin, unturned and in its bind pose. A dialogue's second
+ * character is put in its place first, and part of its head was drawn out into
+ * a spike toward the origin.
+ */
+function jawInverse(jawBone, headBone, headInverse, target = new THREE.Matrix4()) {
+  return target.copy(jawBone.matrixWorld).invert().multiply(headBone.matrixWorld).multiply(headInverse);
+}
+
+function _addBoneToSkeleton(skeleton, newBone, headBone) {
   const newIndex = skeleton.bones.length;
 
   skeleton.bones.push(newBone);
 
   newBone.updateWorldMatrix(true, false);
-  const invMat = new THREE.Matrix4().copy(newBone.matrixWorld).invert();
-  skeleton.boneInverses.push(invMat);
+  skeleton.boneInverses.push(jawInverse(newBone, headBone, skeleton.boneInverses[skeleton.bones.indexOf(headBone)]));
 
   skeleton.boneMatrices = new Float32Array(skeleton.bones.length * 16);
 
@@ -345,7 +357,7 @@ export function injectSyntheticJaw(model, boneMapper) {
   jawBone.position.copy(localPos);
   jawBone.updateWorldMatrix(true, false);
 
-  const jawBoneIndex = _addBoneToSkeleton(skeleton, jawBone);
+  const jawBoneIndex = _addBoneToSkeleton(skeleton, jawBone, headBone);
 
   // Compute head bbox for radius calculation (reuse head verts logic)
   const headBbox = new THREE.Box3();
@@ -423,7 +435,7 @@ export function repositionSyntheticJaw(model, jawBone, worldPos, boneMapper, cus
   jawBone.updateWorldMatrix(true, false);
 
   // Recompute bone inverse
-  skeleton.boneInverses[jawBoneIndex].copy(jawBone.matrixWorld).invert();
+  jawInverse(jawBone, headBone, skeleton.boneInverses[headBoneIndex], skeleton.boneInverses[jawBoneIndex]);
 
   // Clear old jaw weights from all vertices
   const geom = skinnedMesh.geometry;

@@ -89,6 +89,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | Porcentagem do carregamento na AR Rápida | Subiu de 0 a 99 sem recuar, com o avatar padrão (0,66 MB) a 80 KB/s | Chromium em computador, câmera simulada, 24/12/2026 |
 | Testes com o carregamento em duas partes | 465 unitários no frontend passam; no e2e, só as 3 falhas antigas | Mesma entrega |
 | Tempo de cada fala na tela com o áudio atrasado 1,5 s (gravações de 2 s) | Antes da correção: 0,1 s e 0,6 s. Depois: 5,0 s e 5,4 s, contando a espera pelo áudio | Chromium em computador, rede simulada, 24/12/2026. A duração ainda desconhecida somada à pausa entre falas virava 400 ms; por isso só acontecia na primeira exibição, sem o áudio guardado no navegador |
+| Deformação da cabeça ao criar a mandíbula sintética num personagem deslocado e girado | Antes da correção: até 44 cm num esqueleto de teste. Depois: menos de 0,1 mm | Teste unitário, 24/12/2026. Aparecia como uma ponta na cabeça do personagem 2 |
 
 **Limites conhecidos**
 
@@ -102,6 +103,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - [ ] Teste em celular real das histórias interativas e da sessão mediada
 - [ ] Medir em celular real a memória e os quadros por segundo com as texturas reduzidas, e a qualidade no rosto de perto
 - [ ] Carregamento da AR Rápida em celular real, com 4G. Falta também conferir se o Cloudinary informa o tamanho dos arquivos; sem ele o aviso aparece sem porcentagem
+- [ ] No avatar padrão, a boca estimada para a mandíbula sintética fica do lado de trás da cabeça: o movimento da boca ao falar precisa ser conferido, também nos avatares do Avaturn
 - [ ] No editor aberto no celular, o personagem 2 sai pela lateral da prévia: a câmera não se ajusta à tela estreita
 - [ ] Medir dois personagens em celular real com `/teste/fps`; meta de 30 quadros por segundo. Se não alcançar, `DIALOGUE_ENABLED=false` desliga o segundo
 - [ ] Biblioteca própria de avatares inclusivos: proposta, ainda não decidida

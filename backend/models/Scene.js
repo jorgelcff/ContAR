@@ -28,6 +28,9 @@ const SceneSchema = new mongoose.Schema({
       animLoopOnce:  { type: Boolean, default: false },
       vrmExpression: { type: String,  default: '' },
       vrmaUrl:       { type: String,  default: '' },
+      // Which voice says this character's lines in a dialogue, per language
+      // ({ pt: 'pt-BR-…' }). Absent on every scene before dialogue existed.
+      voices:        { type: mongoose.Schema.Types.Mixed, default: undefined },
       transform: {
         position: { type: [Number], default: [0, 0, 0] },
         rotation: { type: [Number], default: [0, 0, 0] },
@@ -64,6 +67,11 @@ const SceneSchema = new mongoose.Schema({
         fontSize: { type: Number, default: 14 },
       },
     },
+    // A second character and lines in turns (docs/historias-interativas.md,
+    // section 5), checked in utils/dialogue.js. Both absent on a scene of one
+    // narrator, which then plays exactly as before.
+    avatar2:  { type: mongoose.Schema.Types.Mixed, default: undefined },
+    dialogue: { type: mongoose.Schema.Types.Mixed, default: undefined },
     timeline: {
       duration: { type: Number, default: 10 },
       blocks:   { type: mongoose.Schema.Types.Mixed, default: [] },

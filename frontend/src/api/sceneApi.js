@@ -316,6 +316,18 @@ export async function getUserList() {
   return data;
 }
 
+// ── What this server offers ────────────────────────────────────────────────
+
+let appConfig;
+/** { dialogue }: asked once per visit; a server that does not answer has it all on. */
+export function getAppConfig() {
+  appConfig ||= api.get('/config').then(({ data }) => data || {}).catch(() => {
+    appConfig = undefined;
+    return { dialogue: true };
+  });
+  return appConfig;
+}
+
 // ── Pictures for the options of a question ─────────────────────────────────
 
 let pictogramConfig;

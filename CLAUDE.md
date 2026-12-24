@@ -137,6 +137,14 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   termo (`backend/consent/terms.js`) é criar versão, nunca editar a publicada.
 - **Autosave**: tenta de novo sozinho em erro passageiro; rascunho local em
   `utils/sceneDraft.js`.
+- **Diálogo** (dois personagens em turnos): `docs/historias-interativas.md`,
+  seção 5. Um personagem é um `components/3d/AvatarActor.js`; o segundo e os
+  turnos ficam em `components/3d/DialogueStage.js` (2D) e `ARDialogue` em
+  `pages/ar/arShared.jsx` (as duas RAs). `usePlayback` devolve `focus` (quem tem
+  a palavra, pausado também) e `speaker` (só tocando, para a boca). O servidor
+  valida em `backend/utils/dialogue.js` e o grava inteiro a cada save: o editor
+  manda sempre `avatar2`/`dialogue`, senão o autosave os apaga.
+  `DIALOGUE_ENABLED=false` desliga sem rebuild; `/teste/fps` mede o aparelho.
 
 ## Estado em 2026-12-24
 

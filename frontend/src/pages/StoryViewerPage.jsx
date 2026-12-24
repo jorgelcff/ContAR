@@ -21,6 +21,8 @@ import RecordingNotice from '../components/sessions/RecordingNotice';
 import { useIsGuided } from '../store/useRecording';
 import { usePlayAccess } from '../hooks/usePlayAccess';
 import { stripEmojis, linkifyText } from '../utils/text';
+import { secondCharacter } from '../utils/dialogue';
+import { useDialogueEnabled } from '../hooks/useAppConfig';
 import './viewer.css';
 
 const SceneCanvas = lazy(() => import('../components/3d/SceneCanvas'));
@@ -67,7 +69,15 @@ export default function StoryViewerPage() {
     start, restart, next, prev, togglePlay,
     branching, isAsking, isLastScene, steps, question, answer, canPause,
     narration, setNarrationLanguage, offeredLanguages, needsLanguageChoice,
+    focus,
   } = playback;
+  // A dialogue's second character, unless this server has dialogue off
+  // (DIALOGUE_ENABLED=false): then the first one says every line.
+  const dialogueOn = useDialogueEnabled();
+  const second = useMemo(
+    () => secondCharacter(sceneData?.content, { enabled: dialogueOn }),
+    [sceneData, dialogueOn],
+  );
 
   // In a branching story, back is the way taken, and on is never past a
   // question: the answer is the way on.
@@ -458,6 +468,8 @@ export default function StoryViewerPage() {
                         isSpeaking={audio.isSpeaking || audio.isPlaying}
                         onAvatarStatus={(status, url) => setAvatarReport({ status, url })}
                         onAvatarTap={question?.kind === 'tap' ? () => answer('') : undefined}
+                        second={second}
+                        focus={opening ? null : focus}
                       />
                     </ErrorBoundary>
                   </Suspense>

@@ -1,11 +1,11 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import usePlayback from './usePlayback';
-import { getPublicStory, getScene } from '../api/sceneApi';
+import { getAppConfig, getPublicStory, getScene } from '../api/sceneApi';
 import { useViewerPrefs } from '../store/useViewerPrefs';
 import { recorder } from '../store/useRecording';
 
-vi.mock('../api/sceneApi', () => ({ getPublicStory: vi.fn(), getScene: vi.fn() }));
+vi.mock('../api/sceneApi', () => ({ getPublicStory: vi.fn(), getScene: vi.fn(), getAppConfig: vi.fn(async () => ({ dialogue: true })) }));
 vi.mock('../store/useRecording', () => ({ recorder: { record: vi.fn() } }));
 vi.mock('../utils/animationLibrary', () => ({ preloadPresets: vi.fn() }));
 
@@ -30,7 +30,8 @@ async function mount(scenes, options = {}) {
   });
   getScene.mockImplementation(async (id) => {
     const at = scenes.findIndex((scene, i) => (scene.sceneId || `s${i}`) === id);
-    return { sceneId: id, content: { narrative: scenes[at].narrative } };
+    const { narrative, avatar2, dialogue } = scenes[at];
+    return { sceneId: id, content: { narrative, avatar2, dialogue } };
   });
   const voice = options.voice || fakeVoice();
   const view = renderHook((props) => usePlayback('story', props), {
@@ -426,3 +427,78 @@ describe('a story with choices', () => {
   });
 });
 
+
+describe('a scene in lines, by two characters', () => {
+  const avatar2 = { modelUrl: 'https://example.com/b.glb' };
+  const say = (speaker, pt, more = {}) => ({ speaker, line: { pt: { text: pt, audioUrl: '' }, ...more } });
+  // Two words each: read in the minimum 3.5 s, then a 0.4 s pause between lines.
+  const talking = (lines = [say(0, 'Oi, Lia!'), say(1, 'Oi, Téo!')]) => ({ narrative: { text: 'ignorada', language: 'pt' }, avatar2, dialogue: lines });
+
+  it('says the lines one at a time, each by its speaker, then goes on', async () => {
+    const story = await mount([talking(), timed(5)]);
+    await story.do((p) => p.start());
+    expect(story.now.speaker).toBe(0);
+    expect(story.now.narration.text).toBe('Oi, Lia!');
+    expect(story.now.dialogue).toEqual({ turn: 0, count: 2, twoOnStage: true });
+    expect(story.voice.load).toHaveBeenLastCalledWith(expect.objectContaining({ text: 'Oi, Lia!' }));
+
+    await story.wait(3800);
+    expect(story.now.dialogue.turn).toBe(0);
+    // The bar is the whole conversation: half of it at the first line's end.
+    expect(story.now.progress).toBeGreaterThan(45);
+    expect(story.now.progress).toBeLessThanOrEqual(50);
+    await story.wait(200);
+    expect(story.now).toMatchObject({ index: 0, speaker: 1, narration: expect.objectContaining({ text: 'Oi, Téo!' }) });
+    expect(story.voice.load).toHaveBeenLastCalledWith(expect.objectContaining({ text: 'Oi, Téo!' }));
+
+    await story.wait(3600);
+    expect(story.now.index).toBe(1);
+    expect(story.now.speaker).toBeNull();
+  });
+
+  it('waits for each line’s own recording, as long as it lasts', async () => {
+    const voice = fakeVoice({ duration: 6 });
+    const story = await mount([talking([say(0, 'Oi', { pt: { text: 'Oi', audioUrl: 'https://cdn/1.mp3' } }), say(1, 'Tchau')]), timed(5)], { voice });
+    await story.do((p) => p.start());
+    await story.wait(6400);
+    expect(story.now.dialogue.turn).toBe(0);
+    await story.wait(300);
+    expect(story.now.dialogue.turn).toBe(1);
+  });
+
+  it('holds the conversation while paused, and plays it again from its first line', async () => {
+    const story = await mount([talking()], { manualAdvance: true });
+    await prefer({ manualAdvance: true });
+    await story.do((p) => p.start());
+    await story.wait(2000);
+    await story.do((p) => p.togglePlay());
+    expect(story.now.speaker).toBeNull();
+    // Still the first character's floor: the other keeps looking at them.
+    expect(story.now.focus).toBe(0);
+    await story.wait(60000);
+    expect(story.now.dialogue.turn).toBe(0);
+    await story.do((p) => p.togglePlay());
+    await story.wait(2000);
+    expect(story.now.dialogue.turn).toBe(1);
+    await story.wait(4000);
+    expect(story.now.isWaiting).toBe(true);
+    await story.do((p) => p.togglePlay());
+    expect(story.now.dialogue.turn).toBe(0);
+    expect(story.now.speaker).toBe(0);
+  });
+
+  it('offers only the languages the whole conversation has', async () => {
+    const story = await mount([talking([say(0, 'Oi', { en: { text: 'Hi' } }), say(1, 'Tchau')])]);
+    expect(story.now.offeredLanguages).toEqual(['pt']);
+  });
+
+  it('has the first character say every line where this server plays no dialogue', async () => {
+    getAppConfig.mockResolvedValueOnce({ dialogue: false });
+    const story = await mount([talking()]);
+    await story.do((p) => p.start());
+    expect(story.now.dialogue).toEqual({ turn: 0, count: 2, twoOnStage: false });
+    await story.wait(4000);
+    expect(story.now.narration.text).toBe('Oi, Téo!');
+    expect(story.now.speaker).toBe(0);
+  });
+});

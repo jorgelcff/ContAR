@@ -25,6 +25,7 @@ import SceneSteps from '../components/player/SceneSteps';
 import { createNarrationMouth } from '../utils/narrationMouth';
 import PseudoARScene from './ar/PseudoARScene';
 import {
+  ARDialogue,
   ARNarration,
   ARPoseRig,
   StoryOverlay,
@@ -40,6 +41,8 @@ import {
   resolveSceneDisplayMode,
   resolveScenePosePreset,
   saveScale,
+  secondBesideCentre,
+  useARDialogue,
   useARStory,
   useARViewer,
 } from './ar/arShared';
@@ -67,6 +70,10 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
   const clockRef = useRef(new THREE.Clock());
   const effectivePoseRef = useRef('idle');
   const narrationTextRef = useRef('');
+  // A dialogue's second character (ARDialogue in ./ar/arShared.jsx).
+  const dialogueRef = useRef(null);
+  const focusRef = useRef(null);
+  const [secondSettled, setSecondSettled] = useState('');
   const sentenceTimelineRef = useRef([]);
   const hitTestSourceRef = useRef(null);
   const referenceSpaceRef = useRef(null);
@@ -96,13 +103,20 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
   // this mirrors it so the story can wait for the avatar to be placed before
   // it starts speaking. A model that failed to load counts as settled.
   const [avatarPlaced, setAvatarPlaced] = useState(false);
+  // With two characters the story also waits for the second (a failure counts
+  // as settled, as for the first).
+  const [secondWanted, setSecondWanted] = useState('');
   const story = useARStory(storyId, {
-    ready: arActive && !loadingModel && (avatarPlaced || Boolean(error)),
+    ready: arActive && !loadingModel && (avatarPlaced || Boolean(error)) && (!secondWanted || secondWanted === secondSettled),
     language,
   });
+  const dialogue = useARDialogue(story, storyId);
+  if (secondWanted !== dialogue.secondUrl) setSecondWanted(dialogue.secondUrl);
+  focusRef.current = dialogue.focus;
   const effectiveModelUrl = resolveSceneAvatarUrl(story, storyId, modelUrl);
   const viewer = useARViewer(poseRigRef, {
-    posePreset: resolveScenePosePreset(story, storyId, posePreset),
+    // The first character listens, idle, while the second one speaks.
+    posePreset: dialogue.listening ? 'idle' : resolveScenePosePreset(story, storyId, posePreset),
     displayMode: resolveSceneDisplayMode(story, storyId, displayMode),
   });
   const { motionRef, posePreset: effectivePosePreset, displayMode: effectiveDisplayMode } = viewer;
@@ -110,7 +124,9 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
   const narrationText = storyId
     ? (story.hasStarted ? story.narration.text : '')
     : (narrativeText || '');
-  narrationTextRef.current = narrationText;
+  // The words drive the gestures of whoever says them.
+  const rigText = dialogue.listening ? '' : narrationText;
+  narrationTextRef.current = rigText;
   // Real per-sentence timing, story mode only — a standalone shared scene
   // (no storyId) has no timeline plumbed to this component at all, so it
   // falls back to the text estimate automatically (see setNarrationTimeline).
@@ -314,6 +330,11 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
     modelRootRef.current = modelRoot;
 
     loaderRef.current = createAvatarGLTFLoader();
+    dialogueRef.current = new ARDialogue({
+      modelRoot,
+      loader: loaderRef.current,
+      onSettled: (url) => setSecondSettled(url),
+    });
 
     const controller = renderer.xr.getController(0);
     controller.addEventListener('select', () => {
@@ -321,7 +342,7 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
       if (!target) return;
 
       // Don't allow placement if the model hasn't loaded yet
-      if (!target.children.length) {
+      if (!target.children.some((c) => !ARDialogue.isOwn(c))) {
         setStatus(t('arModelStillLoading'));
         return;
       }
@@ -402,7 +423,7 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
 
       // No-hit-test mode: auto-anchor in front of the camera on the first frame
       // after the model has loaded, so the user sees the avatar without tapping.
-      if (noHitTestRef.current && !placedRef.current && modelRootRef.current?.children.length) {
+      if (noHitTestRef.current && !placedRef.current && modelRootRef.current?.children.some((c) => !ARDialogue.isOwn(c))) {
         placeInFrontOfCamera();
         placedRef.current = true; setAvatarPlaced(true);
       }
@@ -411,11 +432,24 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
       // AnimationController.setNarrationTimeline. Harmless no-op otherwise.
       poseRigRef.current?.setNarrationTime(story.audioRef.current?.currentTime ?? 0);
       // Drive pose animations (idle/walk/dance/…) + blink/breathing each frame.
-      poseRigRef.current?.update(clockRef.current.getDelta());
+      const delta = clockRef.current.getDelta();
+      poseRigRef.current?.update(delta);
+      // The second character, its mouth while it speaks, and the turns.
+      dialogueRef.current?.frame({
+        delta,
+        primaryRig: poseRigRef.current,
+        focus: focusRef.current,
+        audio: story.audioRef.current,
+        analyser: story.analyserRef.current,
+        still: Boolean(motionRef.current?.calm),
+      });
 
       // Lip sync from the narration — see utils/narrationMouth.js for why this
-      // no longer reads the live analyser alone (silent on iPhone).
-      if (lipSyncRef.current?.hasMouth) {
+      // no longer reads the live analyser alone (silent on iPhone). Shut while
+      // the second character says the line.
+      if (focusRef.current === 1 && dialogueRef.current?.model) {
+        lipSyncRef.current?.resetMouth();
+      } else if (lipSyncRef.current?.hasMouth) {
         const mouthOpen = narrationMouth.level(story.audioRef.current, story.analyserRef.current);
         if (mouthOpen > 0) lipSyncRef.current.setMouthOpen(mouthOpen);
         else lipSyncRef.current.resetMouth();
@@ -449,6 +483,8 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
       renderer.dispose();
       poseRigRef.current?.dispose();
       poseRigRef.current = null;
+      dialogueRef.current?.dispose();
+      dialogueRef.current = null;
       disposeObject3D(modelRootRef.current);
       hitTestSourceRef.current?.cancel?.();
       hitTestSourceRef.current = null;
@@ -476,12 +512,11 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
     placedRef.current = false; setAvatarPlaced(false);
     modelRootRef.current.visible = false;
 
-    while (modelRootRef.current.children.length) {
-      const child = modelRootRef.current.children.pop();
-      if (child) {
-        modelRootRef.current.remove(child);
-        disposeObject3D(child);
-      }
+    // The second character and its ring stay: they are the dialogue's.
+    for (const child of [...modelRootRef.current.children]) {
+      if (ARDialogue.isOwn(child)) continue;
+      modelRootRef.current.remove(child);
+      disposeObject3D(child);
     }
 
     // A load that another has replaced must not land. Both used to be added
@@ -519,6 +554,7 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
         rig.setNarrationTimeline(sentenceTimelineRef.current);
         // Only the clips this pose needs — see utils/animationLibrary.js.
         rig.usePreset(effectivePoseRef.current);
+        dialogueRef.current?.primaryArrived();
 
         setLoadingModel(false);
         setStatus(t('arMoveToDetect'));
@@ -543,8 +579,25 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
   // ── Narration text (drives the speaker gesture layer's sentence-by-sentence
   // accents — see AnimationController.setNarrationText) ───────────────────
   useEffect(() => {
-    poseRigRef.current?.setNarrationText(narrationText);
-  }, [narrationText]);
+    poseRigRef.current?.setNarrationText(rigText);
+    dialogueRef.current?.setLine(dialogue.listening ? narrationText : '');
+  }, [rigText, narrationText, dialogue.listening, secondSettled]);
+
+  // The scene's second character, when it has one.
+  const secondPose = dialogue.second?.posePreset || 'idle';
+  useEffect(() => {
+    dialogueRef.current?.setScene({
+      first: dialogue.first,
+      second: dialogue.second,
+      motion: motionRef.current,
+      posePreset: viewer.calm ? calmPreset(secondPose) : secondPose,
+    });
+  // Keyed on what changes the stage, not on the scene object's identity.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [supported, dialogue.secondUrl, secondPose, viewer.calm, JSON.stringify(dialogue.second?.transform), JSON.stringify(dialogue.first?.transform)]);
+  useEffect(() => {
+    dialogueRef.current?.setMotion(motionRef.current);
+  }, [motionRef, viewer.calm]);
 
   useEffect(() => {
     poseRigRef.current?.setNarrationTimeline(sentenceTimeline);
@@ -1312,6 +1365,13 @@ function ThreeJsFallbackScene({ modelUrl, storyId, language = '', narrativeAudio
   };
 
   const transform = useMemo(() => ({ positionX: 0, positionY: 0, positionZ: 0, rotationY: 0, scale }), [scale]);
+  // The second character of a dialogue keeps its place beside the first, who
+  // stands at the centre here.
+  const dialogue = useARDialogue(playback, storyId);
+  const secondHere = useMemo(
+    () => (dialogue.second ? secondBesideCentre(dialogue.first, dialogue.second, scale) : null),
+    [dialogue.first, dialogue.second, scale],
+  );
 
   return (
     <div className="relative flex flex-col h-dvh bg-gray-950 text-white overflow-hidden">
@@ -1380,6 +1440,8 @@ function ThreeJsFallbackScene({ modelUrl, storyId, language = '', narrativeAudio
               isSpeaking={audio.isSpeaking || audio.isPlaying}
               lipSyncConfig={audio.lipSyncConfig}
               onAvatarStatus={(status, url) => setAvatarReport({ status, url })}
+              second={secondHere}
+              focus={dialogue.focus}
             />
           </ErrorBoundary>
         </Suspense>

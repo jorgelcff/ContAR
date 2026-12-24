@@ -82,6 +82,17 @@ test.describe('A scene in dialogue', () => {
     await expect(stage).toHaveAttribute('data-focus', '0');
   });
 
+  test('in the AR page on a device without WebXR: the 3D view keeps the second beside the first', async ({ page, request }) => {
+    test.setTimeout(90_000);
+    const { storyId } = await dialogueStory(request, LINES);
+    await page.goto(`/ar?mode=surface&storyId=${storyId}`);
+    const stage = page.locator('[data-characters]');
+    await expect(stage).toHaveAttribute('data-characters', '2', { timeout: 30_000 });
+    await page.getByRole('button', { name: /iniciar história/i }).click();
+    await expect(stage).toHaveAttribute('data-focus', '0', { timeout: 20_000 });
+    await expect(stage).toHaveAttribute('data-focus', '1', { timeout: 20_000 });
+  });
+
   test.describe('in quick AR', () => {
     test('the same turns, with both characters in front of the camera', async ({ page, request }) => {
       test.setTimeout(90_000);

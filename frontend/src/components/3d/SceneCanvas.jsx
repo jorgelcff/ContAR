@@ -9,6 +9,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { capTexturesPlugin } from '../../utils/capTextures';
 import { VRMLoaderPlugin } from '@pixiv/three-vrm';
 import { VRMAnimationLoaderPlugin, createVRMAnimationClip } from '@pixiv/three-vrm-animation';
 import SpeechBubble from './SpeechBubble';
@@ -2254,6 +2255,7 @@ function createAvatarLoader(dracoLoader) {
   loader.setMeshoptDecoder(MeshoptDecoder);
   loader.setCrossOrigin("anonymous");
   loader.register((parser) => new VRMLoaderPlugin(parser));
+  loader.register(capTexturesPlugin);
   return loader;
 }
 

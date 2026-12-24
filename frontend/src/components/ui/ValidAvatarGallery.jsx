@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Icon from './Icon';
+import { VALID_BASE } from '../../utils/modelUrl';
 import { useTranslation } from 'react-i18next';
 
 // VALID: Virtual Avatar Library for Inclusion and Diversity — University of
@@ -7,7 +8,6 @@ import { useTranslation } from 'react-i18next';
 // U.S. Census Bureau ethnicities, perceptually validated across 33 countries.
 // MIT-licensed; this community fork hosts the original FBX set converted to
 // GLB, served over CDN with CORS enabled — loads straight into GLTFLoader.
-const VALID_BASE = 'https://cdn.jsdelivr.net/gh/c-frame/valid-avatars-glb';
 const VALID_MANIFEST_URL = `${VALID_BASE}/avatars.json`;
 const VALID_REPO_URL = 'https://github.com/google/valid-avatar-library';
 
@@ -115,7 +115,7 @@ export default function ValidAvatarGallery({ onSelect, onClose, fullHeight = fal
           {filtered.map((avatar, i) => (
             <button
               key={i}
-              onClick={() => onSelect(avatar.modelUrl)}
+              onClick={() => onSelect(avatar.modelUrl, { name: avatar.name.replaceAll('_', ' '), source: 'valid', thumbUrl: avatar.thumbnail })}
               title={avatar.name}
               className="group relative aspect-square rounded-xl overflow-hidden border border-white/10 hover:border-cyan-400/60 transition-all bg-gray-800"
             >

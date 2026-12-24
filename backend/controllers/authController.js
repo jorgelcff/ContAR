@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
 const User = require('../models/User');
 const Scene = require('../models/Scene');
+const Character = require('../models/Character');
 const Story = require('../models/Story');
 const Session = require('../models/Session');
 const Consent = require('../models/Consent');
@@ -410,6 +411,7 @@ async function deleteAccount(req, res) {
       Scene.deleteMany({ ownerId }),
       Story.deleteMany({ ownerId }),
       Session.deleteMany({ ownerId }),
+      Character.deleteMany({ ownerId }),
       DataAccess.deleteMany({ ownerId }),
     ]);
     await User.deleteOne({ _id: user._id });

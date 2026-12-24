@@ -126,7 +126,7 @@ export default function AvatarGallery({ onSelect, onClose, fullHeight = false })
           {avatars.map((avatar, i) => (
             <button
               key={i}
-              onClick={() => onSelect(avatar.modelUrl)}
+              onClick={() => onSelect(avatar.modelUrl, { name: avatar.name, source: 'gallery', thumbUrl: avatar.thumbnail })}
               title={avatar.name}
               className="group relative aspect-square rounded-xl overflow-hidden border border-white/10 hover:border-cyan-400/60 transition-all bg-gray-800"
             >

@@ -4,13 +4,12 @@ import { AvaturnSDK } from '@avaturn/sdk';
 import {
   AVATURN_LAST_SESSION_TOKEN_KEY,
   AVATURN_LAST_SESSION_URL_KEY,
+  AVATURN_USER_ID_KEY,
   createAvaturnSession,
   getStoredAuthToken,
   linkAvaturnUserId,
 } from '../../api/sceneApi';
 import { useAuth } from '../../auth/AuthContext';
-
-const AVATURN_USER_ID_KEY = 'avaturn:userId';
 
 function getConfiguredAvaturnUserId() {
   return String(import.meta.env.VITE_AVATURN_USER_ID || '').trim();

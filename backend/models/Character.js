@@ -1,0 +1,25 @@
+const mongoose = require('mongoose');
+
+/**
+ * A character an author kept. The file is wherever `url` says; this is only
+ * the entry in "Meus personagens". Characters that appear in the author's
+ * scenes are listed without needing one of these.
+ */
+const CharacterSchema = new mongoose.Schema({
+  ownerId:     { type: String, required: true },
+  // sha1 of the address without what varies (utils/modelUrl.js), so keeping
+  // the same character twice is one entry.
+  characterId: { type: String, required: true },
+  url:         { type: String, required: true },
+  name:        { type: String, default: '' },
+  source:      { type: String, enum: ['upload', 'avaturn', 'studio', 'valid', 'gallery', 'link', ''], default: '' },
+  thumbUrl:    { type: String, default: '' },
+  // Taken off the list. A mark and not a deletion, or a character still used
+  // in a scene would come straight back.
+  hidden:      { type: Boolean, default: false },
+  createdAt:   { type: Date, default: Date.now },
+  usedAt:      { type: Date, default: Date.now },
+});
+CharacterSchema.index({ ownerId: 1, characterId: 1 }, { unique: true });
+
+module.exports = mongoose.model('Character', CharacterSchema);

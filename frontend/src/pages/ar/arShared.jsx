@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { capTexturesPlugin } from '../../utils/capTextures';
 import { VRMLoaderPlugin } from '@pixiv/three-vrm';
 import { LipSyncController } from '../../controllers/LipSyncController';
 import { injectSyntheticJaw } from '../../utils/syntheticJaw';
@@ -196,6 +197,7 @@ export function createAvatarGLTFLoader() {
   gltfLoader.setMeshoptDecoder(MeshoptDecoder);
   gltfLoader.setCrossOrigin('anonymous');
   gltfLoader.register((parser) => new VRMLoaderPlugin(parser)); // VRM support
+  gltfLoader.register(capTexturesPlugin);
   return gltfLoader;
 }
 

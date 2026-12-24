@@ -1,11 +1,14 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
+import AvatarCreatorModal from './AvatarCreatorModal';
 import { useSceneStore } from '../../store/useSceneStore';
 import { useToast } from '../../context/ToastContext';
-import { generateTTS, uploadAudio, uploadModel } from '../../api/sceneApi';
+import { generateTTS, keepCharacter, uploadAudio, uploadModel } from '../../api/sceneApi';
 import { useDialogueEnabled } from '../../hooks/useAppConfig';
 import { defaultVoiceFor, secondVoiceFor, voicesForLanguage } from '../../utils/ttsVoices';
+import { canonicalModelUrl } from '../../utils/modelUrl';
+import { fileTitle, MAX_MODEL_MB, MAX_PICKED_MB, optimizeModel } from '../../utils/optimizeModel';
 import { MAX_LINES, missingLineAudio, withLineAudio } from '../../utils/dialogueDraft';
 import { placementPreset, PLACEMENTS, presetFor } from '../../utils/dialoguePlacement';
 
@@ -65,6 +68,7 @@ export default function DialoguePanel({ language }) {
     voices, setVoice,
   } = useSceneStore();
   const [choosing, setChoosing] = useState(false);
+  const [pickingMine, setPickingMine] = useState(false);
   const [address, setAddress] = useState('');
   const [uploading, setUploading] = useState(false);
   const [making, setMaking] = useState(false);
@@ -111,15 +115,23 @@ export default function DialoguePanel({ language }) {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
+    const tooLarge = (bytes) => addToast(t('lpModelTooLarge', { size: (bytes / 1024 / 1024).toFixed(1), max: MAX_MODEL_MB }), 'error', 8000);
+    if (file.size > MAX_PICKED_MB * 1024 * 1024) { tooLarge(file.size); return; }
     if (blobRef.current) URL.revokeObjectURL(blobRef.current);
-    blobRef.current = URL.createObjectURL(file);
-    choose(blobRef.current);
+    const blobUrl = URL.createObjectURL(file);
+    blobRef.current = blobUrl;
+    choose(blobUrl);
     setUploading(true);
     try {
-      const url = await uploadModel(file);
-      URL.revokeObjectURL(blobRef.current);
-      blobRef.current = '';
-      setSecond({ modelUrl: url });
+      // Compressed and kept like the first character's (LeftPanel's adoptFile).
+      const smaller = await optimizeModel(file);
+      if (smaller.size > MAX_MODEL_MB * 1024 * 1024) { tooLarge(smaller.size); return; }
+      const url = await uploadModel(smaller);
+      keepCharacter({ url, name: fileTitle(file), source: 'upload' }).catch(() => {});
+      // Another character chosen meanwhile, or none: that choice stands.
+      if (useSceneStore.getState().second?.modelUrl === blobUrl) setSecond({ modelUrl: url });
+      URL.revokeObjectURL(blobUrl);
+      if (blobRef.current === blobUrl) blobRef.current = '';
     } catch {
       addToast(t('lpModelUploadFailed'), 'warning', 6000);
     } finally {
@@ -167,6 +179,7 @@ export default function DialoguePanel({ language }) {
       {[
         { key: 'same', label: t('dlgSameAsFirst'), hint: t('dlgSameAsFirstHint'), icon: 'avatar', go: () => choose(sameModel), off: !sameModel },
         { key: 'default', label: t('dlgDefaultModel'), hint: t('dlgDefaultHint'), icon: 'avatar', go: () => choose(defaultModel) },
+        { key: 'mine', label: t('mcTitle'), hint: t('dlgMineHint'), icon: 'avatar', go: () => setPickingMine(true) },
         { key: 'upload', label: t('dlgUploadModel'), hint: t('dlgUploadHint'), icon: 'upload', go: () => fileRef.current?.click() },
       ].filter((o) => !o.off).map((o) => (
         <button key={o.key} onClick={o.go} className="flex min-h-14 items-center gap-3 rounded-lg border border-gray-600 px-3 py-2 text-left hover:bg-gray-700">
@@ -180,7 +193,7 @@ export default function DialoguePanel({ language }) {
       <Disclosure label={t('dlgFromAddress')}>
         <div className="flex gap-2">
           <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="https://…/modelo.glb" inputMode="url" aria-label={t('dlgModelUrl')} className={FIELD} />
-          <button onClick={() => choose(address.trim())} disabled={!/^https?:\/\/\S+$/i.test(address.trim())} className={SECONDARY}>{t('dlgUse')}</button>
+          <button onClick={() => choose(canonicalModelUrl(address))} disabled={!/^https?:\/\/\S+$/i.test(address.trim())} className={SECONDARY}>{t('dlgUse')}</button>
         </div>
       </Disclosure>
       {second && <button onClick={() => setChoosing(false)} className={`${LINK} self-start`}>{t('cancel')}</button>}
@@ -191,6 +204,13 @@ export default function DialoguePanel({ language }) {
     <section data-testid="dialogue-panel" className="flex flex-col gap-5">
       {!enabled && <p role="note" className="rounded-lg bg-amber-900/40 px-3 py-2 text-xs text-amber-100">{t('dlgOff')}</p>}
       <input ref={fileRef} type="file" accept=".glb,.vrm,model/gltf-binary,model/vrm" onChange={pickModel} className="hidden" />
+      {pickingMine && (
+        <AvatarCreatorModal
+          creator="mine"
+          onExport={(url) => { setPickingMine(false); choose(canonicalModelUrl(url)); }}
+          onClose={() => setPickingMine(false)}
+        />
+      )}
 
       {/* ── Who is on stage ── */}
       <div className="flex flex-col gap-2">
@@ -206,7 +226,7 @@ export default function DialoguePanel({ language }) {
         </div>
 
         {second && !choosing ? (
-          <div className="flex flex-col gap-2 rounded-lg border border-gray-700 p-3" data-testid="character-2">
+          <div className="flex flex-col gap-2 rounded-lg border border-gray-700 p-3" data-testid="character-2" data-model-url={second.modelUrl}>
             <div className="flex items-center gap-2">
               <span aria-hidden className={`h-3 w-3 rounded-full ${TONE[1].dot}`} />
               <span className="text-sm font-semibold text-gray-100">{t('dlgSecondShort')}</span>

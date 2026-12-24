@@ -1,11 +1,14 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
+import AvatarCreatorModal from './AvatarCreatorModal';
 import { useSceneStore } from '../../store/useSceneStore';
 import { useToast } from '../../context/ToastContext';
-import { generateTTS, uploadAudio, uploadModel } from '../../api/sceneApi';
+import { generateTTS, keepCharacter, uploadAudio, uploadModel } from '../../api/sceneApi';
 import { useDialogueEnabled } from '../../hooks/useAppConfig';
 import { defaultVoiceFor, secondVoiceFor, voicesForLanguage } from '../../utils/ttsVoices';
+import { canonicalModelUrl } from '../../utils/modelUrl';
+import { fileTitle, MAX_MODEL_MB, MAX_PICKED_MB, optimizeModel } from '../../utils/optimizeModel';
 import { MAX_LINES, missingLineAudio, withLineAudio } from '../../utils/dialogueDraft';
 
 // The poses that read as part of a conversation; the full list stays with the
@@ -41,6 +44,7 @@ export default function DialoguePanel({ language }) {
     voices, setVoice,
   } = useSceneStore();
   const [uploading, setUploading] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const [making, setMaking] = useState(false);
   const fileRef = useRef(null);
   const blobRef = useRef('');
@@ -58,15 +62,23 @@ export default function DialoguePanel({ language }) {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
+    const tooLarge = (bytes) => addToast(t('lpModelTooLarge', { size: (bytes / 1024 / 1024).toFixed(1), max: MAX_MODEL_MB }), 'error', 8000);
+    if (file.size > MAX_PICKED_MB * 1024 * 1024) { tooLarge(file.size); return; }
     if (blobRef.current) URL.revokeObjectURL(blobRef.current);
-    blobRef.current = URL.createObjectURL(file);
-    setSecond({ modelUrl: blobRef.current });
+    const blobUrl = URL.createObjectURL(file);
+    blobRef.current = blobUrl;
+    setSecond({ modelUrl: blobUrl });
     setUploading(true);
     try {
-      const url = await uploadModel(file);
-      URL.revokeObjectURL(blobRef.current);
-      blobRef.current = '';
-      setSecond({ modelUrl: url });
+      // Compressed and kept like the first character's (LeftPanel's adoptFile).
+      const smaller = await optimizeModel(file);
+      if (smaller.size > MAX_MODEL_MB * 1024 * 1024) { tooLarge(smaller.size); return; }
+      const url = await uploadModel(smaller);
+      keepCharacter({ url, name: fileTitle(file), source: 'upload' }).catch(() => {});
+      // Another character chosen meanwhile, or none: that choice stands.
+      if (useSceneStore.getState().second?.modelUrl === blobUrl) setSecond({ modelUrl: url });
+      URL.revokeObjectURL(blobUrl);
+      if (blobRef.current === blobUrl) blobRef.current = '';
     } catch {
       addToast(t('lpModelUploadFailed'), 'warning', 6000);
     } finally {
@@ -119,6 +131,17 @@ export default function DialoguePanel({ language }) {
             <button onClick={() => setSecond({ modelUrl: sameModel })} disabled={!sameModel} className={SECONDARY}>{t('dlgSameModel')}</button>
             <button onClick={() => setSecond({ modelUrl: defaultModel })} className={SECONDARY}>{t('dlgDefaultModel')}</button>
           </div>
+          <button onClick={() => setChoosing(true)} className={SECONDARY}>
+            <Icon name="avatar" className="h-4 w-4" />
+            {t('mcTitle')}
+          </button>
+          {choosing && (
+            <AvatarCreatorModal
+              creator="mine"
+              onExport={(url) => setSecond({ modelUrl: canonicalModelUrl(url) })}
+              onClose={() => setChoosing(false)}
+            />
+          )}
           <button onClick={() => fileRef.current?.click()} disabled={uploading} className={SECONDARY}>
             <Icon name="upload" className="h-4 w-4" />
             {uploading ? t('uploading') : t('dlgUploadModel')}
@@ -129,7 +152,7 @@ export default function DialoguePanel({ language }) {
             {t('dlgModelUrl')}
             <input
               value={second.modelUrl.startsWith('blob:') ? '' : second.modelUrl}
-              onChange={(e) => setSecond({ modelUrl: e.target.value.trim() })}
+              onChange={(e) => setSecond({ modelUrl: canonicalModelUrl(e.target.value) })}
               className={FIELD}
               inputMode="url"
             />

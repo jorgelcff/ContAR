@@ -1,6 +1,7 @@
 import axios from 'axios';
 import i18n from '../i18n';
 import { getPlayAccess, playAccessFor } from '../utils/playAccess';
+import { withCanonicalModel } from '../utils/modelUrl';
 
 // VITE_API_BASE_URL is the backend's origin (e.g. https://host.example.com),
 // not its full API root — every backend route lives under /api (see
@@ -14,6 +15,7 @@ export const apiBaseUrl = configuredApiBase ? `${configuredApiBase}/api` : '/api
 
 export const api = axios.create({ baseURL: apiBaseUrl });
 export const AUTH_TOKEN_KEY = 'auth:token';
+export const AVATURN_USER_ID_KEY = 'avaturn:userId';
 export const AVATURN_LAST_SESSION_URL_KEY = 'avaturn:lastSessionUrl';
 export const AVATURN_LAST_SESSION_TOKEN_KEY = 'avaturn:lastSessionToken';
 
@@ -118,9 +120,9 @@ export async function playRequest(path, { method = 'GET', body, keepalive = fals
 
 /** Load a scene by ID: through the session's access while there is one. */
 export async function getScene(id) {
-  if (getPlayAccess()) return playRequest(`/scene/${encodeURIComponent(id)}`);
+  if (getPlayAccess()) return withCanonicalModel(await playRequest(`/scene/${encodeURIComponent(id)}`));
   const { data } = await api.get(`/scene/${id}`);
-  return data;
+  return withCanonicalModel(data);
 }
 
 /** Load a story by ID. */
@@ -209,6 +211,23 @@ export async function uploadModel(file) {
     headers: { 'Content-Type': 'multipart/form-data' },
   });
   return data.url;
+}
+
+/** The author's characters: the ones kept and the ones their scenes use. */
+export async function listCharacters() {
+  const { data } = await api.get('/characters');
+  return data.characters;
+}
+
+/** Keep a character: { url, name, source, thumbUrl }. */
+export async function keepCharacter(character) {
+  const { data } = await api.post('/characters', character);
+  return data;
+}
+
+/** Take a character off the list. Scenes that use it do not change. */
+export async function removeCharacter(id) {
+  await api.delete(`/characters/${encodeURIComponent(id)}`);
 }
 
 /** Where a scene's cover lives; the date makes each new picture a new address. */

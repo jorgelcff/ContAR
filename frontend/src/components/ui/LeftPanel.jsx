@@ -9,11 +9,14 @@ import StoryQrModal from './StoryQrModal';
 import MobileStoryScenes from './MobileStoryScenes';
 import { TooltipIcon } from './Tooltip';
 import { useSceneStore } from '../../store/useSceneStore';
-import { listAvaturnAvatars, uploadModel } from '../../api/sceneApi';
+import { keepCharacter, uploadModel } from '../../api/sceneApi';
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../auth/AuthContext';
+import { canonicalModelUrl, isAvaturnUrl } from '../../utils/modelUrl';
+import { fileTitle, MAX_MODEL_MB, MAX_PICKED_MB, optimizeModel } from '../../utils/optimizeModel';
 
-const AVATURN_USER_ID_KEY = 'avaturn:userId';
+// Cloudinary's free plan refuses more than this. Checked after compressing, so
+// a larger file gets a chance to fit.
 
 // The two less-travelled ways in, kept under "more options".
 const AVATAR_CREATORS = [
@@ -52,6 +55,7 @@ const HEADING = 'text-sm font-semibold text-gray-200';
 const chip = (selected) => `rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
   selected ? 'bg-gray-200 text-gray-900' : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
 }`;
+
 
 /** Everything an author can do without: closed until asked for. */
 function More({ label, children }) {
@@ -158,10 +162,6 @@ export default function LeftPanel({
   const [urlInput, setUrlInput] = useState(avatarUrl);
   const [showCreatorModal, setShowCreatorModal]             = useState(false);
   const [selectedCreator, setSelectedCreator]     = useState('avaturn');
-  const [savedAvatars, setSavedAvatars] = useState([]);
-  const [isLoadingAvatars, setIsLoadingAvatars] = useState(false);
-  const [avatarListError, setAvatarListError] = useState('');
-  const [hasLoadedAvatars, setHasLoadedAvatars] = useState(false);
   const [isUploadingGlb, setIsUploadingGlb] = useState(false);
   const localGlbInputRef = useRef(null);
   const localBlobUrlRef = useRef('');
@@ -203,85 +203,57 @@ export default function LeftPanel({
   }, []);
 
   // ── Avatar handlers ────────────────────────────────────────
-  const handleLoad = () => { if (urlInput.trim()) setAvatarUrl(urlInput.trim()); };
-
-  const handleAvaturnExport = (url) => {
-    const bust = url.includes('?') ? `${url}&_t=${Date.now()}` : `${url}?_t=${Date.now()}`;
-    setUrlInput(url);
-    setAvatarUrl(bust);
-    setShowCreatorModal(false);
+  // "Meus personagens" is a convenience: failing to add to it must never get
+  // in the way of the scene.
+  const remember = (url, { name = '', source = '', thumbUrl = '' } = {}) => {
+    if (user && /^https?:/i.test(url)) keepCharacter({ url, name, source, thumbUrl }).catch(() => {});
   };
 
-  const handleLoadSavedAvatars = async () => {
-    const configuredUserId = String(import.meta.env.VITE_AVATURN_USER_ID || '').trim();
-    // Prefer the id linked to the ContAR account — it follows the user across
-    // devices/browsers. Fall back to this browser's local copy, then the
-    // shared dev/test id from env, for anonymous or pre-migration sessions.
-    const avaturnUserId = user?.avaturnUserId || localStorage.getItem(AVATURN_USER_ID_KEY) || configuredUserId || '';
-    if (!avaturnUserId) {
-      setAvatarListError(t('openAvaturnFirst'));
-      setSavedAvatars([]);
-      setHasLoadedAvatars(true);
-      return;
-    }
-    setIsLoadingAvatars(true);
-    setAvatarListError('');
-    try {
-      const data = await listAvaturnAvatars(avaturnUserId);
-      setSavedAvatars((data?.avatars || []).filter((a) => a?.url || a?.modelUrl || a?.glbUrl));
-    } catch (err) {
-      setAvatarListError(err?.response?.data?.error || t('avatarListError'));
-      setSavedAvatars([]);
-    } finally {
-      setHasLoadedAvatars(true);
-      setIsLoadingAvatars(false);
-    }
-  };
-
-  const handleSelectSavedAvatar = (e) => {
-    const url = e.target.value;
+  const handleLoad = () => {
+    const url = canonicalModelUrl(urlInput);
     if (!url) return;
     setUrlInput(url);
     setAvatarUrl(url);
+    remember(url, { source: 'link' });
   };
 
-  const handlePickLocalGlb = () => localGlbInputRef.current?.click();
-
-  const handleLocalGlbChange = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  /**
+   * Shows a file at once, compresses it, uploads it, and swaps in the address
+   * that lasts. One path for every file: CharacterStudio's import used to stop
+   * at the blob address, which is gone when the page is.
+   *
+   * `shown` is an address already on stage that works by itself: then the copy
+   * is made in the background, and a failure is not worth a message.
+   */
+  const adoptFile = async (file, meta, shown = '') => {
     // Prevent a second upload while one is already in flight
     if (isUploadingGlb) return;
-    const lower = file.name.toLowerCase();
-    const valid = lower.endsWith('.glb') || lower.endsWith('.vrm')
-      || file.type === 'model/gltf-binary' || file.type === 'model/vrm'
-      || file.type === 'application/octet-stream';
-    if (!valid) { e.target.value = ''; return; }
-    e.target.value = '';
+    const tooLarge = (bytes) => addToast(t('lpModelTooLarge', { size: (bytes / 1024 / 1024).toFixed(1), max: MAX_MODEL_MB }), 'error', 8000);
+    if (file.size > MAX_PICKED_MB * 1024 * 1024) { if (!shown) tooLarge(file.size); return; }
 
-    // Validate size before uploading (Cloudinary free plan: 10 MB)
-    const MAX_MODEL_MB = 10;
-    if (file.size > MAX_MODEL_MB * 1024 * 1024) {
-      const sizeMB = (file.size / 1024 / 1024).toFixed(1);
-      addToast(t('lpModelTooLarge', { size: sizeMB, max: MAX_MODEL_MB }), 'error', 8000);
-      return;
+    if (localBlobUrlRef.current) URL.revokeObjectURL(localBlobUrlRef.current);
+    localBlobUrlRef.current = shown ? '' : URL.createObjectURL(file);
+    const blobUrl = localBlobUrlRef.current;
+    if (!shown) {
+      setUrlInput(blobUrl);
+      setAvatarUrl(blobUrl);
     }
 
-    // Preview immediately with blob URL
-    if (localBlobUrlRef.current) URL.revokeObjectURL(localBlobUrlRef.current);
-    const blobUrl = URL.createObjectURL(file);
-    localBlobUrlRef.current = blobUrl;
-    setUrlInput(blobUrl);
-    setAvatarUrl(blobUrl);
-
-    // Upload to server so URL persists across sessions
     setIsUploadingGlb(true);
+    let size = file.size;
     try {
-      const serverUrl = await uploadModel(file);
-      URL.revokeObjectURL(blobUrl);
-      localBlobUrlRef.current = '';
-      setUrlInput(serverUrl);
-      setAvatarUrl(serverUrl);
+      const smaller = await optimizeModel(file);
+      size = smaller.size;
+      if (size > MAX_MODEL_MB * 1024 * 1024) { if (shown) remember(shown, meta); else tooLarge(size); return; }
+      const serverUrl = await uploadModel(smaller);
+      remember(serverUrl, meta);
+      // Another character may have been chosen meanwhile; that choice stands.
+      if (useSceneStore.getState().avatarUrl === (shown || blobUrl)) {
+        setUrlInput(serverUrl);
+        setAvatarUrl(serverUrl);
+      }
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+      if (localBlobUrlRef.current === blobUrl) localBlobUrlRef.current = '';
       // Warn if the returned URL is localhost (backend BACKEND_URL env var not configured)
       if (/localhost|127\.0\.0\.1/.test(serverUrl)) {
         addToast('Avatar salvo localmente. Configure BACKEND_URL no servidor para persistência em produção.', 'warning', 8000);
@@ -290,8 +262,10 @@ export default function LeftPanel({
       }
     } catch (err) {
       const status = err?.response?.status;
-      if (status === 413) {
-        addToast(t('lpModelTooLarge', { size: (file.size / 1024 / 1024).toFixed(1), max: MAX_MODEL_MB }), 'error', 8000);
+      if (shown) {
+        remember(shown, meta);
+      } else if (status === 413) {
+        tooLarge(size);
       } else if (status === 401 || status === 403) {
         addToast(t('lpModelUploadAuth'), 'error', 6000);
       } else if (status === 429) {
@@ -302,6 +276,48 @@ export default function LeftPanel({
     } finally {
       setIsUploadingGlb(false);
     }
+  };
+
+  const handleCharacterPicked = (url, meta = {}) => {
+    setShowCreatorModal(false);
+    if (meta.file) {
+      URL.revokeObjectURL(url);
+      adoptFile(meta.file, { source: meta.source, name: fileTitle(meta.file) });
+      return;
+    }
+    if (!meta.exported || !isAvaturnUrl(url)) {
+      const address = canonicalModelUrl(url);
+      setUrlInput(address);
+      setAvatarUrl(address);
+      remember(address, meta);
+      return;
+    }
+    // Fresh out of Avaturn, which can answer an edit with the address it gave
+    // before: the stamp keeps the browser from showing the old look. Nobody
+    // else needs it, and it made every pick a new download (utils/modelUrl.js).
+    const stamped = `${url}${url.includes('?') ? '&' : '?'}_t=${Date.now()}`;
+    setUrlInput(url);
+    setAvatarUrl(stamped);
+    // Then a compressed copy of our own takes its place. Visitors download the
+    // small one, and the story does not depend on another service staying up.
+    if (!user) return;
+    fetch(stamped)
+      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.blob(); })
+      .then((blob) => adoptFile(new File([blob], 'avaturn.glb', { type: 'model/gltf-binary' }), { source: 'avaturn' }, stamped))
+      .catch(() => remember(stamped, meta));
+  };
+
+  const handlePickLocalGlb = () => localGlbInputRef.current?.click();
+
+  const handleLocalGlbChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const lower = file.name.toLowerCase();
+    const valid = lower.endsWith('.glb') || lower.endsWith('.vrm')
+      || file.type === 'model/gltf-binary' || file.type === 'model/vrm'
+      || file.type === 'application/octet-stream';
+    e.target.value = '';
+    if (valid) await adoptFile(file, { source: 'upload', name: fileTitle(file) });
   };
 
   const [vrmaRecents, setVrmaRecents] = useState(() => {
@@ -437,9 +453,7 @@ export default function LeftPanel({
               </button>
               <div className="grid grid-cols-2 gap-2">
                 <button onClick={() => openCreator('gallery')} className={SECONDARY}>{t('lpGallery')}</button>
-                <button onClick={handleLoadSavedAvatars} disabled={isLoadingAvatars || showCreatorModal} className={SECONDARY}>
-                  {isLoadingAvatars ? t('loadingAvatars') : t('lpMyAvatars')}
-                </button>
+                <button onClick={() => openCreator('mine')} className={SECONDARY}>{t('mcTitle')}</button>
               </div>
               <button onClick={handlePickLocalGlb} disabled={isUploadingGlb} title="GLB / VRM" className={SECONDARY}>
                 <Icon name="upload" className="h-4 w-4" />
@@ -449,27 +463,11 @@ export default function LeftPanel({
 
             <input ref={localGlbInputRef} type="file" accept=".glb,.vrm,model/gltf-binary,model/vrm" onChange={handleLocalGlbChange} className="hidden" />
 
-            {savedAvatars.length > 0 && (
-              <select onChange={handleSelectSavedAvatar} defaultValue=""
-                className={FIELD}>
-                <option value="" disabled>{t('chooseAvatar')}</option>
-                {savedAvatars.map((a) => {
-                  const url = a?.url || a?.modelUrl || a?.glbUrl || '';
-                  const id = a?.id || a?.avatarId || 'avatar';
-                  return <option key={id} value={url}>{id}</option>;
-                })}
-              </select>
-            )}
-            {hasLoadedAvatars && !isLoadingAvatars && !avatarListError && savedAvatars.length === 0 && (
-              <p className="text-xs text-gray-400">{t('noSavedAvatars')}</p>
-            )}
-            {avatarListError && <p className="text-xs text-red-400">{avatarListError}</p>}
-
             {/* Opens in a full-screen modal (Avaturn's SDK needs a sizable container) */}
             {showCreatorModal && (
               <AvatarCreatorModal
                 creator={selectedCreator}
-                onExport={handleAvaturnExport}
+                onExport={handleCharacterPicked}
                 onClose={() => setShowCreatorModal(false)}
               />
             )}

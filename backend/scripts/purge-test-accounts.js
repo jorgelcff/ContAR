@@ -20,6 +20,7 @@ const mongoose = require('mongoose');
 const User = require('../models/User');
 const Scene = require('../models/Scene');
 const Story = require('../models/Story');
+const Character = require('../models/Character');
 
 const confirmed = process.argv.includes('--confirm');
 
@@ -86,6 +87,7 @@ function describeTarget(uri) {
   // Content first: an account removed before its rows would leave them
   // ownerless and no longer selectable by this script.
   const sceneResult = await Scene.deleteMany({ ownerId: { $in: doomedIds } });
+  await Character.deleteMany({ ownerId: { $in: doomedIds } });
   const storyResult = await Story.deleteMany({ ownerId: { $in: doomedIds } });
   const userResult = await User.deleteMany({ _id: { $in: doomedIds } });
 

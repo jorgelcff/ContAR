@@ -39,7 +39,9 @@ export default function CharacterStudioEmbed({ onExport, onClose, fullHeight = f
     const file = e.target.files?.[0];
     if (!file) return;
     const blobUrl = URL.createObjectURL(file);
-    onExport(blobUrl);
+    // The file goes along: a blob address dies with the page, so whoever gets it
+    // has to be able to upload it.
+    onExport(blobUrl, { file });
     e.target.value = '';
   };
 

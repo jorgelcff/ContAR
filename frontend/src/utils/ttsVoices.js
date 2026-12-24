@@ -155,6 +155,17 @@ export function defaultVoiceFor(language) {
   return voicesForLanguage(language)[0]?.id || TTS_VOICES[0].id;
 }
 
+/**
+ * The voice a dialogue's second character starts with: one of the other gender
+ * from the first one's, so two characters do not sound like one by default.
+ */
+export function secondVoiceFor(language, firstVoice) {
+  const list = voicesForLanguage(language);
+  const first = list.find((v) => v.id === firstVoice) || list[0];
+  const other = list.find((v) => v.gender !== first?.gender) || list.find((v) => v.id !== first?.id);
+  return other?.id || defaultVoiceFor(language);
+}
+
 /** Whether an id is one we offer; the picker should never hold anything else. */
 export function isKnownVoice(id) {
   return TTS_VOICES.some((v) => v.id === id);

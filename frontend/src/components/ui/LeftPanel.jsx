@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import AvatarCreatorModal from './AvatarCreatorModal';
 import TransformControls from './TransformControls';
 import AudioPanel from './AudioPanel';
+import DialoguePanel from './DialoguePanel';
 import Icon from './Icon';
 import StoryQrModal from './StoryQrModal';
 import MobileStoryScenes from './MobileStoryScenes';
@@ -141,6 +142,8 @@ export default function LeftPanel({
       narrativeAudioUrl: '',
       transform: DEFAULT_TRANSFORM,
       timelineBlocks: [],
+      dialogueLines: [],
+      ...(hasStory ? {} : { second: null, voices: [{}, {}] }),
     });
   };
 
@@ -896,6 +899,8 @@ export default function LeftPanel({
                   ))}
                 </div>
               </div>
+
+              <DialoguePanel language={editingLanguage} />
           </>
         )}
 

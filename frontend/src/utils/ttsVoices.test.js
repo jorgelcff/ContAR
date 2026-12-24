@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { TTS_VOICES, voicesForLanguage, defaultVoiceFor, isKnownVoice } from './ttsVoices';
+import { TTS_VOICES, voicesForLanguage, defaultVoiceFor, isKnownVoice, secondVoiceFor } from './ttsVoices';
 
 /** The shape the backend validates against before calling Azure. */
 const VOICE_ID_RE = /^[a-z]{2,3}(-[A-Za-z]{2,8})+-[A-Za-z0-9]+Neural$/;
@@ -64,5 +64,18 @@ describe('isKnownVoice', () => {
     expect(isKnownVoice('pt-BR-FranciscaNeural')).toBe(true);
     expect(isKnownVoice('pt-BR-NobodyNeural')).toBe(false);
     expect(isKnownVoice('')).toBe(false);
+  });
+});
+
+describe('the voice a dialogue’s second character starts with', () => {
+  it('is of the other gender from the first one’s, in the same language', () => {
+    for (const language of ['pt', 'en', 'es', 'fr']) {
+      const first = defaultVoiceFor(language);
+      const second = secondVoiceFor(language, first);
+      const byId = (id) => TTS_VOICES.find((v) => v.id === id);
+      expect(second).not.toBe(first);
+      expect(byId(second).gender).not.toBe(byId(first).gender);
+      expect(voicesForLanguage(language).some((v) => v.id === second)).toBe(true);
+    }
   });
 });

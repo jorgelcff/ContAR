@@ -1316,6 +1316,12 @@ const en = {
   qKindTapInfo: "The narrator asks, and the viewer taps the character to go on.",
   qKindChoiceInfo: "{{min}} to {{max}} cards with a picture and words; each can lead to a different scene.",
   qKindYesNoInfo: "Two cards, Yes and No; each one leads where you choose.",
+  qPictureSlot: "Picture",
+  qPictureChoose: "Choose the picture for option {{number}}",
+  qPictureChange: "Change the picture for option {{number}}",
+  qPictureTitle: "Picture for option {{number}}",
+  qPictureBack: "Back to the options",
+  qYesNoPicturesHint: "Yes and No come with ARASAAC’s pictures; tap one to change it.",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2619,6 +2625,12 @@ const pt = {
   qKindTapInfo: "O narrador pede, e quem assiste toca no personagem para seguir.",
   qKindChoiceInfo: "De {{min}} a {{max}} cartões com figura e palavras; cada um pode levar a uma cena diferente.",
   qKindYesNoInfo: "Dois cartões, Sim e Não; cada um leva aonde você escolher.",
+  qPictureSlot: "Figura",
+  qPictureChoose: "Escolher a figura da opção {{number}}",
+  qPictureChange: "Trocar a figura da opção {{number}}",
+  qPictureTitle: "Figura da opção {{number}}",
+  qPictureBack: "Voltar às opções",
+  qYesNoPicturesHint: "Sim e Não já vêm com as figuras do ARASAAC; toque numa para trocar.",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -3818,6 +3830,12 @@ const es = {
   qKindTapInfo: "El narrador lo pide y quien mira toca al personaje para seguir.",
   qKindChoiceInfo: "De {{min}} a {{max}} tarjetas con imagen y palabras; cada una puede llevar a otra escena.",
   qKindYesNoInfo: "Dos tarjetas, Sí y No; cada una lleva adonde elijas.",
+  qPictureSlot: "Imagen",
+  qPictureChoose: "Elegir la imagen de la opción {{number}}",
+  qPictureChange: "Cambiar la imagen de la opción {{number}}",
+  qPictureTitle: "Imagen de la opción {{number}}",
+  qPictureBack: "Volver a las opciones",
+  qYesNoPicturesHint: "Sí y No ya traen las imágenes de ARASAAC; toca una para cambiarla.",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -5017,6 +5035,12 @@ const fr = {
   qKindTapInfo: "Le narrateur le demande, et le spectateur touche le personnage pour continuer.",
   qKindChoiceInfo: "De {{min}} à {{max}} cartes avec image et mots ; chacune peut mener à une autre scène.",
   qKindYesNoInfo: "Deux cartes, Oui et Non ; chacune mène où vous voulez.",
+  qPictureSlot: "Image",
+  qPictureChoose: "Choisir l’image de l’option {{number}}",
+  qPictureChange: "Changer l’image de l’option {{number}}",
+  qPictureTitle: "Image de l’option {{number}}",
+  qPictureBack: "Retour aux options",
+  qYesNoPicturesHint: "Oui et Non ont déjà les images d’ARASAAC ; touchez-en une pour la changer.",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

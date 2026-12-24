@@ -11,12 +11,12 @@ const field = 'w-full rounded-md border border-gray-600 bg-gray-900 px-2 py-1.5 
  * (docs/historias-interativas.md, 2.2). ARASAAC's licence and credit are the
  * server's to fill in; an author's own are the author's to say.
  */
-export default function PictogramPicker({ value, onChange, language, suggestion = '' }) {
+export default function PictogramPicker({ value, onChange, language, suggestion = '', autoSearch = false, onPicked }) {
   const { t } = useTranslation();
   const id = useId();
   const [config, setConfig] = useState(null);
   const [mode, setMode] = useState('');
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(autoSearch ? suggestion : '');
   const [results, setResults] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -29,6 +29,17 @@ export default function PictogramPicker({ value, onChange, language, suggestion 
   const arasaac = Boolean(config?.arasaac);
   const shown = mode || (arasaac ? 'arasaac' : 'upload');
 
+  // Opened for one card, the search for its words is the likely first step:
+  // done already, so picking is one tap.
+  // (No "done once" flag: StrictMode runs this twice, and the cancelled first
+  // run would leave the second with nothing to show.)
+  useEffect(() => {
+    if (!autoSearch || !arasaac || !suggestion.trim()) return undefined;
+    let live = true;
+    searchPictograms(suggestion.trim(), language).then((r) => { if (live) setResults(r); }).catch(() => {});
+    return () => { live = false; };
+  }, [autoSearch, arasaac, suggestion, language]);
+
   const run = async (work) => {
     setBusy(true);
     setError('');
@@ -40,7 +51,7 @@ export default function PictogramPicker({ value, onChange, language, suggestion 
     if (!q) return;
     run(async () => setResults(await searchPictograms(q, language)));
   };
-  const pickArasaac = (ref) => run(async () => { onChange(await importArasaacPictogram(ref)); setResults(null); });
+  const pickArasaac = (ref) => run(async () => { onChange(await importArasaacPictogram(ref)); setResults(null); onPicked?.(); });
   const upload = (file) => {
     if (!file) return;
     if (file.size > 1024 * 1024) { setError(t('pictogramTooBig')); return; }

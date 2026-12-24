@@ -6,8 +6,20 @@ const { API_BASE } = require('./config');
 // with the story.
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a1b20000000049454e44ae426082', 'hex');
 
+// ARASAAC is a third party: its search and the server's copy of a pictogram
+// are answered here, so the run never leaves the machine.
+async function offlineArasaac(page) {
+  await page.route('**/api/pictograms/search**', (route) => route.fulfill({ json: { results: [] } }));
+  await page.route('**/api/media/pictogram/arasaac', async (route) => {
+    const { ref } = route.request().postDataJSON();
+    await route.fulfill({ json: { source: 'arasaac', ref, url: `https://pictos.e2e.test/${ref}.png`, license: 'CC BY-NC-SA 4.0', credit: 'ARASAAC' } });
+  });
+  await page.route('https://pictos.e2e.test/**', (route) => route.fulfill({ contentType: 'image/png', body: PNG }));
+}
+
 test.describe('Making a question in the editor', () => {
   async function openStory(page, request) {
+    await offlineArasaac(page);
     const user = await registerUser(request);
     const auth = { Authorization: `Bearer ${user.token}` };
     const ids = [];
@@ -50,10 +62,15 @@ test.describe('Making a question in the editor', () => {
     for (const [k, [text, goes]] of [['Praia', '2. Praia'], ['Parque', '3. Parque']].entries()) {
       const option = options.nth(k);
       await option.getByLabel('As palavras do cartão').fill(text);
-      await option.getByRole('button', { name: 'Figura minha' }).click();
-      await option.locator('input[type="file"]').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: PNG });
-      await expect(option.locator('img').first()).toBeVisible();
-      await option.getByLabel('Licença (por exemplo “minha”, CC BY)').fill('minha');
+      // The picture is chosen in a step of its own, and the list comes back after.
+      await option.getByRole('button', { name: `Escolher a figura da opção ${k + 1}` }).click();
+      await expect(dialog.getByRole('heading', { name: `Figura da opção ${k + 1}` })).toBeVisible();
+      await dialog.getByRole('button', { name: 'Figura minha' }).click();
+      await dialog.locator('input[type="file"]').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: PNG });
+      await dialog.getByLabel('Licença (por exemplo “minha”, CC BY)').fill('minha');
+      if (process.env.SHOTS && k === 0) await page.screenshot({ path: `${process.env.SHOTS}/step.png` });
+      await dialog.getByRole('button', { name: 'Voltar às opções' }).click();
+      await expect(option.getByRole('button', { name: `Trocar a figura da opção ${k + 1}` }).locator('img')).toBeVisible();
       await option.getByLabel('Esta resposta vai para').selectOption({ label: goes });
     }
     await expect(dialog.getByText('Toda opção precisa de uma figura.')).toBeHidden();
@@ -83,6 +100,35 @@ test.describe('Making a question in the editor', () => {
     ]);
     // A scene that just goes on sends nothing.
     expect(beach.interaction?.kind ?? 'none').toBe('none');
+  });
+
+  test('yes or no comes with its pictures: the author only says where each answer leads', async ({ page, request }) => {
+    test.setTimeout(90_000);
+    const { storyId, auth } = await openStory(page, request);
+    await page.locator('[data-question-button]').first().click();
+    const dialog = page.getByRole('dialog', { name: 'No fim desta cena' });
+    await dialog.getByLabel('Sim ou não').check();
+    await dialog.getByLabel('A pergunta, dita depois da narração').fill('Vamos à praia?');
+    const options = dialog.locator('ol > li');
+    for (const k of [0, 1]) await expect(options.nth(k).getByRole('button', { name: `Trocar a figura da opção ${k + 1}` }).locator('img')).toBeVisible();
+    await expect(dialog.getByText('Toda opção precisa de uma figura.')).toBeHidden();
+    await options.nth(0).getByLabel('Esta resposta vai para').selectOption({ label: '2. Praia' });
+    await options.nth(1).getByLabel('Esta resposta vai para').selectOption({ label: '3. Parque' });
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/yesno.png` });
+    await dialog.getByRole('button', { name: 'Pronto' }).click();
+    await expect(page.locator('[data-question-button]').first()).toHaveText('Pergunta: sim ou não');
+
+    await page.locator('[data-tour="tab-historia"]').click();
+    await page.getByRole('button', { name: /atualizar história|salvar história/i }).click();
+    await expect.poll(async () => {
+      const saved = await (await request.get(`${API_BASE}/api/story/${storyId}`, { headers: auth })).json();
+      return saved.flow;
+    }, { timeout: 20000 }).toBe('branching');
+    const saved = await (await request.get(`${API_BASE}/api/story/${storyId}`, { headers: auth })).json();
+    expect(saved.scenes[0].interaction.options.map((o) => [o.label.pt.text, o.pictogram.source, o.pictogram.ref])).toEqual([
+      ['Sim', 'arasaac', '5584'],
+      ['Não', 'arasaac', '5526'],
+    ]);
   });
 
   test('closing the dialog without "Done" leaves the scene as it was', async ({ page, request }) => {

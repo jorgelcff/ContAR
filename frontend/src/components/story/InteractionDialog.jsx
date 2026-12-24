@@ -5,7 +5,8 @@ import PictogramPicker from './PictogramPicker';
 import { useSceneStore } from '../../store/useSceneStore';
 import { RULES } from '../../utils/interactionRules';
 import { END, toNodes, unevenBranches, validate } from '../../utils/storyGraph';
-import { LANGUAGES, blankOption, changeKind, forSave, sceneName, setWords } from '../../utils/interactionDraft';
+import { LANGUAGES, YES_NO_PICTOGRAMS, blankOption, changeKind, forSave, sceneName, setWords } from '../../utils/interactionDraft';
+import { getPictogramConfig, importArasaacPictogram } from '../../api/sceneApi';
 import { baseLanguage } from '../../utils/narration';
 
 const field = 'w-full rounded-md border border-gray-600 bg-gray-900 px-2 py-1.5 text-sm text-white placeholder-gray-400 focus:border-cyan-500 focus:outline-none';
@@ -26,6 +27,10 @@ export default function InteractionDialog({ index, onClose }) {
   const [draft, setDraft] = useState(() => entry?.interaction || { kind: 'none', next: '' });
   const own = baseLanguage(i18n.language);
   const [lang, setLang] = useState(LANGUAGES.includes(own) ? own : 'pt');
+  // The option whose picture is being chosen, in a step of its own inside the
+  // dialog: the search, the results and a licence no longer pile up in the list.
+  const [picking, setPicking] = useState('');
+  const [filling, setFilling] = useState(false);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -43,6 +48,30 @@ export default function InteractionDialog({ index, onClose }) {
   const options = draft.options || [];
 
   const setOption = (k, change) => setDraft((d) => ({ ...d, options: d.options.map((o, i) => (i === k ? { ...o, ...change } : o)) }));
+  const pickedAt = options.findIndex((o) => o.optionId === picking);
+  const pickedOption = pickedAt >= 0 ? options[pickedAt] : null;
+
+  // Yes or no comes with ARASAAC's tick and cross, so the author only says
+  // where each answer leads. Only a card still without a picture gets one, and
+  // only while the question is still yes or no when the copy arrives.
+  const fillYesNo = async (next) => {
+    const empty = next.options.map((o, i) => [o.optionId, YES_NO_PICTOGRAMS[i]]).filter(([id], i) => id && !next.options[i].pictogram?.url);
+    if (!empty.length || !(await getPictogramConfig())?.arasaac) return;
+    setFilling(true);
+    await Promise.allSettled(empty.map(async ([optionId, ref]) => {
+      const pictogram = await importArasaacPictogram(ref);
+      setDraft((d) => (d.kind !== 'yesno' ? d : {
+        ...d,
+        options: d.options.map((o) => (o.optionId === optionId && !o.pictogram?.url ? { ...o, pictogram } : o)),
+      }));
+    }));
+    setFilling(false);
+  };
+  const pickKind = (k) => {
+    const next = changeKind(draft, k);
+    setDraft(next);
+    if (k === 'yesno') fillYesNo(next);
+  };
   const done = () => {
     updateStoryScene(index, 'interaction', forSave(draft));
     onClose();
@@ -84,6 +113,19 @@ export default function InteractionDialog({ index, onClose }) {
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 py-4">
+        {pickedOption ? (
+          <section aria-labelledby="picture-title" className="flex flex-col gap-3">
+            <div>
+              <h3 id="picture-title" className="text-sm font-semibold text-white">{t('qPictureTitle', { number: pickedAt + 1 })}</h3>
+              {pickedOption.label?.[lang]?.text && <p className="text-sm text-gray-400">“{pickedOption.label[lang].text}”</p>}
+            </div>
+            <PictogramPicker
+              autoSearch value={pickedOption.pictogram} language={lang} suggestion={pickedOption.label?.[lang]?.text || ''}
+              onChange={(pictogram) => setOption(pickedAt, { pictogram })}
+              onPicked={() => setPicking('')}
+            />
+          </section>
+        ) : (<>
         <fieldset className="flex flex-col gap-1.5">
           <legend className="mb-1 text-sm font-semibold">{t('qKind')}</legend>
           <div className="grid grid-cols-1 gap-1.5 min-[360px]:grid-cols-2">
@@ -94,7 +136,7 @@ export default function InteractionDialog({ index, onClose }) {
                 <input
                   type="radio" name="question-kind" className="mt-0.5 shrink-0"
                   aria-labelledby={`kind-${k}`} aria-describedby={`kind-${k}-info`}
-                  checked={kind === k} onChange={() => setDraft((d) => changeKind(d, k))}
+                  checked={kind === k} onChange={() => pickKind(k)}
                 />
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span id={`kind-${k}`} className="text-sm font-medium text-white">{t(KIND_LABEL[k])}</span>
@@ -133,32 +175,41 @@ export default function InteractionDialog({ index, onClose }) {
         {!choosing && target(draft.next, (next) => setDraft((d) => ({ ...d, next })), t(kind === 'tap' ? 'qAfterTap' : 'qAfterScene'))}
 
         {choosing && (
-          <ol className="flex flex-col gap-3">
+          <ol className="flex flex-col gap-2">
+            {/* One card per row, as the child will see it: picture, words, and where it leads. */}
             {options.map((option, k) => (
-              <li key={option.optionId} className="flex flex-col gap-2 rounded-lg border border-gray-700 p-3">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold">{t('choiceOption', { number: k + 1 })}</span>
-                  {kind === 'choice' && options.length > RULES.minOptions && (
-                    <button type="button" className="ml-auto text-xs text-gray-400 underline"
-                      onClick={() => setDraft((d) => ({ ...d, options: d.options.filter((_, i) => i !== k), defaultOption: d.defaultOption === option.optionId ? '' : d.defaultOption }))}>
-                      {t('qRemoveOption')}
-                    </button>
-                  )}
+              <li key={option.optionId} className="flex gap-3 rounded-lg border border-gray-700 p-2.5">
+                <button
+                  type="button" onClick={() => setPicking(option.optionId)}
+                  aria-label={t(option.pictogram?.url ? 'qPictureChange' : 'qPictureChoose', { number: k + 1 })}
+                  className={`grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-md ${option.pictogram?.url ? 'bg-white p-1' : 'border border-dashed border-gray-500 text-gray-400 hover:border-cyan-500 hover:text-cyan-300'}`}
+                >
+                  {option.pictogram?.url
+                    ? <img src={option.pictogram.url} alt="" className="h-full w-full object-contain" />
+                    : <span className="flex flex-col items-center gap-1 text-xs"><Icon name="plus" className="h-5 w-5" />{t(filling && kind === 'yesno' ? 'pictogramWorking' : 'qPictureSlot')}</span>}
+                </button>
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold text-gray-300">{t('choiceOption', { number: k + 1 })}</span>
+                    {kind === 'choice' && options.length > RULES.minOptions && (
+                      <button type="button" className="ml-auto text-xs text-gray-400 underline"
+                        onClick={() => setDraft((d) => ({ ...d, options: d.options.filter((_, i) => i !== k), defaultOption: d.defaultOption === option.optionId ? '' : d.defaultOption }))}>
+                        {t('qRemoveOption')}
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    className={field} maxLength={RULES.maxLabel} lang={lang} placeholder={t('qOptionLabel')} aria-label={t('qOptionLabel')}
+                    value={option.label?.[lang]?.text || ''}
+                    onChange={(e) => setOption(k, { label: setWords(option.label, lang, e.target.value) })}
+                  />
+                  {target(option.next, (next) => setOption(k, { next }), t('qOptionGoes'))}
                 </div>
-                <input
-                  className={field} maxLength={RULES.maxLabel} lang={lang} placeholder={t('qOptionLabel')} aria-label={t('qOptionLabel')}
-                  value={option.label?.[lang]?.text || ''}
-                  onChange={(e) => setOption(k, { label: setWords(option.label, lang, e.target.value) })}
-                />
-                <PictogramPicker
-                  value={option.pictogram} language={lang} suggestion={option.label?.[lang]?.text || ''}
-                  onChange={(pictogram) => setOption(k, { pictogram })}
-                />
-                {target(option.next, (next) => setOption(k, { next }), t('qOptionGoes'))}
               </li>
             ))}
           </ol>
         )}
+        {kind === 'yesno' && (filling || options.some((o) => o.pictogram?.source === 'arasaac')) && <p className="text-xs text-gray-400">{t('qYesNoPicturesHint')}</p>}
         {kind === 'choice' && options.length < RULES.maxOptions && (
           <button type="button" onClick={() => setDraft((d) => ({ ...d, options: [...d.options, blankOption()] }))}
             className="self-start rounded-md border border-dashed border-gray-600 px-3 py-1.5 text-sm text-gray-200 hover:border-cyan-500">
@@ -188,11 +239,16 @@ export default function InteractionDialog({ index, onClose }) {
             {problems.map((p) => <li key={p.code}>{t(`graph_${p.code}`)}</li>)}
           </ul>
         )}
+        </>)}
       </div>
 
       <div className="flex shrink-0 justify-end gap-2 border-t border-gray-800 px-5 py-3">
-        <button type="button" onClick={onClose} className="rounded-md border border-gray-600 px-4 py-2 text-sm">{t('cancel')}</button>
-        <button type="button" onClick={done} className="rounded-md bg-cyan-700 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-600">{t('qDone')}</button>
+        {pickedOption ? (
+          <button type="button" onClick={() => setPicking('')} className="rounded-md bg-cyan-700 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-600">{t('qPictureBack')}</button>
+        ) : (<>
+          <button type="button" onClick={onClose} className="rounded-md border border-gray-600 px-4 py-2 text-sm">{t('cancel')}</button>
+          <button type="button" onClick={done} className="rounded-md bg-cyan-700 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-600">{t('qDone')}</button>
+        </>)}
       </div>
     </dialog>
   );

@@ -32,6 +32,14 @@ const YES_NO = {
   yes: { pt: 'Sim', en: 'Yes', es: 'Sí', fr: 'Oui' },
   no: { pt: 'Não', en: 'No', es: 'No', fr: 'Non' },
 };
+/**
+ * ARASAAC's own "yes" (a green tick) and "no" (a red cross), the first answer
+ * its search gives for sim/não, yes/no, sí/no and oui/non (checked on
+ * 2026-12-23). The same picture in every language, so yes or no needs no
+ * search: the author only says where each answer leads.
+ */
+export const YES_NO_PICTOGRAMS = ['5584', '5526'];
+
 const labelOf = (words) => Object.fromEntries(LANGUAGES.map((l) => [l, { text: words[l], audioUrl: '' }]));
 
 export const blankOption = (label = {}) => ({ optionId: freshNodeId(), label, pictogram: null, next: '' });

@@ -3,6 +3,7 @@ import usePlayback from '../../hooks/usePlayback';
 import { useElementVoice } from '../../hooks/narrationVoice';
 import { useCalm, useViewerPrefs } from '../../store/useViewerPrefs';
 import { calmPreset, captionMode } from '../../utils/viewerPrefs';
+import ViewerError from '../../components/ui/ViewerError';
 import PlayerSettings from '../../components/player/PlayerSettings';
 import PlayerPrompt from '../../components/player/PlayerPrompt';
 import SceneSteps from '../../components/player/SceneSteps';
@@ -210,7 +211,10 @@ export function createAvatarGLTFLoader() {
 // nothing to wait for leave it at its default.
 export function useARStory(storyId, { ready = true, language = '' } = {}) {
   const { voice, audioRef, analyserRef, connect } = useElementVoice();
-  const playback = usePlayback(storyId, { voice, isReady: () => ready, language });
+  // The next scene's characters come down while this one plays: they used to be
+  // asked for only on arrival, and the visitor watched an empty camera again.
+  // Not before this scene is ready, so the two do not share a slow network.
+  const playback = usePlayback(storyId, { voice, isReady: () => ready, language, preloadAvatar: ready });
   return {
     ...playback,
     audioRef,
@@ -312,7 +316,7 @@ export function secondBesideCentre(firstRaw, secondRaw, scale = 1) {
  * when it empties the group to change the first character.
  */
 export class ARDialogue {
-  constructor({ modelRoot, loader, onSettled }) {
+  constructor({ modelRoot, loader, onSettled, onProgress }) {
     this.root = modelRoot;
     this.first = null;
     this.secondRaw = null;
@@ -321,6 +325,7 @@ export class ARDialogue {
       parent: modelRoot,
       loader,
       onSettled,
+      onProgress,
       place: (model) => placeSecondInAR(model, this.primary(), this.first, this.secondRaw),
     });
   }
@@ -340,6 +345,9 @@ export class ARDialogue {
 
   /** The first character has (re)arrived: stand the second beside it again. */
   primaryArrived() { this.stage.replace(); }
+
+  /** Before asking for the same second character again. */
+  forgetSecond() { this.stage.forget(); }
 
   setMotion(motion) { this.stage.setMotion(motion); }
 
@@ -366,8 +374,52 @@ function languageName(lang) {
 
 // `container`: where the settings panel goes — see PlayerSettings.
 // `bare`: the site's bar is hidden (AR running), so the controls go to the top.
-export function StoryOverlay({ story, storyId, compact = false, bare = false, barRef, onStart, container }) {
+/**
+ * What a wait looks like in quick AR: words, a bar that only moves forward,
+ * and a way out when it failed. Nothing spins or blinks: predictability comes
+ * first here, and a bar standing still says the truth about a slow network.
+ */
+export function LoadNotice({ load, className = '' }) {
   const { t } = useTranslation();
+  const { failed, slow, percent, onRetry } = load;
+  return (
+    <div role="status" data-testid="ar-load" className={`flex flex-col items-center gap-2 text-center text-sm text-gray-100 ${className}`}>
+      {failed ? (
+        <>
+          <p className="font-semibold">{t('arCharFailed')}</p>
+          <button onClick={onRetry} className="min-h-11 rounded-xl border border-gray-400 px-5 font-semibold text-white">
+            {t('viewerTryAgain')}
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="font-semibold">
+            {t('arLoadingChar')}
+            {/* Shown, not read out: a screen reader would say every step. */}
+            {percent !== null && <span aria-hidden="true" className="tabular-nums"> {percent}%</span>}
+          </p>
+          {percent !== null && (
+            <div aria-hidden="true" className="h-1.5 w-48 max-w-full overflow-hidden rounded-full bg-white/20">
+              <div className="h-full rounded-full bg-cyan-400" style={{ width: `${percent}%` }} />
+            </div>
+          )}
+          {slow && <p className="text-gray-300">{t('arLoadSlow')}</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
+export function StoryOverlay({ story, storyId, compact = false, bare = false, barRef, onStart, container, load }) {
+  const { t } = useTranslation();
+  // Quick AR says how the wait is going even before there is a story to name.
+  if (storyId && !story.story && load) {
+    return (
+      <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-gray-900">
+        {story.error ? <ViewerError kind={story.error} onRetry={story.reload} /> : <LoadNotice load={load} />}
+      </div>
+    );
+  }
   if (!storyId || !story.story) return null;
 
   if (!story.hasStarted) {
@@ -389,7 +441,8 @@ export function StoryOverlay({ story, storyId, compact = false, bare = false, ba
                   key={lang}
                   lang={lang}
                   onClick={() => onStart(lang)}
-                  className="w-full py-3 flex items-center justify-center gap-2 rounded-xl bg-cyan-700 hover:bg-cyan-600 active:scale-[0.98] text-white font-semibold transition-all"
+                  disabled={load?.waiting}
+                  className="disabled:opacity-50 w-full py-3 flex items-center justify-center gap-2 rounded-xl bg-cyan-700 hover:bg-cyan-600 active:scale-[0.98] text-white font-semibold transition-all"
                 >
                   <Icon name="play" className="w-4 h-4" />
                   {t('viewerListenIn', { language: languageName(lang) })}
@@ -399,12 +452,14 @@ export function StoryOverlay({ story, storyId, compact = false, bare = false, ba
           ) : (
           <button
             onClick={() => onStart()}
-            className="w-full py-3 flex items-center justify-center gap-2 rounded-xl bg-cyan-700 hover:bg-cyan-600 active:scale-[0.98] text-white font-semibold transition-all"
+            disabled={load?.waiting}
+            className="disabled:opacity-50 w-full py-3 flex items-center justify-center gap-2 rounded-xl bg-cyan-700 hover:bg-cyan-600 active:scale-[0.98] text-white font-semibold transition-all"
           >
             <Icon name="play" className="w-4 h-4" />
             {t('arStartStory')}
           </button>
           )}
+          {(load?.waiting || load?.failed) && <LoadNotice load={load} className="mt-4" />}
           <PlayerSettings container={container} className="mx-auto mt-4" />
           <RecordingNotice storyId={storyId} className="mt-4 rounded-lg text-left" />
         </div>

@@ -28,7 +28,8 @@ test.describe('Making a question in the editor', () => {
     await page.locator('[data-tour="scene-canvas"]').waitFor({ timeout: 20000 });
     const skip = page.getByRole('button', { name: /pular/i });
     if (await skip.isVisible().catch(() => false)) await skip.click();
-    await page.locator('[data-question-button]').first().waitFor({ timeout: 15000 });
+    // On a phone the scene list lives in the História tab, so it is in the page but hidden.
+    await page.locator('[data-question-button]').first().waitFor({ state: 'attached', timeout: 15000 });
     return { storyId, auth };
   }
 
@@ -95,4 +96,34 @@ test.describe('Making a question in the editor', () => {
     await expect(page.locator('[data-question-button]').first()).toHaveText('Segue para a próxima cena');
     await expect(page.locator('[data-story-map-button]')).toHaveCount(0);
   });
+
+  // The dialog used to grow and shrink as the kind changed, under the
+  // author's pointer. It opens at one size, on a desk and on a phone, and each
+  // kind says what it does.
+  for (const [name, viewport] of [['desk', { width: 1280, height: 800 }], ['phone', { width: 390, height: 844 }]]) {
+    test(`the question dialog keeps one size while the kind changes (${name})`, async ({ page, request }) => {
+      test.setTimeout(90_000);
+      await page.setViewportSize(viewport);
+      await openStory(page, request);
+      if (name === 'phone') await page.getByRole('button', { name: 'História', exact: true }).click();
+      await page.locator('[data-question-button]').filter({ visible: true }).first().click();
+      const dialog = page.getByRole('dialog', { name: 'No fim desta cena' });
+      await expect(dialog.getByLabel('Segue')).toBeChecked();
+      await expect(dialog.getByText('A história segue sozinha depois da narração.')).toBeVisible();
+      await expect(dialog.getByLabel('Escolher uma figura')).toHaveAccessibleDescription(/De 2 a 3 cartões/);
+
+      const first = await dialog.boundingBox();
+      expect(first.x).toBeGreaterThanOrEqual(0);
+      expect(first.x + first.width).toBeLessThanOrEqual(viewport.width);
+      expect(first.y + first.height).toBeLessThanOrEqual(viewport.height);
+      for (const kind of ['Tocar no personagem', 'Escolher uma figura', 'Sim ou não', 'Segue']) {
+        await dialog.getByLabel(kind).check();
+        expect(await dialog.boundingBox()).toEqual(first);
+        // Nothing wider than the dialog, and the buttons always in reach.
+        expect(await dialog.evaluate((d) => [...d.querySelectorAll('*')].every((e) => e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).overflowX !== 'visible' || e.getBoundingClientRect().right <= d.getBoundingClientRect().right + 1))).toBe(true);
+        await expect(dialog.getByRole('button', { name: 'Pronto' })).toBeInViewport();
+        if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/q-${name}-${kind.split(' ')[0]}.png` });
+      }
+    });
+  }
 });

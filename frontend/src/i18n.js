@@ -1312,6 +1312,10 @@ const en = {
   playDriftKeep: "Save in the profile",
   playDriftSkip: "Not now",
   sessionsLegacyHint: "Recorded before the groups. Nothing new is added here: start a mediated session from the child’s page in a group. These can still be viewed, exported, erased and withdrawn.",
+  qKindNoneInfo: "The story goes on by itself after the narration.",
+  qKindTapInfo: "The narrator asks, and the viewer taps the character to go on.",
+  qKindChoiceInfo: "{{min}} to {{max}} cards with a picture and words; each can lead to a different scene.",
+  qKindYesNoInfo: "Two cards, Yes and No; each one leads where you choose.",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2611,6 +2615,10 @@ const pt = {
   playDriftKeep: "Guardar no perfil",
   playDriftSkip: "Agora não",
   sessionsLegacyHint: "Registradas antes dos grupos. Nada novo entra aqui: inicie uma sessão mediada pela página da criança num grupo. Estas ainda podem ser vistas, exportadas, apagadas e retiradas.",
+  qKindNoneInfo: "A história segue sozinha depois da narração.",
+  qKindTapInfo: "O narrador pede, e quem assiste toca no personagem para seguir.",
+  qKindChoiceInfo: "De {{min}} a {{max}} cartões com figura e palavras; cada um pode levar a uma cena diferente.",
+  qKindYesNoInfo: "Dois cartões, Sim e Não; cada um leva aonde você escolher.",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -3806,6 +3814,10 @@ const es = {
   playDriftKeep: "Guardar en el perfil",
   playDriftSkip: "Ahora no",
   sessionsLegacyHint: "Registradas antes de los grupos. Aquí ya no se añade nada: inicia una sesión mediada desde la página del niño o la niña en un grupo. Estas todavía se pueden ver, exportar, borrar y retirar.",
+  qKindNoneInfo: "La historia sigue sola después de la narración.",
+  qKindTapInfo: "El narrador lo pide y quien mira toca al personaje para seguir.",
+  qKindChoiceInfo: "De {{min}} a {{max}} tarjetas con imagen y palabras; cada una puede llevar a otra escena.",
+  qKindYesNoInfo: "Dos tarjetas, Sí y No; cada una lleva adonde elijas.",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -5001,6 +5013,10 @@ const fr = {
   playDriftKeep: "Enregistrer dans le profil",
   playDriftSkip: "Pas maintenant",
   sessionsLegacyHint: "Enregistrées avant les groupes. Rien de nouveau n’est ajouté ici : commencez une séance accompagnée depuis la page de l’enfant dans un groupe. Celles-ci peuvent encore être consultées, exportées, effacées et retirées.",
+  qKindNoneInfo: "L’histoire continue seule après la narration.",
+  qKindTapInfo: "Le narrateur le demande, et le spectateur touche le personnage pour continuer.",
+  qKindChoiceInfo: "De {{min}} à {{max}} cartes avec image et mots ; chacune peut mener à une autre scène.",
+  qKindYesNoInfo: "Deux cartes, Oui et Non ; chacune mène où vous voulez.",
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

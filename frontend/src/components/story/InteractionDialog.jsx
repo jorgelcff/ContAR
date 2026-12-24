@@ -11,6 +11,7 @@ import { baseLanguage } from '../../utils/narration';
 const field = 'w-full rounded-md border border-gray-600 bg-gray-900 px-2 py-1.5 text-sm text-white placeholder-gray-400 focus:border-cyan-500 focus:outline-none';
 const KINDS = ['none', 'tap', 'choice', 'yesno'];
 const KIND_LABEL = { none: 'qKindNone', tap: 'qKindTap', choice: 'qKindChoice', yesno: 'qKindYesNo' };
+const KIND_INFO = { none: 'qKindNoneInfo', tap: 'qKindTapInfo', choice: 'qKindChoiceInfo', yesno: 'qKindYesNoInfo' };
 
 /**
  * The question at the end of one scene, and where each answer leads
@@ -62,31 +63,45 @@ export default function InteractionDialog({ index, onClose }) {
     </label>
   );
 
+  // One size from the start: switching kinds used to grow and shrink the
+  // dialog under the pointer. Only the middle scrolls; title and buttons stay.
+  // "open:flex", not "flex": a plain display would show it before showModal.
   return (
     <dialog
       ref={ref}
       aria-labelledby="question-title"
       onCancel={(e) => { e.preventDefault(); onClose(); }}
-      className="m-auto w-[min(42rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-2xl border border-gray-700 bg-gray-900 p-0 text-gray-100 backdrop:bg-gray-950/80"
+      className="m-auto h-[min(44rem,calc(100dvh-1.5rem))] w-[min(42rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-gray-700 bg-gray-900 p-0 text-gray-100 backdrop:bg-gray-950/80 open:flex"
     >
-      <div className="flex flex-col gap-4 p-5">
-        <div className="flex items-start gap-3">
-          <div className="min-w-0 flex-1">
-            <h2 id="question-title" className="text-lg font-bold text-white">{t('qTitle')}</h2>
-            <p className="truncate text-sm text-gray-400">{sceneName(storyScenes, sceneTitlesById, index)}</p>
-          </div>
-          <button type="button" onClick={onClose} aria-label={t('close')} className="grid h-9 w-9 place-items-center rounded-md hover:bg-gray-800">
-            <Icon name="close" className="h-5 w-5" />
-          </button>
+      <div className="flex shrink-0 items-start gap-3 border-b border-gray-800 px-5 pb-3 pt-5">
+        <div className="min-w-0 flex-1">
+          <h2 id="question-title" className="text-lg font-bold text-white">{t('qTitle')}</h2>
+          <p className="truncate text-sm text-gray-400">{sceneName(storyScenes, sceneTitlesById, index)}</p>
         </div>
+        <button type="button" onClick={onClose} aria-label={t('close')} className="grid h-9 w-9 place-items-center rounded-md hover:bg-gray-800">
+          <Icon name="close" className="h-5 w-5" />
+        </button>
+      </div>
 
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 py-4">
         <fieldset className="flex flex-col gap-1.5">
           <legend className="mb-1 text-sm font-semibold">{t('qKind')}</legend>
-          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+          <div className="grid grid-cols-1 gap-1.5 min-[360px]:grid-cols-2">
             {KINDS.map((k) => (
-              <label key={k} className="flex cursor-pointer items-center gap-2 rounded-md border border-gray-700 px-2 py-2 text-sm has-checked:border-cyan-500 has-checked:bg-cyan-950/40">
-                <input type="radio" name="question-kind" checked={kind === k} onChange={() => setDraft((d) => changeKind(d, k))} />
-                {t(KIND_LABEL[k])}
+              // The name stays the short title (aria-labelledby); the line
+              // under it is the description, read after it.
+              <label key={k} className="flex cursor-pointer items-start gap-2 rounded-md border border-gray-700 px-2.5 py-2 has-checked:border-cyan-500 has-checked:bg-cyan-950/40">
+                <input
+                  type="radio" name="question-kind" className="mt-0.5 shrink-0"
+                  aria-labelledby={`kind-${k}`} aria-describedby={`kind-${k}-info`}
+                  checked={kind === k} onChange={() => setDraft((d) => changeKind(d, k))}
+                />
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span id={`kind-${k}`} className="text-sm font-medium text-white">{t(KIND_LABEL[k])}</span>
+                  <span id={`kind-${k}-info`} className="text-xs leading-snug text-gray-400">
+                    {t(KIND_INFO[k], { min: RULES.minOptions, max: RULES.maxOptions })}
+                  </span>
+                </span>
               </label>
             ))}
           </div>
@@ -173,11 +188,11 @@ export default function InteractionDialog({ index, onClose }) {
             {problems.map((p) => <li key={p.code}>{t(`graph_${p.code}`)}</li>)}
           </ul>
         )}
+      </div>
 
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded-md border border-gray-600 px-4 py-2 text-sm">{t('cancel')}</button>
-          <button type="button" onClick={done} className="rounded-md bg-cyan-700 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-600">{t('qDone')}</button>
-        </div>
+      <div className="flex shrink-0 justify-end gap-2 border-t border-gray-800 px-5 py-3">
+        <button type="button" onClick={onClose} className="rounded-md border border-gray-600 px-4 py-2 text-sm">{t('cancel')}</button>
+        <button type="button" onClick={done} className="rounded-md bg-cyan-700 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-600">{t('qDone')}</button>
       </div>
     </dialog>
   );

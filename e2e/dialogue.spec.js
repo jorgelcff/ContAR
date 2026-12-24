@@ -41,7 +41,50 @@ async function dialogueStory(request, lines, { second = true } = {}) {
 
 const LINES = [say(0, 'Oi, eu sou a primeira.'), say(1, 'E eu respondo em seguida.'), say(0, 'Então terminamos juntos.')];
 
+function silentWav(seconds) {
+  const rate = 8000;
+  const samples = rate * seconds;
+  const buf = Buffer.alloc(44 + samples * 2);
+  buf.write('RIFF', 0);
+  buf.writeUInt32LE(36 + samples * 2, 4);
+  buf.write('WAVE', 8);
+  buf.write('fmt ', 12);
+  buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20);
+  buf.writeUInt16LE(1, 22);
+  buf.writeUInt32LE(rate, 24);
+  buf.writeUInt32LE(rate * 2, 28);
+  buf.writeUInt16LE(2, 32);
+  buf.writeUInt16LE(16, 34);
+  buf.write('data', 36);
+  buf.writeUInt32LE(samples * 2, 40);
+  return buf;
+}
+
 test.describe('A scene in dialogue', () => {
+  // Each recording is 2 s long and takes 1.5 s to arrive, as on a phone's
+  // network: a line used to last 400 ms while its own was still on the way.
+  test('with recordings that arrive late, no line is passed over', async ({ page, request }) => {
+    test.setTimeout(90_000);
+    const recorded = LINES.map(({ speaker, line }, n) => ({ speaker, line: { pt: { text: line.pt.text, audioUrl: `https://voices.example.com/${n}.wav` } } }));
+    const { storyId } = await dialogueStory(request, recorded);
+    await page.route('https://voices.example.com/**', async (route) => {
+      await new Promise((done) => { setTimeout(done, 1500); });
+      await route.fulfill({ body: silentWav(2), contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' } });
+    });
+    await page.goto(`/story/${storyId}`);
+    await expect(page.locator('[data-characters]')).toHaveAttribute('data-characters', '2', { timeout: 30_000 });
+    await page.getByRole('button', { name: /começar|iniciar|start/i }).first().click();
+    const caption = page.getByTestId('narration-caption');
+    const since = [];
+    for (const { line } of recorded) {
+      await expect(caption).toHaveText(line.pt.text, { timeout: 20_000 });
+      since.push(Date.now());
+    }
+    const lasted = since.slice(1).map((at, i) => at - since[i]);
+    for (const ms of lasted) expect(ms, `each line in ms: ${lasted}`).toBeGreaterThan(1900);
+  });
+
   test('in the browser: two on stage, the lines in turns, a pause holds the turn', async ({ page, request }) => {
     test.setTimeout(90_000);
     const { storyId } = await dialogueStory(request, LINES);

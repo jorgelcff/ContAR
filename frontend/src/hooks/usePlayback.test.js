@@ -466,6 +466,29 @@ describe('a scene in lines, by two characters', () => {
     expect(story.now.dialogue.turn).toBe(1);
   });
 
+  // Seen on a real story: "not known yet" plus the pause between lines came to
+  // 400 ms, so on a slow network every line but the last went by unheard.
+  it('holds a line until its recording says how long it is', async () => {
+    const recorded = (n) => ({ pt: { text: `Fala ${n}`, audioUrl: `https://cdn/${n}.mp3` } });
+    const story = await mount([talking([say(0, 'a', recorded(1)), say(1, 'b', recorded(2))]), timed(5)]);
+    await story.do((p) => p.start());
+    await story.wait(3000);
+    expect(story.now.dialogue.turn).toBe(0);
+    await story.set({ voice: { ...story.voice, duration: 2 } });
+    await story.wait(2400);
+    expect(story.now.dialogue.turn).toBe(0);
+    await story.wait(300);
+    expect(story.now.dialogue.turn).toBe(1);
+  });
+
+  it('counts the wait for a recording from the start, not from the title screen', async () => {
+    const story = await mount([{ narrative: spoken, durationSeconds: 4 }, timed(5)]);
+    await story.wait(20000);
+    await story.do((p) => p.start());
+    await story.wait(8000);
+    expect(story.now.index).toBe(0);
+  });
+
   it('holds the conversation while paused, and plays it again from its first line', async () => {
     const story = await mount([talking()], { manualAdvance: true });
     await prefer({ manualAdvance: true });

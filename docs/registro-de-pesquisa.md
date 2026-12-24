@@ -87,6 +87,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | Testes e2e | 146 passam e 3 falham | Mesma entrega; falhas relatadas como anteriores a ela |
 | Porcentagem do carregamento na AR Rápida | Subiu de 0 a 99 sem recuar, com o avatar padrão (0,66 MB) a 80 KB/s | Chromium em computador, câmera simulada, 24/12/2026 |
 | Testes com o carregamento em duas partes | 465 unitários no frontend passam; no e2e, só as 3 falhas antigas | Mesma entrega |
+| Tempo de cada fala na tela com o áudio atrasado 1,5 s (gravações de 2 s) | Antes da correção: 0,1 s e 0,6 s. Depois: 5,0 s e 5,4 s, contando a espera pelo áudio | Chromium em computador, rede simulada, 24/12/2026. A duração ainda desconhecida somada à pausa entre falas virava 400 ms; por isso só acontecia na primeira exibição, sem o áudio guardado no navegador |
 
 **Limites conhecidos**
 
@@ -100,7 +101,6 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - [ ] Teste em celular real das histórias interativas e da sessão mediada
 - [ ] Medir em celular real a memória e os quadros por segundo com as texturas reduzidas, e a qualidade no rosto de perto
 - [ ] Carregamento da AR Rápida em celular real, com 4G. Falta também conferir se o Cloudinary informa o tamanho dos arquivos; sem ele o aviso aparece sem porcentagem
-- [ ] Falas de um diálogo passaram rápido demais uma vez, na primeira exibição da história de demonstração; não se repetiu em 3 exibições e a causa não foi achada
 - [ ] Medir dois personagens em celular real com `/teste/fps`; meta de 30 quadros por segundo. Se não alcançar, `DIALOGUE_ENABLED=false` desliga o segundo
 - [ ] Biblioteca própria de avatares inclusivos: proposta, ainda não decidida
 
@@ -117,7 +117,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 24/12/2026 | Dois personagens em turnos | `cec9526` a `fe13a5b` |
 | 24/12/2026 | Meus personagens, endereço único e compressão no envio | `719bce3` a `7a988ee` |
 | 24/12/2026 | Enquadramento durante perguntas e troca de cena em diálogos | `2a96b2d`, `3f4f5bf` |
-| 24/12/2026 | Carregamento da AR Rápida em duas partes | branch `feat/ar-carregamento-em-partes` |
+| 24/12/2026 | Carregamento da AR Rápida em duas partes | `c67dd9a`, `1212a19` |
+| 24/12/2026 | Falas de um diálogo não passam mais antes de o áudio chegar | branch `fix/falas-puladas` |
 
 ## Como manter
 

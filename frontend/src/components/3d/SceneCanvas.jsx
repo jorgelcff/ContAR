@@ -9,6 +9,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { frameAsking, framePlaying } from '../../utils/stageFraming';
 import { capTexturesPlugin } from '../../utils/capTextures';
 import { VRMLoaderPlugin } from '@pixiv/three-vrm';
 import { VRMAnimationLoaderPlugin, createVRMAnimationClip } from '@pixiv/three-vrm-animation';
@@ -248,6 +249,9 @@ export default function SceneCanvas({
   // Pixels at the top of the canvas covered by something laid over it. The
   // narrator is framed below them, so there is room left for the bubble.
   headroom = 0,
+  // Pixels at the bottom covered by a question's answers: the characters are
+  // framed above them (utils/stageFraming.js).
+  footroom = 0,
   // What whoever is watching asked for, on top of the author's animSpeed —
   // see AnimationController.setPace and setCalm.
   pace = 1,
@@ -359,6 +363,8 @@ export default function SceneCanvas({
   useEffect(() => { openingRef.current = opening; }, [opening]);
   const headroomRef = useRef(headroom);
   useEffect(() => { headroomRef.current = headroom; }, [headroom]);
+  const footroomRef = useRef(footroom);
+  useEffect(() => { footroomRef.current = footroom; }, [footroom]);
   const [jawPlacementMode, setJawPlacementMode] = useState(false);
   const [jawOffset, setJawOffset] = useState({ x: 0, y: 0, z: 0 });
   const [jawRadius, setJawRadius] = useState(0.05);
@@ -675,6 +681,9 @@ export default function SceneCanvas({
     // on the title, and eases from there.
     let openness = openingRef.current ? 1 : 0;
     const stillness = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    // The same for a question: 0 = playing, 1 = framed above its answers.
+    let asking = 0;
+    let lastFootroom = 0;
     const composeStage = (delta) => {
       const target = openingRef.current ? 1 : 0;
       openness = stillness || motionRef.current.calm || Math.abs(target - openness) < 0.002
@@ -682,7 +691,13 @@ export default function SceneCanvas({
         : THREE.MathUtils.damp(openness, target, 5, delta);
       disc.visible = openness > 0;
       const covered = headroomRef.current;
-      if (!openness && !covered) {
+      const foot = footroomRef.current;
+      if (foot) lastFootroom = foot;
+      const askTarget = foot ? 1 : 0;
+      asking = stillness || motionRef.current.calm || Math.abs(askTarget - asking) < 0.002
+        ? askTarget
+        : THREE.MathUtils.damp(asking, askTarget, 5, delta);
+      if (!openness && !covered && !asking) {
         if (camera.view?.enabled) camera.clearViewOffset();
         return;
       }
@@ -696,11 +711,11 @@ export default function SceneCanvas({
       const wide = w > h * 1.1;
       const back = wide ? 0 : 0.35 * openness;
       // While playing: the same picture, fitted into what is left below.
-      // The head sits about a fifth of the way down that, which on a small
-      // phone is less than the three lines of text a bubble needs.
-      const forBubble = Math.max(0, 132 - 0.2 * (h - covered));
-      const top = covered ? Math.min(covered + forBubble, 0.4 * h) * (1 - openness) : 0;
-      const fit = h / (h - top);
+      const playing = framePlaying(h, covered);
+      const asked = asking ? frameAsking(h, covered, lastFootroom) : playing;
+      const top = THREE.MathUtils.lerp(playing.top, asked.top, asking) * (1 - openness);
+      const height = THREE.MathUtils.lerp(THREE.MathUtils.lerp(playing.height, asked.height, asking), h, openness);
+      const fit = h / height;
       camera.setViewOffset(
         w, h,
         (wide ? -0.2 * w * openness : (-back / 2) * w) - ((fit - 1) / 2) * w,
@@ -1958,7 +1973,8 @@ export default function SceneCanvas({
       {textDisplayMode === "subtitle" && lineText && (
         // ar-dark: pins this caption to always-dark styling, matching the (also
         // theme-independent) 3D viewport behind it — see index.css's ar-dark rules.
-        <div className="ar-dark absolute bottom-6 left-1/2 -translate-x-1/2 z-10 pointer-events-none px-4 w-full max-w-2xl">
+        <div className="ar-dark absolute bottom-6 left-1/2 -translate-x-1/2 z-10 pointer-events-none px-4 w-full max-w-2xl"
+          style={footroom ? { bottom: footroom + 8 } : undefined}>
           {/* Height is capped and scrolls: the caption only had a width limit,
               so a long narration grew until it covered the viewport and hid the
               narrator it was captioning. */}

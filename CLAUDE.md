@@ -120,6 +120,8 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
 - **Player**: a lógica de reprodução é uma só para 2D e AR
   (`hooks/usePlayback.js`), com a interface em `components/player/`. As
   preferências de quem assiste ficam em `store/useViewerPrefs.js`.
+- **Enquadramento** (`utils/stageFraming.js`): a imagem desce sob as marcas de cena e,
+  numa pergunta, mostra os personagens da cintura para cima, acima das respostas.
 - **Visualizador** (`pages/StoryViewerPage.jsx`): cena e áudio esperam o avatar
   da cena estar pronto (prontidão por URL); visitante sem o idioma da história
   escolhe "Ouvir em…" antes de começar.

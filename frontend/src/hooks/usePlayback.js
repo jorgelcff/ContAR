@@ -131,12 +131,15 @@ export default function usePlayback(storyId, {
   const dialogueOn = useDialogueEnabled();
   const talk = dialogueLines(currentScene?.content, narrationLanguage, { twoOnStage: dialogueOn });
   const inLines = talk.lines.length > 0;
-  // Which line is on, for this scene only: a new scene starts from its first.
+  // Which line is on, for the scene on stage: a new one starts from its first,
+  // and while it is on its way the last one keeps its last line. Counted by
+  // the scene asked for, the wait showed the old scene's first line again, for
+  // as long as 2.4 s.
   const [turnState, setTurnState] = useState({ key: '', n: 0 });
-  const turn = inLines && turnState.key === sceneKey ? Math.min(turnState.n, talk.lines.length - 1) : 0;
+  const turn = inLines && turnState.key === sceneState.key ? Math.min(turnState.n, talk.lines.length - 1) : 0;
   const line = inLines ? talk.lines[turn] : null;
   const lastLine = !inLines || turn === talk.lines.length - 1;
-  const toLine = (n) => setTurnState({ key: sceneKey, n });
+  const toLine = (n) => setTurnState({ key: sceneState.key, n });
   const narration = line
     ? { text: line.text, audioUrl: line.audioUrl, language: talk.language, sentenceTimeline: NO_TIMELINE, isFallback: talk.isFallback }
     : pickNarration(currentScene?.content?.narrative, narrationLanguage);

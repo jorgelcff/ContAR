@@ -492,6 +492,20 @@ describe('a scene in lines, by two characters', () => {
     expect(story.now.offeredLanguages).toEqual(['pt']);
   });
 
+  it('keeps the last line up while the next scene is on its way, not the first one again', async () => {
+    const story = await mount([talking(), talking([say(1, 'Vamos?')])]);
+    await story.do((p) => p.start());
+    let arrive;
+    const next = await getScene('s1');
+    getScene.mockImplementation(() => new Promise((resolve) => { arrive = () => resolve(next); }));
+    while (story.now.index === 0) await story.wait(200);
+    await story.wait(3000);
+    expect(story.now.narration.text).toBe('Oi, Téo!');
+    await story.do(() => arrive());
+    expect(story.now.narration.text).toBe('Vamos?');
+    expect(story.now.dialogue.turn).toBe(0);
+  });
+
   it('has the first character say every line where this server plays no dialogue', async () => {
     getAppConfig.mockResolvedValueOnce({ dialogue: false });
     const story = await mount([talking()]);

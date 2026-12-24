@@ -9,7 +9,9 @@ import { LANGUAGES, YES_NO_PICTOGRAMS, blankOption, changeKind, forSave, sceneNa
 import { getPictogramConfig, importArasaacPictogram } from '../../api/sceneApi';
 import { baseLanguage } from '../../utils/narration';
 
-const field = 'w-full rounded-md border border-gray-600 bg-gray-900 px-2 py-1.5 text-sm text-white placeholder-gray-400 focus:border-cyan-500 focus:outline-none';
+const field = 'w-full rounded-md border border-gray-600 bg-gray-900 px-2 py-1.5 text-sm text-white placeholder-gray-400 focus:border-cyan-500 focus:outline-none pointer-coarse:min-h-11';
+// Touch screens get 44 px targets (Apple's guideline; measured 22-38 px on
+// tablets before), the desk keeps its denser layout.
 const KINDS = ['none', 'tap', 'choice', 'yesno'];
 const KIND_LABEL = { none: 'qKindNone', tap: 'qKindTap', choice: 'qKindChoice', yesno: 'qKindYesNo' };
 const KIND_INFO = { none: 'qKindNoneInfo', tap: 'qKindTapInfo', choice: 'qKindChoiceInfo', yesno: 'qKindYesNoInfo' };
@@ -102,17 +104,19 @@ export default function InteractionDialog({ index, onClose }) {
       onCancel={(e) => { e.preventDefault(); onClose(); }}
       className="m-auto h-[min(44rem,calc(100dvh-1.5rem))] w-[min(42rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-gray-700 bg-gray-900 p-0 text-gray-100 backdrop:bg-gray-950/80 open:flex"
     >
-      <div className="flex shrink-0 items-start gap-3 border-b border-gray-800 px-5 pb-3 pt-5">
-        <div className="min-w-0 flex-1">
-          <h2 id="question-title" className="text-lg font-bold text-white">{t('qTitle')}</h2>
+      {/* A phone on its side is ~360-430 px tall: title and buttons took 150 of
+          322 px there, so on short screens they shrink and the title shares its line. */}
+      <div className="flex shrink-0 items-start gap-3 border-b border-gray-800 px-5 pb-3 pt-5 [@media(max-height:30rem)]:items-center [@media(max-height:30rem)]:py-1.5">
+        <div className="min-w-0 flex-1 [@media(max-height:30rem)]:flex [@media(max-height:30rem)]:items-baseline [@media(max-height:30rem)]:gap-2">
+          <h2 id="question-title" className="text-lg font-bold text-white [@media(max-height:30rem)]:shrink-0 [@media(max-height:30rem)]:text-base">{t('qTitle')}</h2>
           <p className="truncate text-sm text-gray-400">{sceneName(storyScenes, sceneTitlesById, index)}</p>
         </div>
-        <button type="button" onClick={onClose} aria-label={t('close')} className="grid h-9 w-9 place-items-center rounded-md hover:bg-gray-800">
+        <button type="button" onClick={onClose} aria-label={t('close')} className="grid h-9 w-9 place-items-center rounded-md hover:bg-gray-800 pointer-coarse:h-11 pointer-coarse:w-11">
           <Icon name="close" className="h-5 w-5" />
         </button>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 py-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 py-4 [@media(max-height:30rem)]:py-3">
         {pickedOption ? (
           <section aria-labelledby="picture-title" className="flex flex-col gap-3">
             <div>
@@ -156,7 +160,7 @@ export default function InteractionDialog({ index, onClose }) {
               <span className="text-gray-400">{t('qLanguage')}</span>
               {LANGUAGES.map((l) => (
                 <button key={l} type="button" aria-pressed={lang === l} onClick={() => setLang(l)}
-                  className="rounded-full border border-gray-600 px-2.5 py-0.5 uppercase aria-pressed:border-cyan-500 aria-pressed:bg-cyan-950/50">
+                  className="rounded-full border border-gray-600 px-2.5 py-0.5 uppercase aria-pressed:border-cyan-500 aria-pressed:bg-cyan-950/50 pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:px-3">
                   {l}
                 </button>
               ))}
@@ -192,7 +196,7 @@ export default function InteractionDialog({ index, onClose }) {
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-semibold text-gray-300">{t('choiceOption', { number: k + 1 })}</span>
                     {kind === 'choice' && options.length > RULES.minOptions && (
-                      <button type="button" className="ml-auto text-xs text-gray-400 underline"
+                      <button type="button" className="ml-auto text-xs text-gray-400 underline pointer-coarse:min-h-11 pointer-coarse:px-2"
                         onClick={() => setDraft((d) => ({ ...d, options: d.options.filter((_, i) => i !== k), defaultOption: d.defaultOption === option.optionId ? '' : d.defaultOption }))}>
                         {t('qRemoveOption')}
                       </button>
@@ -212,7 +216,7 @@ export default function InteractionDialog({ index, onClose }) {
         {kind === 'yesno' && (filling || options.some((o) => o.pictogram?.source === 'arasaac')) && <p className="text-xs text-gray-400">{t('qYesNoPicturesHint')}</p>}
         {kind === 'choice' && options.length < RULES.maxOptions && (
           <button type="button" onClick={() => setDraft((d) => ({ ...d, options: [...d.options, blankOption()] }))}
-            className="self-start rounded-md border border-dashed border-gray-600 px-3 py-1.5 text-sm text-gray-200 hover:border-cyan-500">
+            className="self-start rounded-md border border-dashed border-gray-600 px-3 py-1.5 text-sm text-gray-200 hover:border-cyan-500 pointer-coarse:min-h-11">
             {t('qAddOption')}
           </button>
         )}
@@ -242,12 +246,12 @@ export default function InteractionDialog({ index, onClose }) {
         </>)}
       </div>
 
-      <div className="flex shrink-0 justify-end gap-2 border-t border-gray-800 px-5 py-3">
+      <div className="flex shrink-0 justify-end gap-2 border-t border-gray-800 px-5 py-3 [@media(max-height:30rem)]:py-1.5">
         {pickedOption ? (
-          <button type="button" onClick={() => setPicking('')} className="rounded-md bg-cyan-700 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-600">{t('qPictureBack')}</button>
+          <button type="button" onClick={() => setPicking('')} className="rounded-md bg-cyan-700 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-600 pointer-coarse:min-h-11">{t('qPictureBack')}</button>
         ) : (<>
-          <button type="button" onClick={onClose} className="rounded-md border border-gray-600 px-4 py-2 text-sm">{t('cancel')}</button>
-          <button type="button" onClick={done} className="rounded-md bg-cyan-700 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-600">{t('qDone')}</button>
+          <button type="button" onClick={onClose} className="rounded-md border border-gray-600 px-4 py-2 text-sm pointer-coarse:min-h-11">{t('cancel')}</button>
+          <button type="button" onClick={done} className="rounded-md bg-cyan-700 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-600 pointer-coarse:min-h-11">{t('qDone')}</button>
         </>)}
       </div>
     </dialog>

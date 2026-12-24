@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import Icon from '../ui/Icon';
 import { getPictogramConfig, importArasaacPictogram, searchPictograms, uploadImage } from '../../api/sceneApi';
 
-const field = 'w-full rounded-md border border-gray-600 bg-gray-900 px-2 py-1.5 text-sm text-white placeholder-gray-400 focus:border-cyan-500 focus:outline-none';
+const field = 'w-full rounded-md border border-gray-600 bg-gray-900 px-2 py-1.5 text-sm text-white placeholder-gray-400 focus:border-cyan-500 focus:outline-none pointer-coarse:min-h-11';
 
 /**
  * The picture of one option: from ARASAAC, searched and copied through the
@@ -82,12 +82,12 @@ export default function PictogramPicker({ value, onChange, language, suggestion 
       <div className="flex gap-1.5 text-xs" role="group" aria-label={t('pictogramFrom')}>
         {arasaac && (
           <button type="button" aria-pressed={shown === 'arasaac'} onClick={() => setMode('arasaac')}
-            className="rounded-full border border-gray-600 px-3 py-1 text-gray-200 aria-pressed:border-cyan-500 aria-pressed:bg-cyan-950/50">
+            className="rounded-full border border-gray-600 px-3 py-1 text-gray-200 aria-pressed:border-cyan-500 aria-pressed:bg-cyan-950/50 pointer-coarse:min-h-11 pointer-coarse:px-4">
             ARASAAC
           </button>
         )}
         <button type="button" aria-pressed={shown === 'upload'} onClick={() => setMode('upload')}
-          className="rounded-full border border-gray-600 px-3 py-1 text-gray-200 aria-pressed:border-cyan-500 aria-pressed:bg-cyan-950/50">
+          className="rounded-full border border-gray-600 px-3 py-1 text-gray-200 aria-pressed:border-cyan-500 aria-pressed:bg-cyan-950/50 pointer-coarse:min-h-11 pointer-coarse:px-4">
           {t('pictogramOwn')}
         </button>
       </div>
@@ -98,7 +98,7 @@ export default function PictogramPicker({ value, onChange, language, suggestion 
               className={field} value={query} onChange={(e) => setQuery(e.target.value)} maxLength={60}
               placeholder={suggestion || t('pictogramSearch')} aria-label={t('pictogramSearch')}
             />
-            <button type="submit" disabled={busy} className="shrink-0 rounded-md bg-cyan-700 px-3 text-sm font-semibold text-white disabled:opacity-50">
+            <button type="submit" disabled={busy} className="shrink-0 rounded-md bg-cyan-700 px-3 text-sm font-semibold text-white disabled:opacity-50 pointer-coarse:min-h-11">
               {t('pictogramSearchButton')}
             </button>
           </div>
@@ -119,7 +119,7 @@ export default function PictogramPicker({ value, onChange, language, suggestion 
         </form>
       )}
       {shown === 'upload' && (
-        <label htmlFor={`${id}-file`} className="flex cursor-pointer items-center gap-2 text-sm text-cyan-300">
+        <label htmlFor={`${id}-file`} className="flex cursor-pointer items-center gap-2 text-sm text-cyan-300 pointer-coarse:min-h-11">
           <Icon name="upload" className="h-4 w-4" />
           {t('pictogramUpload')}
           <input id={`${id}-file`} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={busy}

@@ -172,4 +172,33 @@ test.describe('Making a question in the editor', () => {
       }
     });
   }
+
+  // A finger needs room, and a phone on its side has little height. Measured
+  // before: targets of 22-38 px, and 170 of 322 px left between title and buttons.
+  test.describe('on a touch screen on its side', () => {
+    test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+
+    test('every control is at least 44 px, and the dialog keeps its margins', async ({ page, request }) => {
+      test.setTimeout(90_000);
+      await openStory(page, request);
+      const question = page.locator('[data-question-button]').filter({ visible: true }).first();
+      if (!(await question.isVisible().catch(() => false))) await page.getByRole('button', { name: 'História', exact: true }).tap();
+      await question.tap();
+      const dialog = page.getByRole('dialog', { name: 'No fim desta cena' });
+      await dialog.getByLabel('Sim ou não').check();
+      await expect(dialog.locator('ol img')).toHaveCount(2);
+      const seen = await dialog.evaluate((d) => {
+        const box = d.getBoundingClientRect();
+        const small = [...d.querySelectorAll('button, select, input, textarea')]
+          .filter((e) => e.type !== 'radio' && e.type !== 'file' && e.getBoundingClientRect().height > 0)
+          .filter((e) => { const r = e.getBoundingClientRect(); return r.height < 44 || r.width < 44; })
+          .map((e) => e.getAttribute('aria-label') || e.innerText || e.tagName);
+        return { small, margins: [box.left, innerWidth - box.right, box.top, innerHeight - box.bottom], middle: d.children[1].clientHeight };
+      });
+      expect(seen.small).toEqual([]);
+      for (const m of seen.margins) expect(m).toBeGreaterThanOrEqual(12);
+      expect(seen.middle).toBeGreaterThanOrEqual(200);
+      await expect(dialog.getByRole('button', { name: 'Pronto' })).toBeInViewport();
+    });
+  });
 });

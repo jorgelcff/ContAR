@@ -152,7 +152,11 @@ Os avatares atuais (Avaturn T1) não têm formas de boca, e a boca mexe por uma 
 `components/3d/SceneCanvas.jsx` tem ~2.400 linhas e guarda **um** avatar (`avatarRef`). Antes do segundo personagem, extrai-se um `AvatarActor` (carregar, posar, gesto de fala, lip sync, descartar), usado duas vezes. As duas RAs passam a usá-lo também.
 
 ### Desempenho no celular
-**Não medido ainda.** O modelo padrão tem 0,66 MB comprimido; um segundo modelo diferente dobra download e memória; o mesmo modelo baixa uma vez e é clonado. Sem GPU (o Chromium dos testes), um avatar já roda a ~14 fps. **Antes do PR 2, meço dois avatares num celular real**, mirando ≥ 30 fps. Se ficar lento, paro e mostro os números.
+O modelo padrão tem 0,66 MB comprimido; um segundo modelo diferente dobra download e memória. Por decisão do autor (sem teste com crianças por agora), o PR 2 foi feito inteiro, **sem parar na medição**, e a medição ficou para o celular:
+- a página **`/teste/fps`**, fora do menu, mede o aparelho com um e com dois personagens (média, pior segundo e quadro mais longo) e diz se dois seguram 30 quadros por segundo;
+- se não segurarem, **`DIALOGUE_ENABLED=false`** no `.env` do servidor desliga o diálogo sem rebuild: o segundo personagem não carrega e o primeiro diz todas as falas. As histórias continuam funcionando.
+
+No Chromium headless desta máquina (SwiftShader, sem GPU), a página deu 12,3 qps com um e 7,8 com dois. Isso não diz nada sobre um celular; só que a medição roda.
 
 ## 6. O editor do autor
 
@@ -246,7 +250,18 @@ Os textos novos entram nos 4 idiomas no commit que os cria.
 - **Preferências novas no perfil da criança:** ficam guardadas e entram nos eventos de configuração, mas só são aplicadas no aparelho da criança quando existir a sessão mediada por QR.
 - **Migração:** histórias sem `flow` tocam como lineares, sem precisar dela. O script `backend/scripts/migrate-story-flow.js` (com `--dry-run`) só preenche `flow` e os `nodeId`.
 
-**PR 2:** dois personagens. Antes, extração do `AvatarActor` e medição de dois avatares num celular real; se ficar lento, paro e mostro os números.
+**PR 2:** dois personagens, no ramo `feat/dois-personagens`, um commit por passo: `AvatarActor`; modelo e servidor; player 2D e as duas RAs; editor; página de quadros por segundo; testes e documentação.
+
+### O que o PR 2 fez, onde difere do plano
+- **`AvatarActor`** (`components/3d/AvatarActor.js`) carrega, posa, gesticula, mexe a boca e vira a cabeça de um personagem. O editor, o visualizador e as duas RAs usam o mesmo; a RA reaproveita a mandíbula sintética do ator em vez de criar outra.
+- **Servidor** (`backend/utils/dialogue.js`): até 2 personagens (`avatar3` ou `characters` com mais de 2 são recusados), até 40 falas, `speaker` 0 ou 1 (1 só com `avatar2`), idiomas conhecidos, URLs http(s), vozes bem formadas. Cena sem diálogo é gravada como antes. O áudio de uma fala entra na limpeza de arquivos como o da narração. `GET /api/config` diz se o diálogo está ligado.
+- **Turnos** (`hooks/usePlayback.js`): as falas do idioma do visitante tocam uma de cada vez, com o próprio áudio ou o tempo de leitura, e 0,4 s entre elas (1 s no modo calmo). Pausar segura a fala; voltar e tocar de novo começam da primeira. `focus` diz quem tem a palavra mesmo pausado; `speaker`, só tocando, comanda a boca.
+- **Quem escuta** fica em idle e vira a cabeça para quem fala, no máximo 35°. Um **aro parado no chão** marca quem fala: sem piscar nem animação, então não há nada a desligar com `prefers-reduced-motion`. O visualizador e a AR Rápida põem o balão em quem fala; a **AR de superfície** mantém a legenda fixa da WebXR e marca quem fala só pelo aro.
+- **A boca** do primeiro fica fechada enquanto o segundo fala: a análise do áudio ouve a voz de quem quer que seja a fala.
+- **Na RA**, o segundo fica onde o editor o pôs em relação ao primeiro, na escala que a RA deu ao primeiro (`placeSecondInAR`).
+- **A cena espera os dois modelos** antes de começar; um que falhe conta como pronto, como já valia para o primeiro.
+- **Editor** (aba Fala, `components/ui/DialoguePanel.jsx`): segundo personagem (o mesmo modelo, o padrão, um enviado ou um endereço), pose, lugar, voz de cada um por idioma, falas com quem fala, ordem e "Gerar o áudio de N falas". Mudar as palavras de uma fala apaga o áudio antigo dela. O segundo começa com uma voz do outro gênero. "Reproduzir cena", dentro do editor, ainda toca só a narração: o diálogo se vê no visualizador.
+- **`PseudoARScene.jsx`** foi alterado longe das linhas do trabalho sem commit da pasta `avaturn-threejs-home`; o patch daquele trabalho ainda aplica sobre este ramo.
 
 **Depois do PR 1, em ramo separado:** a sessão mediada por QR code (parte 3 da mediação). É também ela que aplica, no aparelho da criança, as preferências que o mediador guarda no perfil, inclusive as duas novas.
 

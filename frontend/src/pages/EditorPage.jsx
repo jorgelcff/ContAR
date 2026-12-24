@@ -1,5 +1,5 @@
 import { newId } from '../utils/newId';
-import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import ErrorBoundary from '../components/ui/ErrorBoundary';
 import { normalizeAdvanceOn } from '../utils/sceneAdvance';
 import { pickPreviewSource } from '../utils/scenePreview';
@@ -25,6 +25,7 @@ import { useToast } from '../context/ToastContext';
 import { getScene, getStory, saveScene, saveStory, publishStory, uploadAudio, saveSceneCover, generateTTS } from '../api/sceneApi';
 import { forSave, missingAudio, withAudio } from '../utils/interactionDraft';
 import { defaultVoiceFor } from '../utils/ttsVoices';
+import { dialogueFromContent, storedSecond } from '../utils/dialogueDraft';
 import { postKeepingAlive } from '../api/sessionsApi';
 import { useEditingClaim } from '../hooks/useEditingClaim';
 
@@ -72,7 +73,12 @@ export default function EditorPage() {
     animSpeed,
     animLoopOnce,
     vrmExpression,
+    second,
+    dialogueLines,
+    voices,
   } = useSceneStore();
+  // The second character of a dialogue, standing beside the first in the preview.
+  const previewSecond = useMemo(() => storedSecond(second), [second]);
 
   // Persists newly generated/uploaded/recorded narration audio to Cloudinary,
   // and points the scene's narrativeAudioUrl at it. The previous file is the
@@ -354,7 +360,7 @@ export default function EditorPage() {
     saveNowRef.current = () => { clearTimeout(autosaveTimerRef.current); attempt(0); };
     return () => { clearTimeout(autosaveTimerRef.current); saveNowRef.current = null; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [avatarUrl, speechText, sceneTitle, posePreset, transform, timelineBlocks, currentSceneId, narrativeAudioUrl, textDisplayMode, animSpeed, animLoopOnce, vrmExpression, vrmaUrl, saveConflict, searchParams, settledSceneId, editingElsewhere]);
+  }, [avatarUrl, speechText, sceneTitle, posePreset, transform, timelineBlocks, currentSceneId, narrativeAudioUrl, textDisplayMode, animSpeed, animLoopOnce, vrmExpression, vrmaUrl, second, dialogueLines, voices, saveConflict, searchParams, settledSceneId, editingElsewhere]);
 
   useEffect(() => {
     const hidden = () => { if (document.visibilityState === 'hidden') saveNowRef.current?.(); };
@@ -524,6 +530,11 @@ export default function EditorPage() {
           animLoopOnce: Boolean(avatar.animLoopOnce),
           vrmExpression: avatar.vrmExpression || '',
           vrmaUrl: avatar.vrmaUrl || '',
+          // The second character and the lines, if the scene is a dialogue.
+          ...(() => {
+            const { second, lines, voices } = dialogueFromContent(source.content);
+            return { second, dialogueLines: lines, voices };
+          })(),
         });
 
         // Always the server's version, restored draft or not: it is what the
@@ -1103,6 +1114,7 @@ export default function EditorPage() {
                   onLipsyncCapability={setLipsyncCapability}
                   onAvatarStatus={(status, url) => setReadyAvatarUrl(status === 'ready' ? url : '')}
                   coverCaptureRef={coverCaptureRef}
+                  second={previewSecond}
                 />
               </ErrorBoundary>
             </Suspense>

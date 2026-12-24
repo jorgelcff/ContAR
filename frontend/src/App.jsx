@@ -32,6 +32,9 @@ const InvitePage        = lazy(() => import('./pages/InvitePage'));
 const GroupsPage        = lazy(() => import('./pages/GroupsPage'));
 const GroupPage         = lazy(() => import('./pages/GroupPage'));
 const ChildPage         = lazy(() => import('./pages/ChildPage'));
+// Off the menu: frames per second with one and two characters (section 5 of
+// docs/historias-interativas.md).
+const FpsTestPage       = lazy(() => import('./pages/FpsTestPage'));
 
 function RouteFallback() {
   return (
@@ -160,6 +163,7 @@ export default function App() {
           <Route path="/story" element={<Navigate to="/" replace />} />
           <Route path="/scene" element={<Navigate to="/" replace />} />
           <Route path="/ar" element={<ARPage />} />
+          <Route path="/teste/fps" element={<FpsTestPage />} />
           {/* A mediated session's QR code: the code after the #, nothing else. */}
           <Route path="/m" element={<PlayClaimPage />} />
           <Route

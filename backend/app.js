@@ -15,6 +15,7 @@ const statsRoutes = require('./routes/statsRoutes');
 const { sessionRoutes, consentRoutes, guardianRoutes } = require('./routes/sessionRoutes');
 const { groupRoutes, inviteRoutes, adminRoutes } = require('./routes/groupRoutes');
 const playRoutes = require('./routes/playRoutes');
+const { dialogueEnabled } = require('./utils/dialogue');
 
 const app = express();
 const TRUST_PROXY = process.env.TRUST_PROXY || '1';
@@ -66,6 +67,10 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
+// What this server offers the player and the editor, switchable without a
+// rebuild: DIALOGUE_ENABLED=false plays a two-character scene with its first
+// character saying every line (utils/dialogue.js).
+app.get('/api/config', (_req, res) => res.json({ dialogue: dialogueEnabled() }));
 
 // Whatever a handler did not catch itself: the reason stays in the log, and the
 // caller gets JSON like everywhere else instead of Express's HTML page.

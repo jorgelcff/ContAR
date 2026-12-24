@@ -19,12 +19,13 @@ import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { capTexturesPlugin } from '../../utils/capTextures';
 import { VRMLoaderPlugin } from '@pixiv/three-vrm';
-import { BoneMapper } from '../../utils/BoneMapper';
 import { LipSyncController } from '../../controllers/LipSyncController';
 import { injectSyntheticJaw } from '../../utils/syntheticJaw';
-import { AnimationController } from '../../controllers/AnimationController';
-import { applyPosePreset, pickAnimationClip } from '../../utils/posePresets';
-import { loadClipsForPresets, presetMapFrom } from '../../utils/animationLibrary';
+import { AvatarActor } from '../../components/3d/AvatarActor';
+import { DialogueStage } from '../../components/3d/DialogueStage';
+import { createNarrationMouth } from '../../utils/narrationMouth';
+import { secondCharacter } from '../../utils/dialogue';
+import { useDialogueEnabled } from '../../hooks/useAppConfig';
 
 export const AR_SCALE_KEY = 'contar:ar-scale';
 export const AR_SCALE_DEFAULT = 1.0;
@@ -149,10 +150,12 @@ export function ARNarration({ mode, text }) {
 
 // Lip sync for an AR avatar. Avatars with no mouth morphs and no jaw bone
 // (Meshy and other AI-generated rigs) get the same runtime jaw the editor
-// injects in SceneCanvas — without it the mouth moved in the preview but
-// stayed shut in AR, because hasMouth was false and the analyser loop skipped.
-// Call before posing the model, so the jaw is skinned against the rest pose.
+// injects — without it the mouth moved in the preview but stayed shut in AR.
+// The pose rig below already made it (components/3d/AvatarActor.js): this
+// hands that one back rather than putting a second jaw in the same head.
 export function createARLipSync(model, boneMapper) {
+  const actor = model?.userData?.__avatarActor;
+  if (actor?.lipSync) return actor.lipSync;
   const lipSync = new LipSyncController(model);
   if (!lipSync.hasMouth) {
     const result = injectSyntheticJaw(model, boneMapper);
@@ -164,86 +167,11 @@ export function createARLipSync(model, boneMapper) {
   return lipSync;
 }
 
-// Wraps an avatar's BoneMapper + AnimationController and applies pose presets,
-// so an AR scene can animate/pose the avatar exactly like the editor 3D view.
+// The AR scenes' name for a character on stage, with the arguments they pass.
 // Host must call update(delta) each frame and dispose() on teardown.
-export class ARPoseRig {
+export class ARPoseRig extends AvatarActor {
   constructor(gltf, model, motion = {}) {
-    this.model = model;
-    this.boneMapper = BoneMapper.fromGLTF(gltf);
-    this.avatarClips = Array.isArray(gltf.animations) ? [...gltf.animations] : [];
-    this.idleClip = this.avatarClips[0] || null;
-    this.externalClips = {};
-    this.controller = new AnimationController(model, this.avatarClips, this.boneMapper);
-    this.preset = 'idle';
-    this.setMotion(motion);
-  }
-
-  // How the person watching wants it to move — see useARViewer.
-  setMotion({ pace = 1, calm = false }) {
-    this.controller?.setPace(pace);
-    this.controller?.setCalm(calm);
-  }
-
-  apply(preset) {
-    this.preset = preset || 'idle';
-    applyPosePreset(
-      this.model,
-      this.controller,
-      this.idleClip,
-      this.avatarClips,
-      this.preset,
-      this.boneMapper,
-      this.externalClips,
-    );
-  }
-
-  // Feeds the scene's narration text to the speaker gesture layer, so it can
-  // accent sentences (see AnimationController.setNarrationText). Safe to call
-  // on every render — it no-ops when the text hasn't changed.
-  setNarrationText(text) {
-    this.controller?.setNarrationText(text);
-  }
-
-  // Real per-sentence audio timing, when this scene has it — takes priority
-  // over the text estimate above. See AnimationController.setNarrationTimeline.
-  setNarrationTimeline(segments) {
-    this.controller?.setNarrationTimeline(segments);
-  }
-
-  // Call every frame with the real <audio> element's currentTime while a
-  // timeline is set (see setNarrationTimeline) — harmless no-op otherwise.
-  setNarrationTime(sec) {
-    this.controller?.setNarrationTime(sec);
-  }
-
-  // Fetches (or reuses) the clips a pose needs and adds them — never replaces
-  // what the rig already has, so a scene that returns to an earlier pose finds
-  // its clip still there. Re-applies the pose only if what it would play
-  // changed. Returns a promise, for callers that want to wait.
-  usePreset(preset) {
-    const wanted = preset || 'idle';
-    return loadClipsForPresets([wanted]).then((loaded) => {
-      if (this.disposed) return;
-      const before = pickAnimationClip(this.preset, this.idleClip, this.avatarClips, this.externalClips);
-      presetMapFrom(loaded, this.externalClips);
-      const fresh = loaded.map(({ clip }) => clip).filter((clip) => !this.avatarClips.some((c) => c.name === clip.name));
-      if (!fresh.length) return;
-      this.avatarClips.push(...fresh);
-      this.controller.addClips(fresh);
-      const after = pickAnimationClip(this.preset, this.idleClip, this.avatarClips, this.externalClips);
-      if (after !== before) this.apply(this.preset);
-    }).catch(() => {});
-  }
-
-  update(delta) {
-    this.controller?.update(delta);
-  }
-
-  dispose() {
-    this.disposed = true;
-    this.controller?.dispose?.();
-    this.controller = null;
+    super(gltf, { model, motion });
   }
 }
 
@@ -310,6 +238,119 @@ export function useARViewer(poseRigRef, { posePreset, displayMode }) {
     posePreset: calm ? calmPreset(posePreset) : posePreset,
     displayMode: captionMode(captions, displayMode),
   };
+}
+
+// ── A dialogue in AR (docs/historias-interativas.md, section 5) ─────────────
+// The scene's second character, unless the server has dialogue off, and
+// whether the first one is listening now.
+export function useARDialogue(story, storyId) {
+  const enabled = useDialogueEnabled();
+  const content = storyId ? story.currentScene?.content : null;
+  const second = secondCharacter(content, { enabled });
+  const secondUrl = second ? normalizeAvatarUrl(second.modelUrl) : '';
+  return {
+    first: content?.avatar || null,
+    second: secondUrl ? second : null,
+    secondUrl,
+    listening: Boolean(secondUrl) && story.focus === 1,
+    focus: secondUrl && story.hasStarted ? story.focus : null,
+  };
+}
+
+const offsetOf = (raw) => {
+  const t = raw?.transform || {};
+  const p = Array.isArray(t.position) ? t.position : [0, 0, 0];
+  const r = Array.isArray(t.rotation) ? t.rotation : [0, 0, 0];
+  const s = Array.isArray(t.scale) ? t.scale : [1, 1, 1];
+  return { x: Number(p[0]) || 0, z: Number(p[2]) || 0, yaw: Number(r[1]) || 0, scale: Number(s[0]) || 1 };
+};
+
+/**
+ * Stands the second character where the editor put it, relative to the first:
+ * AR resizes the first to its own height (fitModelToGround), so the gap and the
+ * second's size follow that same factor, and both stand on the floor.
+ * Exported for the tests.
+ */
+export function placeSecondInAR(model, primary, firstRaw, secondRaw) {
+  const a = offsetOf(firstRaw);
+  const b = offsetOf(secondRaw ?? { transform: { position: [0.6, 0, 0] } });
+  const fit = primary ? primary.scale.x / a.scale : null;
+  model.position.set(0, 0, 0);
+  model.rotation.set(0, (primary?.rotation.y || 0) + b.yaw - a.yaw, 0);
+  if (fit) model.scale.setScalar(fit * b.scale);
+  else fitModelToGround(model);
+  model.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(model);
+  if (box.isEmpty()) return;
+  const center = box.getCenter(new THREE.Vector3());
+  const k = fit ?? model.scale.x;
+  model.position.set(-center.x + (b.x - a.x) * k, -box.min.y, -center.z + (b.z - a.z) * k);
+}
+
+/**
+ * The second character, as a 3D view takes it, when the first stands at the
+ * centre at the given scale (the 3D fallback of the AR page).
+ */
+export function secondBesideCentre(firstRaw, secondRaw, scale = 1) {
+  const a = offsetOf(firstRaw);
+  const b = offsetOf(secondRaw);
+  const k = scale / a.scale;
+  return {
+    ...secondRaw,
+    transform: {
+      position: [(b.x - a.x) * k, 0, (b.z - a.z) * k],
+      rotation: [0, b.yaw - a.yaw, 0],
+      scale: [b.scale * k, b.scale * k, b.scale * k],
+    },
+  };
+}
+
+/**
+ * The second character inside an AR view's model group, and its turns. The
+ * host keeps the first character, its rig and its loop; it calls frame() after
+ * its own rig's update and leaves alone whatever isOwn() says is this one's
+ * when it empties the group to change the first character.
+ */
+export class ARDialogue {
+  constructor({ modelRoot, loader, onSettled }) {
+    this.root = modelRoot;
+    this.first = null;
+    this.secondRaw = null;
+    this.mouth = createNarrationMouth();
+    this.stage = new DialogueStage({
+      parent: modelRoot,
+      loader,
+      onSettled,
+      place: (model) => placeSecondInAR(model, this.primary(), this.first, this.secondRaw),
+    });
+  }
+
+  static isOwn(child) { return Boolean(child?.userData?.dialogueStage); }
+
+  primary() { return this.root.children.find((c) => !ARDialogue.isOwn(c)) || null; }
+
+  get model() { return this.stage.model; }
+
+  setScene({ first, second, motion, posePreset }) {
+    this.first = first;
+    this.secondRaw = second;
+    const url = second ? normalizeAvatarUrl(second.modelUrl) : '';
+    this.stage.setSecond(url ? { modelUrl: url, posePreset: posePreset || second.posePreset || 'idle' } : null, { motion });
+  }
+
+  /** The first character has (re)arrived: stand the second beside it again. */
+  primaryArrived() { this.stage.replace(); }
+
+  setMotion(motion) { this.stage.setMotion(motion); }
+
+  setLine(text) { this.stage.setLine(text); }
+
+  frame({ delta, primaryRig, focus, audio, analyser, still }) {
+    const mouth = focus === 1 && this.stage.actor ? this.mouth.level(audio, analyser) : 0;
+    this.stage.frame({ delta, primary: primaryRig, focus: this.stage.actor ? focus : null, mouth, still });
+  }
+
+  dispose() { this.stage.dispose(); }
 }
 
 // ── Story player overlay (shared UI across modes) ─────────────────────────────

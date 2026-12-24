@@ -1,6 +1,9 @@
 import { newId } from '../utils/newId';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import {
+  dialogueForSave, editLine, emptyLine, moveLine, newSecond, MAX_LINES,
+} from '../utils/dialogueDraft';
 
 const STORE_KEY = 'contar:scene-store';
 const LEGACY_AVATAR_KEY = 'avaturn:lastAvatarUrl';
@@ -152,6 +155,39 @@ function buildNarrative(state) {
   };
 }
 
+// ── A second character and lines in turns (utils/dialogueDraft.js) ─────────
+const createDialogueSlice = (set) => ({
+  second: null,
+  dialogueLines: [],
+  // One map of language → voice per character: the first's, then the second's.
+  voices: [{}, {}],
+  setSecond: (patch) => set((state) => ({
+    second: patch === null ? null : { ...(state.second || newSecond()), ...patch },
+  })),
+  setSecondTransform: (key, value) => set((state) => (state.second
+    ? { second: { ...state.second, transform: { ...state.second.transform, [key]: value } } }
+    : {})),
+  setVoice: (speaker, language, voice) => set((state) => {
+    const voices = [{ ...(state.voices?.[0] || {}) }, { ...(state.voices?.[1] || {}) }];
+    voices[speaker === 1 ? 1 : 0][language] = voice;
+    return { voices };
+  }),
+  addLine: (speaker) => set((state) => (state.dialogueLines.length >= MAX_LINES
+    ? {}
+    : { dialogueLines: [...state.dialogueLines, emptyLine(speaker)] })),
+  editLine: (id, language, patch) => set((state) => ({ dialogueLines: editLine(state.dialogueLines, id, language, patch) })),
+  setLineSpeaker: (id, speaker) => set((state) => ({
+    dialogueLines: state.dialogueLines.map((l) => (l.id === id ? { ...l, speaker: speaker === 1 ? 1 : 0 } : l)),
+  })),
+  moveLine: (id, by) => set((state) => ({ dialogueLines: moveLine(state.dialogueLines, id, by) })),
+  removeLine: (id) => set((state) => ({ dialogueLines: state.dialogueLines.filter((l) => l.id !== id) })),
+  setDialogueLines: (lines) => set((state) => ({
+    dialogueLines: typeof lines === 'function' ? lines(state.dialogueLines) : lines,
+  })),
+  /** Back to one narrator: the second character and the lines go. */
+  clearDialogue: () => set((state) => ({ second: null, dialogueLines: [], voices: [state.voices?.[0] || {}, {}] })),
+});
+
 const createStorySlice = (set, get) => ({
   sceneTitle: '',
   storyTitle: '',
@@ -253,8 +289,11 @@ const createStorySlice = (set, get) => ({
       animLoopOnce: false,
       vrmExpression: '',
       textDisplayMode: 'bubble',
+      second: null,
+      voices: [{}, {}],
     }),
     // Always cleared — these describe the scene that was just finished.
+    dialogueLines: [],
     speechText: '',
     narrativeAudioUrl: '',
     narrativeSentenceTimeline: [],
@@ -268,6 +307,10 @@ const createStorySlice = (set, get) => ({
 
   buildScenePayload: (existingId) => {
     const { sceneTitle, avatarUrl, posePreset, transform, timelineBlocks, timelineDuration, animSpeed, animLoopOnce, vrmExpression, vrmaUrl } = get();
+    // Only when there is one: a scene of one narrator saves exactly as before.
+    const { avatar2, dialogue, firstVoices } = dialogueForSave({
+      second: get().second, lines: get().dialogueLines, voices: get().voices,
+    });
     return {
       sceneId: existingId !== undefined ? existingId : (get().currentSceneId || undefined),
       metadata: { title: sceneTitle || 'Untitled Scene', theme: '' },
@@ -284,6 +327,7 @@ const createStorySlice = (set, get) => ({
           // Blob URLs die with the page, so only a real uploaded URL is worth
           // persisting — see handleLoadVrma in EditorPage.
           vrmaUrl: sanitizeUrl(vrmaUrl),
+          ...(Object.keys(firstVoices).length ? { voices: firstVoices } : {}),
           transform: {
             position: [transform.positionX, transform.positionY, transform.positionZ],
             rotation: [
@@ -295,6 +339,8 @@ const createStorySlice = (set, get) => ({
           },
         },
         narrative: buildNarrative(get()),
+        ...(avatar2 ? { avatar2 } : {}),
+        ...(dialogue.length ? { dialogue } : {}),
         timeline: {
           duration: timelineDuration,
           blocks: timelineBlocks,
@@ -310,6 +356,7 @@ export const useSceneStore = create(
       ...createAvatarSlice(...args),
       ...createSpeechSlice(...args),
       ...createStorySlice(...args),
+      ...createDialogueSlice(...args),
     }),
     {
       name: STORE_KEY,
@@ -334,6 +381,9 @@ export const useSceneStore = create(
         sceneTitlesById: state.sceneTitlesById,
         timelineBlocks: state.timelineBlocks,
         timelineDuration: state.timelineDuration,
+        second: state.second?.modelUrl?.startsWith('blob:') ? null : state.second,
+        dialogueLines: state.dialogueLines,
+        voices: state.voices,
       }),
       onRehydrateStorage: () => (state) => {
         if (!state) return;

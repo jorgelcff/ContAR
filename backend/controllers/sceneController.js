@@ -4,6 +4,7 @@ const Story = require('../models/Story');
 const { mayOpenThroughGroup } = require('../utils/groupStories');
 const { releaseUnusedAudio } = require('../utils/audioCleanup');
 const sceneEditors = require('../utils/sceneEditors');
+const { DialogueError, sanitizeDialogue, sanitizeVoices } = require('../utils/dialogue');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -98,6 +99,22 @@ async function saveScene(req, res) {
       body.content && typeof body.content === 'object' && !Array.isArray(body.content)
         ? body.content : {};
     const content = sanitizeNarrative(rawContent);
+    // The second character and the lines in turns (utils/dialogue.js). Left
+    // out of the document when there are none, so a scene of one narrator is
+    // stored exactly as it always was.
+    try {
+      const { avatar2, dialogue } = sanitizeDialogue(rawContent);
+      delete content.avatar3;
+      delete content.characters;
+      if (avatar2) content.avatar2 = avatar2; else delete content.avatar2;
+      if (dialogue.length) content.dialogue = dialogue; else delete content.dialogue;
+      if (content.avatar && typeof content.avatar === 'object' && content.avatar.voices !== undefined) {
+        content.avatar = { ...content.avatar, voices: sanitizeVoices(content.avatar.voices) };
+      }
+    } catch (err) {
+      if (err instanceof DialogueError) return res.status(400).json({ error: err.message, code: err.code });
+      throw err;
+    }
 
     // Refuse to write over someone else's scene. The upsert used to match on
     // sceneId alone *and* set ownerId to the caller, so anyone posting a
@@ -108,7 +125,7 @@ async function saveScene(req, res) {
     // An empty ownerId means the scene predates accounts and is unowned, so it
     // stays claimable.
     const existing = await Scene.findOne({ sceneId: id })
-      .select('ownerId updatedAt content.narrative.audioUrl content.narrative.translations').lean();
+      .select('ownerId updatedAt content.narrative.audioUrl content.narrative.translations content.dialogue').lean();
     if (existing && existing.ownerId && existing.ownerId !== ownerId) {
       return res.status(403).json({ error: 'This scene belongs to another account' });
     }

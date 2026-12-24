@@ -18,12 +18,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { VRMLoaderPlugin } from '@pixiv/three-vrm';
-import { BoneMapper } from '../../utils/BoneMapper';
 import { LipSyncController } from '../../controllers/LipSyncController';
 import { injectSyntheticJaw } from '../../utils/syntheticJaw';
-import { AnimationController } from '../../controllers/AnimationController';
-import { applyPosePreset, pickAnimationClip } from '../../utils/posePresets';
-import { loadClipsForPresets, presetMapFrom } from '../../utils/animationLibrary';
+import { AvatarActor } from '../../components/3d/AvatarActor';
 
 export const AR_SCALE_KEY = 'contar:ar-scale';
 export const AR_SCALE_DEFAULT = 1.0;
@@ -148,10 +145,12 @@ export function ARNarration({ mode, text }) {
 
 // Lip sync for an AR avatar. Avatars with no mouth morphs and no jaw bone
 // (Meshy and other AI-generated rigs) get the same runtime jaw the editor
-// injects in SceneCanvas — without it the mouth moved in the preview but
-// stayed shut in AR, because hasMouth was false and the analyser loop skipped.
-// Call before posing the model, so the jaw is skinned against the rest pose.
+// injects — without it the mouth moved in the preview but stayed shut in AR.
+// The pose rig below already made it (components/3d/AvatarActor.js): this
+// hands that one back rather than putting a second jaw in the same head.
 export function createARLipSync(model, boneMapper) {
+  const actor = model?.userData?.__avatarActor;
+  if (actor?.lipSync) return actor.lipSync;
   const lipSync = new LipSyncController(model);
   if (!lipSync.hasMouth) {
     const result = injectSyntheticJaw(model, boneMapper);
@@ -163,86 +162,11 @@ export function createARLipSync(model, boneMapper) {
   return lipSync;
 }
 
-// Wraps an avatar's BoneMapper + AnimationController and applies pose presets,
-// so an AR scene can animate/pose the avatar exactly like the editor 3D view.
+// The AR scenes' name for a character on stage, with the arguments they pass.
 // Host must call update(delta) each frame and dispose() on teardown.
-export class ARPoseRig {
+export class ARPoseRig extends AvatarActor {
   constructor(gltf, model, motion = {}) {
-    this.model = model;
-    this.boneMapper = BoneMapper.fromGLTF(gltf);
-    this.avatarClips = Array.isArray(gltf.animations) ? [...gltf.animations] : [];
-    this.idleClip = this.avatarClips[0] || null;
-    this.externalClips = {};
-    this.controller = new AnimationController(model, this.avatarClips, this.boneMapper);
-    this.preset = 'idle';
-    this.setMotion(motion);
-  }
-
-  // How the person watching wants it to move — see useARViewer.
-  setMotion({ pace = 1, calm = false }) {
-    this.controller?.setPace(pace);
-    this.controller?.setCalm(calm);
-  }
-
-  apply(preset) {
-    this.preset = preset || 'idle';
-    applyPosePreset(
-      this.model,
-      this.controller,
-      this.idleClip,
-      this.avatarClips,
-      this.preset,
-      this.boneMapper,
-      this.externalClips,
-    );
-  }
-
-  // Feeds the scene's narration text to the speaker gesture layer, so it can
-  // accent sentences (see AnimationController.setNarrationText). Safe to call
-  // on every render — it no-ops when the text hasn't changed.
-  setNarrationText(text) {
-    this.controller?.setNarrationText(text);
-  }
-
-  // Real per-sentence audio timing, when this scene has it — takes priority
-  // over the text estimate above. See AnimationController.setNarrationTimeline.
-  setNarrationTimeline(segments) {
-    this.controller?.setNarrationTimeline(segments);
-  }
-
-  // Call every frame with the real <audio> element's currentTime while a
-  // timeline is set (see setNarrationTimeline) — harmless no-op otherwise.
-  setNarrationTime(sec) {
-    this.controller?.setNarrationTime(sec);
-  }
-
-  // Fetches (or reuses) the clips a pose needs and adds them — never replaces
-  // what the rig already has, so a scene that returns to an earlier pose finds
-  // its clip still there. Re-applies the pose only if what it would play
-  // changed. Returns a promise, for callers that want to wait.
-  usePreset(preset) {
-    const wanted = preset || 'idle';
-    return loadClipsForPresets([wanted]).then((loaded) => {
-      if (this.disposed) return;
-      const before = pickAnimationClip(this.preset, this.idleClip, this.avatarClips, this.externalClips);
-      presetMapFrom(loaded, this.externalClips);
-      const fresh = loaded.map(({ clip }) => clip).filter((clip) => !this.avatarClips.some((c) => c.name === clip.name));
-      if (!fresh.length) return;
-      this.avatarClips.push(...fresh);
-      this.controller.addClips(fresh);
-      const after = pickAnimationClip(this.preset, this.idleClip, this.avatarClips, this.externalClips);
-      if (after !== before) this.apply(this.preset);
-    }).catch(() => {});
-  }
-
-  update(delta) {
-    this.controller?.update(delta);
-  }
-
-  dispose() {
-    this.disposed = true;
-    this.controller?.dispose?.();
-    this.controller = null;
+    super(gltf, { model, motion });
   }
 }
 

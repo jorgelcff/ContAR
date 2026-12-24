@@ -12,12 +12,11 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { VRMLoaderPlugin } from '@pixiv/three-vrm';
 import { VRMAnimationLoaderPlugin, createVRMAnimationClip } from '@pixiv/three-vrm-animation';
 import SpeechBubble from './SpeechBubble';
-import { AnimationController } from '../../controllers/AnimationController';
-import { LipSyncController } from '../../controllers/LipSyncController';
+import { AvatarActor } from './AvatarActor';
 import { BoneMapper, STANDARD_BONES } from '../../utils/BoneMapper';
 import { applyPosePreset, captureRestPoseSnapshot, pickAnimationClip, ANIMATED_PRESETS } from '../../utils/posePresets';
 import { loadClipsForPresets, presetMapFrom } from '../../utils/animationLibrary';
-import { injectSyntheticJaw, repositionSyntheticJaw, createJawDebugVisuals, SYNTHETIC_JAW_NAME } from '../../utils/syntheticJaw';
+import { repositionSyntheticJaw, createJawDebugVisuals, SYNTHETIC_JAW_NAME } from '../../utils/syntheticJaw';
 import { mapBones as mapBonesApi } from '../../api/sceneApi';
 import { marginFor, rectOf, withinReach } from '../../utils/avatarHit';
 
@@ -262,6 +261,9 @@ export default function SceneCanvas({
   const cameraRef = useRef(null);
   const controlsRef = useRef(null);
   const avatarRef = useRef(null);
+  // The character on stage (./AvatarActor.js). The refs below point at its
+  // parts, so the editor's rigging aids keep reading them as before.
+  const actorRef = useRef(null);
   const animControllerRef = useRef(null);
   const lipSyncControllerRef = useRef(null);
   const clockRef = useRef(new THREE.Timer());
@@ -1156,9 +1158,9 @@ export default function SceneCanvas({
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
       controls.dispose();
-      animControllerRef.current?.dispose();
+      actorRef.current?.dispose();
+      actorRef.current = null;
       animControllerRef.current = null;
-      lipSyncControllerRef.current?.dispose();
       lipSyncControllerRef.current = null;
       mouthMarkerRef.current?.geometry?.dispose?.();
       mouthMarkerRef.current?.material?.dispose?.();
@@ -1179,9 +1181,9 @@ export default function SceneCanvas({
       if (avatarRef.current && sceneRef.current) {
         sceneRef.current.remove(avatarRef.current);
         disposeObject3D(avatarRef.current);
-        animControllerRef.current?.dispose();
+        actorRef.current?.dispose();
+        actorRef.current = null;
         animControllerRef.current = null;
-        lipSyncControllerRef.current?.dispose();
         lipSyncControllerRef.current = null;
         avatarRef.current = null;
         vrmRef.current = null;
@@ -1205,9 +1207,9 @@ export default function SceneCanvas({
     // Remove old avatar
     if (avatarRef.current) {
       sceneRef.current.remove(avatarRef.current);
-      animControllerRef.current?.dispose();
+      actorRef.current?.dispose();
+      actorRef.current = null;
       animControllerRef.current = null;
-      lipSyncControllerRef.current?.dispose();
       lipSyncControllerRef.current = null;
       avatarRef.current = null;
       vrmRef.current = null;
@@ -1275,13 +1277,27 @@ export default function SceneCanvas({
         sceneRef.current.add(model);
         avatarRef.current = model;
 
-        // Build bone mapper (VRM → Mixamo → CC3 → Generic fallback)
-        const boneMapper = BoneMapper.fromGLTF(gltf);
+        // The model's own embedded clips come first in avatarClips, then the
+        // extra pre-loaded ones it lacks; the idle is the first model's, kept.
+        if (!idleClipRef.current && gltf.animations?.length) {
+          idleClipRef.current = gltf.animations[0];
+        }
+        const motion = motionRef.current;
+        // Bone map (VRM → Mixamo → CC3 → generic), mouth (with a synthetic
+        // jaw for a face that has none) and the animation controller.
+        actorRef.current?.dispose();
+        const actor = new AvatarActor(gltf, {
+          model,
+          motion,
+          extraClips: extraClipsRef.current,
+          idleClip: idleClipRef.current,
+          externalClips: externalClipsRef.current,
+          beforeController: captureRestPoseSnapshot,
+        });
+        actorRef.current = actor;
+        const boneMapper = actor.boneMapper;
         boneMapperRef.current = boneMapper;
-
-        // Set up LipSync controller
-        lipSyncControllerRef.current?.dispose();
-        const lipSyncController = new LipSyncController(model);
+        const lipSyncController = actor.lipSync;
         lipSyncControllerRef.current = lipSyncController;
 
         // Detect ARKit blendshapes (Avaturn / ReadyPlayerMe) for direct Azure viseme mapping
@@ -1299,19 +1315,13 @@ export default function SceneCanvas({
         jawDebugVisualsRef.current = null;
         setJawBaseWorldPos(null);
         setJawOffset({ x: 0, y: 0, z: 0 });
-        if (!lipSyncController.hasMouth) {
-          const result = injectSyntheticJaw(model, boneMapper);
-          if (result) {
-            syntheticJawRef.current = result.jawBone;
-            setHasSyntheticJaw(true);
-            lipSyncController._jawBone = result.jawBone;
-            lipSyncController._jawRestQuat = result.jawBone.quaternion.clone();
-            setJawRadius(result.radius);
-            rebuildJawGuide(result.jawBone, result.radius);
-            onJawApiRef.current?.({ hasSyntheticJaw: true, radius: result.radius });
-          } else {
-            onJawApiRef.current?.(null);
-          }
+        const result = actor.syntheticJaw;
+        if (result) {
+          syntheticJawRef.current = result.jawBone;
+          setHasSyntheticJaw(true);
+          setJawRadius(result.radius);
+          rebuildJawGuide(result.jawBone, result.radius);
+          onJawApiRef.current?.({ hasSyntheticJaw: true, radius: result.radius });
         } else {
           onJawApiRef.current?.(null);
         }
@@ -1358,12 +1368,7 @@ export default function SceneCanvas({
 
         jawBonesRef.current = jawBones;
 
-        captureRestPoseSnapshot(model);
-
-        // Set up animation controller (crossfade + procedural micro-animation).
-        avatarClipsRef.current = Array.isArray(gltf.animations)
-          ? gltf.animations
-          : [];
+        avatarClipsRef.current = actor.avatarClips;
         // Surface the model's own embedded clips (NOT the Mixamo extras merged
         // in below) so the editor can offer them for direct selection. We send
         // { name, index } so the panel selects by index — embedded clips are
@@ -1374,45 +1379,13 @@ export default function SceneCanvas({
             .map((c, index) => ({ name: String(c?.name || "").trim(), index }))
             .filter((c) => c.name && !RIG_POSE_CLIP_PATTERNS.some((re) => re.test(c.name))),
         );
-        if (!idleClipRef.current && gltf.animations?.length) {
-          idleClipRef.current = gltf.animations[0];
-        }
-        // Merge extra pre-loaded clips (walk, run, dance) into avatarClipsRef
-        const mergedClips = [
-          ...avatarClipsRef.current,
-          ...extraClipsRef.current.filter(
-            (ec) => !avatarClipsRef.current.some((ac) => ac.name === ec.name),
-          ),
-        ];
-        avatarClipsRef.current = mergedClips;
-
-        const animController = new AnimationController(
-          model,
-          mergedClips,
-          boneMapper,
-        );
-        if (idleClipRef.current) {
-          animController.addClips([idleClipRef.current]);
-        }
+        const animController = actor.controller;
         animControllerRef.current = animController;
-        const motion = motionRef.current;
-        animController.setTimeScale(motion.timeScale);
-        animController.setLoopOnce(motion.loopOnce);
-        animController.setPace(motion.pace);
-        animController.setCalm(motion.calm);
 
         // Store VRM instance (null for non-VRM GLB models like Avaturn)
-        vrmRef.current = gltf.userData.vrm || null;
+        vrmRef.current = actor.vrm;
 
-        applyPosePreset(
-          model,
-          animController,
-          idleClipRef.current,
-          avatarClipsRef.current,
-          posePreset,
-          boneMapper,
-          externalClipsRef.current,
-        );
+        actor.apply(posePreset);
         animController.setNarrationText(speechText);
         animController.setNarrationTimeline(sentenceTimeline);
 

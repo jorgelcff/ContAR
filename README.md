@@ -26,6 +26,8 @@ ContAR originated from academic research at the Centro de Informática (CIn), Un
 - **SIBIGRAPI: Workshop of Undergradute Work** — *"Evaluating ContAR: An Expert Walkthrough of a No-Code WebAR Platform for Anti-Racist Education,"*
 - **SIBIGRAPI: Workshop on Virtual Humans** — *"Representational Limits in No-Code Authoring: Findings from an Anti-Racist Educational WebAR Platform"*
 
+**What comes next:** a master's research proposal extends ContAR to support social-skills training for autistic people, with authoring that therapists and teachers can use. It is a support tool, not a diagnostic one, and it has not been tested with autistic participants yet.
+
 ## Author
 
 **Jorge Freitas** — [LinkedIn](https://www.linkedin.com/in/jorgelcff)
@@ -33,7 +35,8 @@ ContAR originated from academic research at the Centro de Informática (CIn), Un
 ## References
 
 - Repository: https://github.com/jorgelcff/avaturn-threejs
-- Production: https://avaturn-threejs-1.onrender.com
+- Production: https://contar.app.br
+- Research log (Portuguese): [docs/registro-de-pesquisa.md](docs/registro-de-pesquisa.md)
 
 ## Current scope (no marketing)
 

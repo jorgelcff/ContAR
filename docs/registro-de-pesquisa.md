@@ -1,0 +1,101 @@
+# Registro de pesquisa
+
+Decisões, referências e medições do ContAR, guardadas à medida que o trabalho acontece, para sustentar os artigos. **Toda entrega atualiza este arquivo no mesmo PR** (ver [Como manter](#como-manter)).
+
+O repositório é público: ideias de artigo ainda não publicadas, conversas com a orientação e qualquer dado de pessoa ficam fora daqui.
+
+## Proposta
+
+O ContAR nasceu como plataforma no-code para criar narradores virtuais 3D em RA na web, aplicada à educação antirracista. A proposta de mestrado é adaptá-lo para apoiar o treino de habilidades sociais de pessoas com autismo (TEA), com autoria acessível a profissionais de saúde e educação.
+
+- **Método proposto:** Design Science Research, com requisitos levantados com profissionais, adaptação do protótipo, avaliação com especialistas e, só depois da aprovação do Comitê de Ética em Pesquisa (CEP), um piloto.
+- **O que ele não é:** ferramenta de diagnóstico, prontuário ou nota de desempenho.
+- **Situação:** nenhum teste com pessoas com TEA foi feito e nenhum dado de criança foi coletado para esta pesquisa.
+
+## Decisões
+
+Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de projeto, **a validar com especialistas**. A coluna Base diz o que apoia cada uma.
+
+| Data | Decisão | Motivo | Base |
+|---|---|---|---|
+| 24/12/2026 | Não testar com crianças por agora | Faltam o CEP e a definição do controlador dos dados | Ética e LGPD |
+| 23/12/2026 | No máximo 3 opções por pergunta | Poucas escolhas por vez | Projeto; o guia Choice Board fala em 2 a 8 |
+| 23/12/2026 | Repetir a pergunta uma vez após 20 s; no modo calmo, não repetir e esperar sem limite | Dar tempo sem pressionar | Projeto; nenhuma fonte lida fixa o tempo |
+| 23/12/2026 | Opções sempre na mesma ordem e posição | Previsibilidade | Projeto; apoio indireto e fraco de um estudo com robô |
+| 23/12/2026 | Pictograma, texto e áudio em cada opção; o áudio só toca a pedido | Mais de um canal, sem som inesperado | Entrevistas com 7 especialistas, em outro contexto |
+| 23/12/2026 | Sem certo ou errado: nada de nota, som de erro, vermelho ou X no "não" | Toda resposta leva a algum lugar | Projeto |
+| 23/12/2026 | Segundo toque para confirmar, ligado por padrão só no modo calmo | O primeiro toque lê a opção; o segundo escolhe | Projeto |
+| 23/12/2026 | Opção automática desligada por padrão e gravada como automática | Não confundir silêncio com escolha | Projeto; qualidade do dado |
+| 23/12/2026 | Pictogramas do ARASAAC ou do autor, com licença e crédito guardados | A licença do ARASAAC não permite uso comercial | Termos de uso |
+| 23/12/2026 | Escolhas só são gravadas com o termo novo (1.1 ou 2.1), e pelo id da opção | É um dado novo, e o texto pode ter o nome da criança | LGPD |
+| 23/12/2026 | A sessão guarda a versão da história | Editar a história não pode mudar o sentido de sessões antigas | Qualidade do dado |
+| 21/12/2026 | Criança identificada por código sorteado; horário arredondado para a hora | Mínimo de dados | LGPD |
+| 21/12/2026 | Papel de mediador dado pelo admin; responsável acessa por código, sem conta | Evitar que qualquer pessoa reúna dados de crianças | LGPD |
+| 21/12/2026 | O painel não mostra nota, tempo de resposta nem comparação entre crianças | Uma pausa pode ser dificuldade, interesse ou a campainha tocando | Projeto |
+| 21/12/2026 | Quem assiste controla ritmo, legenda, volume, modo calmo e avanço | Antes, só o autor decidia | Lições dos trabalhos relacionados |
+
+O desenho completo está em [historias-interativas.md](historias-interativas.md), [mediacao.md](mediacao.md) e [sessoes-lgpd.md](sessoes-lgpd.md).
+
+## Referências
+
+Várias foram lidas só em parte ou por extração automática. **Abra o original antes de citar.**
+
+| Referência | O que sustenta | O que não sustenta |
+|---|---|---|
+| [Berenguer et al., 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7504463) | RA é promissora em TEA: 19 de 20 estudos relatam melhora | Eficácia comprovada: nenhum estudo foi classificado como forte |
+| [Koumpouros, revisão de 49 estudos](https://link.springer.com/10.1007/s10803-024-06709-4) | 38 dos 49 têm resultado positivo | Efeito causal: só um tinha grupo controle |
+| [Ferramentas visuais de programação](https://arxiv.org/pdf/1911.07624) | Poucas opções, ícone com texto, som opcional | Regras para histórias ou RA |
+| [Choice Board](https://resources.leicestershire.gov.uk/sites/resource/files/field/pdf/2022/6/9/Choice-Board.pdf) | Oferecer escolhas por figura, de 2 a 8 conforme a criança | O limite de 3 |
+| [Previsibilidade de um robô, UCL](https://discovery.ucl.ac.uk/10146432/1/3468849.pdf) | O olhar se dispersou mais na condição menos previsível (24 crianças) | Ganho de engajamento: não houve diferença significativa |
+| [Diretrizes para avatares inclusivos](https://arxiv.org/html/2502.09811) | 17 diretrizes, com 60 adultos com deficiência | Preferências de crianças |
+| [Vale da estranheza em crianças](https://journals.plos.org/plosone/article?id=10.1371%2Fjournal.pone.0206343) | O padrão não apareceu nas 26 crianças autistas do estudo | Escolha de estilo do narrador: eram imagens estáticas |
+| [Termos do ARASAAC](https://arasaac.org/terms-of-use) | Licença CC BY-NC-SA e crédito obrigatório | Uso comercial |
+
+As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
+
+**Leituras que faltam**
+
+- [ ] Ler por inteiro as revisões de Berenguer e de Koumpouros
+- [ ] Refazer a busca de trabalhos relacionados no Google Scholar e na SOL/SBC, guardando termos, datas e critérios
+
+## Medições
+
+| O que foi medido | Resultado | Condição |
+|---|---|---|
+| Tamanho do avatar padrão | De 2,5 MB para 0,66 MB | meshopt e WebP, 27/09/2026 |
+| Quadros por segundo com um avatar | Cerca de 14 | Navegador de teste sem GPU; não representa um celular |
+| Testes unitários | 375 no frontend e 398 no backend, todos passando | Histórias interativas, 23/12/2026 |
+| Testes e2e | 146 passam e 3 falham | Mesma entrega; falhas relatadas como anteriores a ela |
+
+**Limites conhecidos**
+
+- Não há medição registrada em celular real, com um ou com dois avatares. A meta para dois é de pelo menos 30 quadros por segundo.
+- Os avatares do Avaturn em uso não têm formas de boca: o lip sync usa uma mandíbula sintética movida pelo áudio.
+- A pergunta usa a voz padrão do idioma, e o personagem não move a boca enquanto ela é falada.
+
+## Em aberto
+
+- [ ] Submissão ao CEP e definição do controlador dos dados
+- [ ] Teste em celular real das histórias interativas e da sessão mediada
+- [ ] Dois personagens por cena, depois de medir o desempenho
+- [ ] Biblioteca própria de avatares inclusivos: proposta, ainda não decidida
+
+## Histórico de entregas
+
+| Data | Entrega | Commits |
+|---|---|---|
+| 21/12/2026 | Player acessível e preferências de quem assiste | `de23c3a` a `c7d45fc` |
+| 21/12/2026 | Sessões com consentimento | `7badc3f`, `8cc715e` |
+| 21/12/2026 | Papéis, grupos e convites | `818ad67`, `3cb274c` |
+| 23/12/2026 | Sessão mediada por QR code | `d5a60c3` a `e09c1da` |
+| 23/12/2026 | Histórias interativas, parte 1 | `b6e46b9` a `19fa076` |
+| 24/12/2026 | Diálogo da pergunta para toque e celular deitado | `052f9a4` |
+
+## Como manter
+
+Ao terminar uma entrega, no mesmo PR:
+
+1. **Decisão nova:** uma linha com data, motivo e base. Diga se a base é fonte lida ou decisão de projeto. Se uma decisão mudar, acrescente outra linha; não apague a antiga.
+2. **Referência nova:** o que sustenta, o que não sustenta e quanto foi lido (inteira, parte ou resumo).
+3. **Medição nova:** aparelho, commit e data. Diga também o que não foi testado.
+4. **Histórico:** uma linha com data, entrega e commits.

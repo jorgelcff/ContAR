@@ -1,23 +1,44 @@
 # ContAR — contexto para trabalhar neste repositório
 
 ContAR é uma plataforma no-code de WebAR para criar narradores virtuais 3D com
-fala, lip sync e realidade aumentada. É o TCC do Jorge Freitas no CIn/UFPE e vai
-ser apresentado no SVR 2026 (main track), com um **QR code num pôster sem
-ninguém do lado** — muita decisão de produto vem daí: quem escaneia está no
-celular, talvez em outro idioma, no wifi do evento, e não tem a quem perguntar.
+fala, lip sync e realidade aumentada. Nasceu como TCC do Jorge Freitas no
+CIn/UFPE, aplicada à educação antirracista (artigo no SVR 2026).
+
+**Proposta atual (mestrado):** adaptar o ContAR para apoiar o treino de
+habilidades sociais de pessoas com autismo (TEA), com autoria acessível a
+terapeutas e professores. O uso original continua valendo:
+uma história pública ainda precisa funcionar para quem escaneia um QR code
+sozinho, no celular, em outro idioma e em rede ruim.
 
 Converse com o usuário em **português**. Ele valoriza evidência: meça antes de
 afirmar que algo funciona, e diga com clareza quando uma hipótese foi descartada.
+
+## Limites da pesquisa
+
+- **Nenhum dado de criança real** até haver aprovação do Comitê de Ética (CEP) e
+  definição de quem é o controlador dos dados. Testes só com dados fictícios.
+- É ferramenta de apoio: não diagnostica, não dá nota e não é prontuário. O
+  painel não mostra tempo de resposta, ranking nem comparação entre crianças.
+- Os números das histórias interativas (3 opções, 20 s para repetir, espera sem
+  limite) são **decisões de projeto a validar com especialistas**, não achados
+  da literatura. Ficam em `frontend/src/utils/interactionRules.js`.
+- Previsibilidade vem primeiro: nada de som, movimento ou avanço inesperado,
+  nem de "certo/errado" nas escolhas.
+- **Registro de pesquisa: `docs/registro-de-pesquisa.md`.** Atualize-o no mesmo PR
+  de **toda** entrega: decisões com motivo e base, referências com o quanto foi
+  lido, medições com aparelho, commit e data, e o que não foi testado. É a base
+  dos artigos. O repositório é **público**: nada de dado de pessoa, ideia de
+  artigo não publicada ou conversa com a orientação.
 
 ## Estrutura
 
 - `frontend/` — React 19, Vite, Tailwind v4, Zustand, react-i18next, three.js
   r183, @pixiv/three-vrm. Build servido por nginx (`frontend/nginx.conf`).
-- `backend/` — Node, Express 5, Mongoose. Uploads vão para o **Cloudinary**
-  (o disco do Render é efêmero).
+- `backend/` — Node, Express 5, Mongoose. Uploads vão para o **Cloudinary**; sem
+  as chaves, caem no disco local.
 - `e2e/` — Playwright. `playwright.config.js` na raiz.
-- `.github/workflows/keep-awake.yml` — mantém o Render acordado só entre datas
-  (ver Deploy).
+- `docs/` — `registro-de-pesquisa.md` e os desenhos `historias-interativas.md`,
+  `mediacao.md` e `sessoes-lgpd.md`. Identidade visual em `brand.md`.
 
 ## Rodar
 
@@ -25,6 +46,7 @@ afirmar que algo funciona, e diga com clareza quando uma hipótese foi descartad
 docker compose up -d          # frontend :5173, backend :3001, mongo :27017
 npm run dev                   # backend + frontend sem Docker (raiz)
 npm test --prefix frontend    # vitest (unitários)
+npm test --prefix backend
 npm run lint --prefix frontend
 npm run build --prefix frontend
 npx playwright test           # e2e: sobe backend com Mongo em memória e
@@ -39,14 +61,14 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   SMTP). Nunca commitar; passar entre máquinas por fora do git.
 - Contas e dados do usuário em produção são **reais** — não apagar.
 
-## Deploy (Render, plano gratuito)
+## Deploy
 
-- Frontend: https://avaturn-threejs-1.onrender.com · API: https://avaturn-threejs.onrender.com
-- Os dois dormem após 15 min sem tráfego; medido a frio: frontend 12,6 s, API 21,9 s.
-- `keep-awake.yml` pinga os dois a cada 10 min **só** se as variáveis do
-  repositório `KEEP_AWAKE_FROM` / `KEEP_AWAKE_UNTIL` (datas, fuso de São Paulo)
-  estiverem definidas. Motivo: 750 horas/mês para o workspace inteiro; dois
-  serviços acordados o mês todo dariam ~1.440.
+- Produção: https://contar.app.br, numa VPS da Hostinger com Docker e Caddy
+  (`docker-compose.prod.yml`, `Caddyfile`) e MongoDB Atlas.
+- **Todo push na `main` publica em produção.** Trabalhe em branch; push na
+  `main`, merge e deploy só quando o Jorge pedir.
+- O Render é a hospedagem antiga. `keep-awake.yml` e as URLs `onrender.com` que
+  sobraram no repositório são dela.
 
 ## Armadilhas já pagas (Windows / Git Bash)
 
@@ -59,6 +81,10 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
 - HTTPS a partir do Node nesta máquina precisa de `--use-system-ca`.
 - `docker compose` pode parar sozinho quando o Docker Desktop fecha; confira
   `docker compose ps` antes de concluir que algo quebrou.
+- Há várias worktrees (`git worktree list`), algumas com mudanças sem commit, e a
+  `main` local pode estar atrasada. Parta de `origin/main` e não mexa no que não é seu.
+- Sem GPU, o Chromium headless renderiza o 3D na CPU: cerca de 14 fps com um
+  navegador e 6 com quatro em paralelo. Lentidão no e2e não prova defeito.
 
 ## Convenções
 
@@ -84,11 +110,19 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   `default_model.glb` é comprimido (meshopt + WebP, 0,66 MB).
 - **Narração multilíngue**: `utils/narration.js`. Um idioma vale se tem texto
   **ou** áudio próprio; nunca empresta áudio nem texto de outro.
+- **Player**: a lógica de reprodução é uma só para 2D e AR
+  (`hooks/usePlayback.js`), com a interface em `components/player/`. As
+  preferências de quem assiste ficam em `store/useViewerPrefs.js`.
 - **Visualizador** (`pages/StoryViewerPage.jsx`): cena e áudio esperam o avatar
   da cena estar pronto (prontidão por URL); visitante sem o idioma da história
   escolhe "Ouvir em…" antes de começar.
+- **Histórias interativas**: `docs/historias-interativas.md`. A história é um
+  grafo; as regras ficam em `utils/storyGraph.js` e `utils/interactionRules.js`,
+  e o servidor repete os limites em `backend/utils/storyGraph.js`: mude os dois.
+  Pictogramas ARASAAC são **CC BY-NC-SA** (sem uso comercial, crédito
+  obrigatório); `ARASAAC_ENABLED=false` no servidor os desliga.
 - **AR**: `pages/ARPage.jsx` (superfície/WebXR), `pages/ar/PseudoARScene.jsx`
-  (AR Rápida). AR de marcador desligado em `utils/features.js`.
+  (AR Rápida, a opção para iPhone). AR de marcador desligado em `utils/features.js`.
 - **Vozes**: `utils/ttsVoices.js`, gerado do catálogo real da Azure (região eastus).
 - **Mediação** (papéis, grupos, convites): `docs/mediacao.md`. O acesso é decidido
   em `backend/middleware/groupAccess.js`; rota nova precisa de uma linha em
@@ -104,24 +138,22 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
 - **Autosave**: tenta de novo sozinho em erro passageiro; rascunho local em
   `utils/sceneDraft.js`.
 
-## Estado em 2026-09-28
+## Estado em 2026-12-24
 
-Tudo até o commit `3d5efb7` está em `main` e no GitHub. Pendências:
+Base: `origin/main` em `052f9a4`. Para o que mudou depois, use `git log`.
 
-- **Email de verificação quebrado em produção**: o Render bloqueia SMTP de saída.
-  Decisão do usuário: `SMTP_PORT=465` ou `RESEND_API_KEY` (o código suporta os dois).
-- **Lip sync real** depende de trocar o Avaturn para avatares T2 (conta do usuário).
-- **Teste `e2e/full-journey.spec.js` instável em paralelo** — trabalho pausado, e
-  as mudanças **não foram commitadas** (ficaram no laptop original):
-  - Causa medida: sem GPU o Chromium headless renderiza o 3D na CPU
-    (SwiftShader). Um navegador: 14 fps e ~80 ms de bloqueio por clique; quatro
-    em paralelo: ~6 fps. A API sempre respondeu em 2–674 ms — não é o backend.
-  - Descartado por medição: teto fixo de 30 fps e orçamento pelo tempo da
-    thread principal.
-  - Em andamento: em renderer de software, sem antialias, sem sombra, pixel
-    ratio 1 e no máximo 20 fps. Um navegador sem GPU: atraso 80 ms → 0 ms;
-    teste em paralelo 0/12 → 9/12. As medições foram feitas com um jogo aberto
-    na máquina — refazer com ela livre.
-- Depois do evento: refatorar `components/3d/SceneCanvas.jsx` (~2.200 linhas).
-- Trabalho de identidade visual (`brand.md`, `index.css`, `Header`,
-  `BrandMark`, `ThemeToggle`) também está só no laptop original, sem commit.
+- **Pronto:** player com preferências, sessões com consentimento, grupos e
+  mediação, sessão mediada por QR code, histórias interativas (parte 1).
+- **Próxima entrega:** dois personagens por cena (parte 2), na branch
+  `feat/dois-personagens`. Medir em celular real antes de liberar; meta de pelo
+  menos 30 fps.
+- **Só proposta, não implementar sem pedido:** biblioteca própria de avatares
+  inclusivos, com licença e crédito.
+- **Não decida sozinho:** pergunta de pesquisa, CEP, controlador dos dados e
+  qualquer medida de desempenho.
+- **Pendências técnicas:** teste em celular real das histórias interativas e da
+  sessão mediada; confirmar se o email de verificação sai na hospedagem atual (o
+  Render bloqueava SMTP; o código aceita `SMTP_PORT=465` ou `RESEND_API_KEY`);
+  três e2e relatados como falhas antigas em 23/12 (`multilingual-story`, `story-ending`, `story-scene-card`); lip sync real
+  depende de avatares com formas de boca; `components/3d/SceneCanvas.jsx` tem
+  ~2.500 linhas e precisa ser dividido.

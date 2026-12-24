@@ -4,6 +4,7 @@
  * AI-generated avatars (Meshy, etc.) without manual Blender editing.
  */
 import * as THREE from 'three';
+import { bodyFrame } from './retarget';
 
 const SYNTHETIC_JAW_NAME = '__synthetic_jaw';
 const _dbg = () => import.meta.env.DEV;
@@ -37,17 +38,17 @@ function worldVertex(mesh, index, target = new THREE.Vector3()) {
  *
  * Strategy (by priority):
  *   1. Head vertex-group bounding box — filters vertices weighted to the head
- *      bone and places the mouth at ~33% below the top of that bbox, on the
- *      front face (head bone's -Z local axis).
+ *      bone and reads the profile of the face from them.
  *   2. Global bbox fallback — uses the top ~13% of the full mesh height as an
  *      approximation for the head region.
  *
  * @param {THREE.SkinnedMesh} mesh
  * @param {THREE.Bone} headBone
  * @param {THREE.Skeleton} skeleton
+ * @param {{left: THREE.Vector3, forward: THREE.Vector3}} frame  see faceFrame
  * @returns {THREE.Vector3} world-space mouth position
  */
-export function estimateMouthPosition(mesh, headBone, skeleton) {
+export function estimateMouthPosition(mesh, headBone, skeleton, frame) {
   const geom = mesh.geometry;
   const posAttr = geom.attributes.position;
   const skinIdx = geom.attributes.skinIndex;
@@ -75,7 +76,7 @@ export function estimateMouthPosition(mesh, headBone, skeleton) {
   if (_dbg()) console.log(`[SyntheticJaw] head verts found: ${headVerts.length}`);
 
   if (headVerts.length >= 8) {
-    return _mouthFromHeadVerts(headVerts, headBone);
+    return _mouthFromHeadVerts(headVerts, frame);
   }
 
   if (_dbg()) console.log('[SyntheticJaw] head verts too few, using global bbox fallback');
@@ -83,41 +84,55 @@ export function estimateMouthPosition(mesh, headBone, skeleton) {
 }
 
 /**
- * Mouth position from head-weighted vertices: 33% down from top of bbox,
- * on the front face (head bone forward direction).
+ * Mouth position from head-weighted vertices, found by the profile of the
+ * face: the nose is what sticks out furthest on the midline, and the mouth is
+ * a little below it.
+ *
+ * It used to be "a third down from the crown, along the head bone's -Z". On the
+ * default avatar that was 11 cm too high, level with the eyes, and at the back
+ * of the head, because that rig's face looks along +Z: the jaw moved the nape.
  */
-function _mouthFromHeadVerts(verts, headBone) {
+function _mouthFromHeadVerts(verts, frame) {
+  const { left, forward } = frame;
   const bbox = new THREE.Box3();
   for (const v of verts) bbox.expandByPoint(v);
+  const height = bbox.max.y - bbox.min.y;
+  const center = bbox.getCenter(new THREE.Vector3());
 
-  const center = new THREE.Vector3();
-  bbox.getCenter(center);
-  const size = new THREE.Vector3();
-  bbox.getSize(size);
+  const side = (v) => Math.abs((v.x - center.x) * left.x + (v.z - center.z) * left.z);
+  const depth = (v) => (v.x - center.x) * forward.x + (v.z - center.z) * forward.z;
+  // Neither the brim of a hat nor the Adam's apple.
+  const inFace = verts.filter((v) => v.y > bbox.min.y + height * 0.22 && v.y < bbox.min.y + height * 0.7);
+  const midline = inFace.filter((v) => side(v) < height * 0.08);
+  const profile = midline.length ? midline : (inFace.length ? inFace : verts);
+  const nose = profile.reduce((a, v) => (depth(v) > depth(a) ? v : a));
 
-  // Mouth Y: 33% down from the top of the head bbox
-  const mouthY = bbox.max.y - size.y * 0.33;
+  const mouthY = nose.y - height * 0.16;
+  const lips = profile.filter((v) => Math.abs(v.y - mouthY) < height * 0.05);
+  const front = lips.length ? Math.max(...lips.map(depth)) : depth(nose);
+  const mouth = new THREE.Vector3(center.x + forward.x * front, mouthY, center.z + forward.z * front);
 
-  // Forward direction: head bone's -Z in world space
-  const fwd = new THREE.Vector3(0, 0, -1);
-  const worldQ = new THREE.Quaternion();
-  headBone.getWorldQuaternion(worldQ);
-  fwd.applyQuaternion(worldQ);
-
-  // Push mouth toward the front surface of the head bbox
-  const frontOffset = Math.max(size.x, size.z) * 0.4;
-  const mouth = new THREE.Vector3(
-    center.x + fwd.x * frontOffset,
-    mouthY,
-    center.z + fwd.z * frontOffset,
-  );
-
-  if (_dbg()) {
-    console.log('[SyntheticJaw] head bbox size:', size.toArray().map(n => n.toFixed(4)));
-    console.log('[SyntheticJaw] head bbox min/max Y:', bbox.min.y.toFixed(4), bbox.max.y.toFixed(4));
-    console.log('[SyntheticJaw] estimated mouth (world):', mouth.toArray().map(n => n.toFixed(4)));
-  }
+  if (_dbg()) console.log('[SyntheticJaw] estimated mouth (world):', mouth.toArray().map(n => n.toFixed(4)));
   return mouth;
+}
+
+/**
+ * Which way the character faces, from where its joints are (utils/retarget.js),
+ * never from a bone's own axes: rigs disagree on those. Without legs to tell
+ * left from right, the model's own +Z, where glTF says the front is.
+ */
+export function faceFrame(model, boneMapper) {
+  const at = (name) => {
+    const bone = boneMapper?.get(name);
+    return bone ? new THREE.Vector3().setFromMatrixPosition(bone.matrixWorld) : null;
+  };
+  const q = bodyFrame({ hips: at('hips'), head: at('head'), leftUpLeg: at('leftUpperLeg'), rightUpLeg: at('rightUpperLeg') })
+    || model.getWorldQuaternion(new THREE.Quaternion());
+  // Upright: the lean of a pose is not where the face is.
+  const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(q).setY(0).normalize();
+  const up = new THREE.Vector3(0, 1, 0);
+  const left = new THREE.Vector3().crossVectors(up, forward);
+  return { left, up, forward };
 }
 
 /**
@@ -182,7 +197,30 @@ function _addBoneToSkeleton(skeleton, newBone, headBone) {
 
 // ── Skin weight assignment ──────────────────────────────────────────────────
 
-function _assignSkinWeights(mesh, mouthWorldPos, jawBoneIndex, headBoneIndex, radius) {
+/**
+ * Hangs the jaw from where jaws hang, well behind the lips and level with
+ * them, turned the way the face looks. With the hinge on the lips themselves
+ * they turned in place and hardly opened.
+ */
+function hangJaw(jawBone, headBone, mouthWorldPos, frame, headHeight) {
+  const hinge = mouthWorldPos.clone().addScaledVector(frame.forward, -headHeight * 0.32);
+  const world = new THREE.Matrix4().makeBasis(frame.left, frame.up, frame.forward).setPosition(hinge);
+  // In the head's space, without its scale, which the jaw inherits anyway.
+  const at = new THREE.Vector3();
+  const q = new THREE.Quaternion();
+  const headQ = headBone.getWorldQuaternion(new THREE.Quaternion());
+  world.decompose(at, q, new THREE.Vector3());
+  jawBone.position.copy(headBone.worldToLocal(at));
+  jawBone.quaternion.copy(headQ.invert().multiply(q));
+  jawBone.updateWorldMatrix(true, false);
+}
+
+const smooth = (edge0, edge1, x) => {
+  const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+};
+
+function _assignSkinWeights(mesh, mouthWorldPos, jawBoneIndex, headBoneIndex, radius, headHeight) {
   const geom = mesh.geometry;
   const posAttr = geom.attributes.position;
   const skinIdx = geom.attributes.skinIndex;
@@ -199,7 +237,10 @@ function _assignSkinWeights(mesh, mouthWorldPos, jawBoneIndex, headBoneIndex, ra
     if (distSq > radiusSq) continue;
 
     const dist = Math.sqrt(distSq);
-    const jawWeight = Math.max(0, 1 - (dist / radius) ** 2) * 0.6;
+    // Only from the lower lip down: an upper lip that goes with it is a face
+    // sliding, not a mouth opening.
+    const below = smooth(headHeight * 0.01, -headHeight * 0.03, v.y - mouthWorldPos.y);
+    const jawWeight = below * Math.max(0, 1 - (dist / radius) ** 2) * 0.8;
     if (jawWeight < 0.01) continue;
 
     _insertJawWeight(skinIdx, skinWt, i, jawBoneIndex, headBoneIndex, jawWeight);
@@ -309,6 +350,23 @@ export function createJawDebugVisuals(scene, jawBone, radius) {
   };
 }
 
+/** How far from the mouth the jaw reaches, in head heights: down to the chin. */
+const JAW_RADIUS = 0.28;
+
+function headHeightOf(mesh, headBoneIndex) {
+  const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
+  if (!skinIndex || !skinWeight) return 0.2;
+  const box = new THREE.Box3();
+  for (let i = 0; i < position.count; i++) {
+    let wt = 0;
+    for (let s = 0; s < skinIndex.itemSize; s++) {
+      if (skinIndex.getComponent(i, s) === headBoneIndex) wt += skinWeight.getComponent(i, s);
+    }
+    if (wt >= 0.3) box.expandByPoint(worldVertex(mesh, i));
+  }
+  return box.isEmpty() ? 0.2 : box.max.y - box.min.y;
+}
+
 // ── Main entry point ────────────────────────────────────────────────────────
 
 /**
@@ -344,46 +402,22 @@ export function injectSyntheticJaw(model, boneMapper) {
   }
 
   model.updateMatrixWorld(true);
-  const mouthWorldPos = estimateMouthPosition(skinnedMesh, headBone, skeleton);
+  const frame = faceFrame(model, boneMapper);
+  const mouthWorldPos = estimateMouthPosition(skinnedMesh, headBone, skeleton, frame);
 
   // Create synthetic jaw bone as child of head
   const jawBone = new THREE.Bone();
   jawBone.name = SYNTHETIC_JAW_NAME;
   headBone.add(jawBone);
 
-  // Position in head-local space
-  const headWorldInv = new THREE.Matrix4().copy(headBone.matrixWorld).invert();
-  const localPos = mouthWorldPos.clone().applyMatrix4(headWorldInv);
-  jawBone.position.copy(localPos);
-  jawBone.updateWorldMatrix(true, false);
+  const headHeight = headHeightOf(skinnedMesh, headBoneIndex);
+  const radius = headHeight * JAW_RADIUS;
+  hangJaw(jawBone, headBone, mouthWorldPos, frame, headHeight);
 
   const jawBoneIndex = _addBoneToSkeleton(skeleton, jawBone, headBone);
 
-  // Compute head bbox for radius calculation (reuse head verts logic)
-  const headBbox = new THREE.Box3();
-  const posAttr = skinnedMesh.geometry.attributes.position;
-  const skinIdxAttr = skinnedMesh.geometry.attributes.skinIndex;
-  const skinWtAttr = skinnedMesh.geometry.attributes.skinWeight;
-
-  if (skinIdxAttr && skinWtAttr) {
-    for (let i = 0; i < posAttr.count; i++) {
-      let wt = 0;
-      for (let s = 0; s < skinIdxAttr.itemSize; s++) {
-        if (skinIdxAttr.getComponent(i, s) === headBoneIndex) {
-          wt += skinWtAttr.getComponent(i, s);
-        }
-      }
-      if (wt >= 0.3) {
-        headBbox.expandByPoint(worldVertex(skinnedMesh, i));
-      }
-    }
-  }
-
-  const headHeight = headBbox.isEmpty() ? 0.2 : (headBbox.max.y - headBbox.min.y);
-  const radius = headHeight * 0.28;
-
   const affectedCount = _assignSkinWeights(
-    skinnedMesh, mouthWorldPos, jawBoneIndex, headBoneIndex, radius,
+    skinnedMesh, mouthWorldPos, jawBoneIndex, headBoneIndex, radius, headHeight,
   );
 
   if (_dbg()) {
@@ -427,12 +461,10 @@ export function repositionSyntheticJaw(model, jawBone, worldPos, boneMapper, cus
   const jawBoneIndex = skeleton.bones.indexOf(jawBone);
   if (headBoneIndex < 0 || jawBoneIndex < 0) return { radius: 0, affected: 0 };
 
-  // Move jaw bone to new position (head-local space)
+  // Hang the jaw behind the new mouth position
   model.updateMatrixWorld(true);
-  const headWorldInv = new THREE.Matrix4().copy(headBone.matrixWorld).invert();
-  const localPos = worldPos.clone().applyMatrix4(headWorldInv);
-  jawBone.position.copy(localPos);
-  jawBone.updateWorldMatrix(true, false);
+  const headHeight = headHeightOf(skinnedMesh, headBoneIndex);
+  hangJaw(jawBone, headBone, worldPos, faceFrame(model, boneMapper), headHeight);
 
   // Recompute bone inverse
   jawInverse(jawBone, headBone, skeleton.boneInverses[headBoneIndex], skeleton.boneInverses[jawBoneIndex]);
@@ -458,23 +490,9 @@ export function repositionSyntheticJaw(model, jawBone, worldPos, boneMapper, cus
     }
   }
 
-  // Compute head bbox for radius
-  const headBbox = new THREE.Box3();
-  const posAttr = geom.attributes.position;
-  for (let i = 0; i < posAttr.count; i++) {
-    let wt = 0;
-    for (let s = 0; s < skinIdx.itemSize; s++) {
-      if (skinIdx.getComponent(i, s) === headBoneIndex) wt += skinWt.getComponent(i, s);
-    }
-    if (wt >= 0.3) {
-      headBbox.expandByPoint(worldVertex(skinnedMesh, i));
-    }
-  }
+  const radius = customRadius != null ? customRadius : headHeight * JAW_RADIUS;
 
-  const headHeight = headBbox.isEmpty() ? 0.2 : (headBbox.max.y - headBbox.min.y);
-  const radius = customRadius != null ? customRadius : headHeight * 0.28;
-
-  const affected = _assignSkinWeights(skinnedMesh, worldPos, jawBoneIndex, headBoneIndex, radius);
+  const affected = _assignSkinWeights(skinnedMesh, worldPos, jawBoneIndex, headBoneIndex, radius, headHeight);
 
   skinIdx.needsUpdate = true;
   skinWt.needsUpdate = true;

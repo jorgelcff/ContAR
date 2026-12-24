@@ -45,6 +45,9 @@ const JAW_BONE_PATTERNS = [
 ];
 // Max jaw-open rotation (radians) when value = 1.
 const JAW_MAX_ANGLE = 0.32;
+// A jaw made up at run time (utils/syntheticJaw.js) moves skin with no gap
+// between the lips: further than this it reads as a swollen chin.
+const SYNTHETIC_JAW_MAX_ANGLE = 0.2;
 
 export class LipSyncController {
   constructor(model) {
@@ -96,7 +99,7 @@ export class LipSyncController {
     }
     if (this._jawBone && this._jawRestQuat) {
       // Rotate the jaw open around its local X axis (chin drops down).
-      this._jawOpenQuat.setFromAxisAngle({ x: 1, y: 0, z: 0 }, v * JAW_MAX_ANGLE);
+      this._jawOpenQuat.setFromAxisAngle({ x: 1, y: 0, z: 0 }, v * (this._jawBone.name === '__synthetic_jaw' ? SYNTHETIC_JAW_MAX_ANGLE : JAW_MAX_ANGLE));
       this._jawBone.quaternion.copy(this._jawRestQuat).multiply(this._jawOpenQuat);
     }
   }

@@ -1,6 +1,7 @@
 const Scene = require('../models/Scene');
 // Kept as a module object, not destructured, so tests can stand in for it.
 const storage = require('../config/cloudinary');
+const { dialogueAudio } = require('./dialogue');
 
 // Must match NARRATION_LANGUAGES in sceneController: the keys a scene can store.
 const LANGUAGES = ['pt', 'en', 'es', 'fr'];
@@ -15,6 +16,9 @@ function narrationFiles(content) {
   for (const url of [
     narrative.audioUrl,
     ...Object.values(narrative.translations || {}).map((entry) => entry?.audioUrl),
+    // A line of a dialogue is a narration file too, and can be the very same
+    // recording: moving a narration into a line must not delete it.
+    ...dialogueAudio(content),
   ]) {
     const hash = AUDIO_RE.exec(String(url || ''))?.[1];
     if (hash) files.set(hash, url);
@@ -45,6 +49,7 @@ async function releaseUnusedAudio(before, after) {
       $or: [
         { 'content.narrative.audioUrl': pattern },
         ...LANGUAGES.map((lang) => ({ [`content.narrative.translations.${lang}.audioUrl`]: pattern })),
+        ...LANGUAGES.map((lang) => ({ [`content.dialogue.line.${lang}.audioUrl`]: pattern })),
       ],
     });
     if (!inUse) await storage.destroyByUrl(url, 'video');

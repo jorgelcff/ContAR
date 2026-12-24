@@ -21,13 +21,15 @@ export class DialogueStage {
    * @param {{ load: Function }} options.loader  a GLTFLoader set up for avatars
    * @param {(url: string, ok: boolean) => void} [options.onSettled]
    *   called once the second model has arrived or failed, with its URL
+   * @param {(url: string, event: ProgressEvent) => void} [options.onProgress]
    * @param {(model: THREE.Object3D, gltf: object) => void} [options.place]
    *   stands a freshly loaded model where it belongs
    */
-  constructor({ parent, loader, onSettled, place }) {
+  constructor({ parent, loader, onSettled, onProgress, place }) {
     this.parent = parent;
     this.loader = loader;
     this.onSettled = onSettled;
+    this.onProgress = onProgress;
     this.place = place;
     this.url = '';
     this.actor = null;
@@ -82,10 +84,16 @@ export class DialogueStage {
       this._pose(true);
       this.actor.usePreset(this.preset);
       this.onSettled?.(url, true);
-    }, undefined, () => {
+    }, (event) => { if (id === this.loadId) this.onProgress?.(url, event); }, () => {
       if (id !== this.loadId) return;
       this.onSettled?.(url, false);
     });
+  }
+
+  /** Lets go of the second character, so the next setSecond loads it anew: trying again after a failure. */
+  forget() {
+    this.loadId += 1;
+    this._release();
   }
 
   /** Stands the second character again, e.g. once the first one has arrived. */

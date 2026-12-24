@@ -36,7 +36,14 @@ const EMPTY_SENTENCE_TIMELINE = [];
 import { enterFullscreen, exitFullscreen } from '../../utils/fullscreen';
 import { calmPreset } from '../../utils/viewerPrefs';
 // The dialogue's names apart from the import above, which other work touches.
-import { ARDialogue, useARDialogue } from './arShared';
+import { ARDialogue, LoadNotice, useARDialogue } from './arShared';
+import useAfter from '../../hooks/useAfter';
+import { loadPercent } from '../../utils/loadProgress';
+
+// After this long the wait says that the network may be the reason.
+const SLOW_MS = 12000;
+// A character already downloaded takes a moment to stand up: not worth a word.
+const NOTICE_MS = 500;
 
 // Height of an element as it changes, for what has to stay clear of it.
 function useHeight() {
@@ -75,7 +82,13 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
 
   const [arActive, setArActive] = useState(false);
   const [starting, setStarting] = useState(false);
-  const [loadingModel, setLoadingModel] = useState(false);
+  // The address last settled, not a "loading" flag: a flag set by the effect
+  // that starts the download is still down on the render where the scene
+  // changes, and that render took the old character for the new one.
+  const [firstSettled, setFirstSettled] = useState({ url: '', ok: true });
+  // Bytes so far, by address, for both characters.
+  const [bytes, setBytes] = useState({});
+  const [attempt, setAttempt] = useState(0);
   const [scale, setScale] = useState(initialScale);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
@@ -91,8 +104,12 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
   // With two characters it waits for the second too (failing counts as settled).
   const [secondWanted, setSecondWanted] = useState('');
   const [secondSettled, setSecondSettled] = useState('');
+  const [secondFailed, setSecondFailed] = useState('');
+  const [firstWanted, setFirstWanted] = useState('');
+  const loadingModel = Boolean(firstWanted) && firstSettled.url !== firstWanted;
+  const loadingSecond = Boolean(secondWanted) && secondWanted !== secondSettled;
   const story = useARStory(storyId, {
-    ready: arActive && !loadingModel && (!secondWanted || secondWanted === secondSettled),
+    ready: arActive && !loadingModel && !loadingSecond,
     language,
   });
   // A dialogue's second character (ARDialogue in ./arShared.jsx).
@@ -107,6 +124,32 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
 
   const cameraSupported = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
   const effectiveModelUrl = resolveSceneAvatarUrl(story, storyId, modelUrl);
+  const firstUrl = normalizeAvatarUrl(effectiveModelUrl) || '';
+  if (firstWanted !== firstUrl) setFirstWanted(firstUrl);
+  // What the visitor is told while waiting. The first scene is waited for
+  // before the camera opens; the camera over an empty floor read as a crash.
+  const waiting = loadingModel || loadingSecond || (Boolean(storyId) && !story.sceneIsLoaded);
+  const failed = !waiting && Boolean((firstUrl && !firstSettled.ok) || (secondWanted && secondFailed === secondWanted));
+  const slow = useAfter(waiting, SLOW_MS);
+  const noticeDue = useAfter(waiting || failed, NOTICE_MS);
+  const retry = () => {
+    if (!firstSettled.ok) setFirstSettled({ url: '', ok: true });
+    if (secondFailed) {
+      dialogueRef.current?.forgetSecond();
+      setSecondFailed('');
+      setSecondSettled('');
+    }
+    setError('');
+    setBytes({});
+    setAttempt((n) => n + 1);
+  };
+  const load = {
+    waiting,
+    failed,
+    slow,
+    percent: loadPercent([{ url: firstUrl, done: !loadingModel }, { url: secondWanted, done: !loadingSecond }], bytes),
+    onRetry: retry,
+  };
   const viewer = useARViewer(poseRigRef, {
     // The first character listens, idle, while the second one speaks.
     posePreset: dialogue.listening ? 'idle' : resolveScenePosePreset(story, storyId, posePreset),
@@ -157,6 +200,13 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
     el.addEventListener('ended', onEnded);
     return () => el.removeEventListener('ended', onEnded);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Whole percents only: a download reports hundreds of times.
+  const onBytes = (url, { loaded, total }) => setBytes((was) => {
+    const before = was[url];
+    const step = (b) => (b?.total ? Math.floor((b.loaded / b.total) * 100) : -1);
+    return before && step(before) === step({ loaded, total }) ? was : { ...was, [url]: { loaded, total } };
+  });
 
   // Re-anchors the avatar in front of wherever the camera is currently facing.
   const placeInFront = () => {
@@ -295,7 +345,8 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
     dialogueRef.current = new ARDialogue({
       modelRoot,
       loader: loaderRef.current,
-      onSettled: (url) => setSecondSettled(url),
+      onSettled: (url, ok) => { setSecondSettled(url); setSecondFailed(ok ? '' : url); },
+      onProgress: onBytes,
     });
 
     renderer.setAnimationLoop(() => {
@@ -369,11 +420,9 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
     const normalizedUrl = normalizeAvatarUrl(effectiveModelUrl);
     if (!normalizedUrl) {
       setError('');
-      setLoadingModel(false);
       return;
     }
 
-    setLoadingModel(true);
     setError('');
 
     // The second character and its ring stay: they are the dialogue's.
@@ -420,18 +469,19 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
         rig.usePreset(effectivePoseRef.current);
         dialogueRef.current?.primaryArrived();
 
-        setLoadingModel(false);
+        setFirstSettled({ url: normalizedUrl, ok: true });
       },
-      undefined,
+      (event) => { if (current) onBytes(normalizedUrl, event); },
       (err) => {
         if (!current) return;
         console.error('Pseudo AR model load failed', err);
-        setLoadingModel(false);
-        setError(err?.message || 'Failed to load model');
+        setFirstSettled({ url: normalizedUrl, ok: false });
+        // A story says it in its own notice, in the visitor's words.
+        if (!storyId) setError(err?.message || 'Failed to load model');
       }
     );
     return () => { current = false; };
-  }, [motionRef, effectiveModelUrl]);
+  }, [motionRef, effectiveModelUrl, storyId, attempt]);
 
   // Re-apply the pose when the scene's pose changes without the model changing
   // (e.g. advancing to a story scene that reuses the same avatar).
@@ -458,7 +508,7 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
     });
   // Keyed on what changes the stage, not on the scene object's identity.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dialogue.secondUrl, secondPose, viewer.calm, JSON.stringify(dialogue.second?.transform), JSON.stringify(dialogue.first?.transform)]);
+  }, [attempt, dialogue.secondUrl, secondPose, viewer.calm, JSON.stringify(dialogue.second?.transform), JSON.stringify(dialogue.first?.transform)]);
   useEffect(() => {
     dialogueRef.current?.setMotion(motionRef.current);
   }, [motionRef, viewer.calm]);
@@ -470,7 +520,7 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
   const startStopButton = (extra) => (
     <button
       onClick={arActive ? stopPseudoAr : startPseudoAr}
-      disabled={starting || !cameraSupported}
+      disabled={starting || !cameraSupported || (Boolean(storyId) && !story.hasStarted && waiting)}
       className={`${extra} min-h-11 rounded-xl bg-cyan-700 hover:bg-cyan-600 active:bg-cyan-800 px-4 py-2.5 text-sm font-semibold text-white transition-colors disabled:opacity-60`}>
       {starting ? '...' : arActive ? t('pseudoArStop') : t('pseudoArStart')}
     </button>
@@ -510,11 +560,19 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
         compact
         bare={arActive}
         barRef={storyBarRef}
+        load={load}
         onStart={(inLanguage) => {
           story.start({ inLanguage });
           startPseudoAr();
         }}
       />
+
+      {/* In the middle of the camera, where the character is about to be. */}
+      {arActive && noticeDue && (!storyId || story.hasStarted) && (
+        <div className="absolute inset-x-4 top-1/2 z-20 flex -translate-y-1/2 justify-center">
+          <LoadNotice load={load} className="max-w-xs rounded-2xl border border-white/10 bg-gray-900/90 px-5 py-4" />
+        </div>
+      )}
 
       {/* Narration text overlay (subtitle / bubble / none) */}
       {/* The bubble at the head, as in the viewer. It used to sit at a fixed
@@ -537,16 +595,11 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
       {/* Status panel (only shown when no story or story not started) */}
       {/* Before the AR, or while something is wrong. Once it ran it stayed over
           the narrator's face repeating the panel's own hint. */}
-      {(!storyId || !story.hasStarted) && (!arActive || loadingModel || error) && (
+      {(!storyId || !story.hasStarted) && (!arActive || error) && (
         <div className="absolute left-4 right-4 top-16 z-20 max-w-xs rounded-xl border border-white/10 bg-black/70 p-4 backdrop-blur-sm">
           <p className="text-xs uppercase tracking-[0.2em] text-cyan-300">{t('arTitle')}</p>
           <p className="mt-2 text-sm text-gray-200">{status || t('pseudoArStatusReady')}</p>
-          {loadingModel && (
-            <div className="mt-2 flex items-center gap-2">
-              <div className="h-4 w-4 animate-spin rounded-full border-2 border-cyan-400 border-t-transparent shrink-0" />
-              <p className="text-xs text-cyan-300">{t('arLoadingChar')}</p>
-            </div>
-          )}
+          {!storyId && (waiting || failed) && <LoadNotice load={load} className="mt-3" />}
           {!loadingModel && error && <p className="mt-1 text-xs text-red-400">{error}</p>}
           {!cameraSupported && (
             <p className="mt-1 text-xs text-amber-400">{t('pseudoArCameraError')}</p>

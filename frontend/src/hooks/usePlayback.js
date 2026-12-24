@@ -505,6 +505,9 @@ export default function usePlayback(storyId, {
     story, scenes, loading, error,
     reload: () => setReloadKey((key) => key + 1),
     index, currentScene, ready, progress,
+    // The scene asked for is the one here: until then, nobody knows which
+    // characters there are to wait for.
+    sceneIsLoaded,
     hasStarted, isPlaying, isWaiting, hasFinished, isLastScene,
     start, restart, next, prev, goTo, togglePlay,
     transitionNote: isWaiting ? transitionNote : '',

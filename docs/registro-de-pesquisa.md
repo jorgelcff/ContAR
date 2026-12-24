@@ -26,6 +26,7 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 24/12/2026 | "Meus personagens" é montado a partir das cenas, mais o que a pessoa guardou; tirar da lista não apaga o arquivo | Histórias antigas já aparecem, e outra cena pode usar o mesmo arquivo | Projeto |
 | 24/12/2026 | Publicar dois personagens em turnos antes de medir num celular, com um modo de desligar no servidor | Ainda não haverá teste com crianças, e a página `/teste/fps` mede no aparelho | Projeto; desenho em `historias-interativas.md`, seção 5 |
 | 24/12/2026 | Durante uma pergunta, enquadrar os personagens da cintura para cima, acima das respostas; a última fala só continua na tela se couber | No celular, as respostas cobriam os dois rostos | Projeto; visto na história de demonstração. Falta validar se tirar a última fala atrapalha a compreensão |
+| 24/12/2026 | Na AR Rápida, carregar em duas partes: a primeira cena antes de abrir a câmera, com porcentagem, e a próxima durante a atual. Aviso parado, sem nada girando, e "Tentar de novo" | A câmera abria sem personagem e sem aviso, o que parecia travamento; baixar a história inteira antes faria esperar por cenas que talvez não sejam vistas | Projeto. Os 12 s até avisar que a internet pode estar lenta são um valor escolhido, a validar |
 | 24/12/2026 | Não testar com crianças por agora | Faltam o CEP e a definição do controlador dos dados | Ética e LGPD |
 | 23/12/2026 | No máximo 3 opções por pergunta | Poucas escolhas por vez | Projeto; o guia Choice Board fala em 2 a 8 |
 | 23/12/2026 | Repetir a pergunta uma vez após 20 s; no modo calmo, não repetir e esperar sem limite | Dar tempo sem pressionar | Projeto; nenhuma fonte lida fixa o tempo |
@@ -84,6 +85,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | Quadros por segundo com um avatar | Cerca de 14 | Navegador de teste sem GPU; não representa um celular |
 | Testes unitários | 375 no frontend e 398 no backend, todos passando | Histórias interativas, 23/12/2026 |
 | Testes e2e | 146 passam e 3 falham | Mesma entrega; falhas relatadas como anteriores a ela |
+| Porcentagem do carregamento na AR Rápida | Subiu de 0 a 99 sem recuar, com o avatar padrão (0,66 MB) a 80 KB/s | Chromium em computador, câmera simulada, 24/12/2026 |
+| Testes com o carregamento em duas partes | 465 unitários no frontend passam; no e2e, só as 3 falhas antigas | Mesma entrega |
 
 **Limites conhecidos**
 
@@ -96,6 +99,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - [ ] Submissão ao CEP e definição do controlador dos dados
 - [ ] Teste em celular real das histórias interativas e da sessão mediada
 - [ ] Medir em celular real a memória e os quadros por segundo com as texturas reduzidas, e a qualidade no rosto de perto
+- [ ] Carregamento da AR Rápida em celular real, com 4G. Falta também conferir se o Cloudinary informa o tamanho dos arquivos; sem ele o aviso aparece sem porcentagem
 - [ ] Falas de um diálogo passaram rápido demais uma vez, na primeira exibição da história de demonstração; não se repetiu em 3 exibições e a causa não foi achada
 - [ ] Medir dois personagens em celular real com `/teste/fps`; meta de 30 quadros por segundo. Se não alcançar, `DIALOGUE_ENABLED=false` desliga o segundo
 - [ ] Biblioteca própria de avatares inclusivos: proposta, ainda não decidida
@@ -112,7 +116,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 24/12/2026 | Diálogo da pergunta para toque e celular deitado | `052f9a4` |
 | 24/12/2026 | Dois personagens em turnos | `cec9526` a `fe13a5b` |
 | 24/12/2026 | Meus personagens, endereço único e compressão no envio | `719bce3` a `7a988ee` |
-| 24/12/2026 | Enquadramento durante perguntas e troca de cena em diálogos | branch `fix/demo-celular-e-troca-de-cena` |
+| 24/12/2026 | Enquadramento durante perguntas e troca de cena em diálogos | `2a96b2d`, `3f4f5bf` |
+| 24/12/2026 | Carregamento da AR Rápida em duas partes | branch `feat/ar-carregamento-em-partes` |
 
 ## Como manter
 

@@ -92,5 +92,24 @@ for (const theme of ['light', 'dark']) {
         expect(violations, `${tab}: ${describe(violations)}`).toEqual([]);
       }
     });
+
+    // The Fala tab in dialogue mode, filled in: the speakers' coloured chips
+    // are fixed colours, which the theme does not remap.
+    test('editor — the Fala tab in dialogue mode', async ({ authedPage }) => {
+      await authedPage.goto('/editor');
+      await authedPage.locator('[data-tour="tab-fala"]').click();
+      await authedPage.getByRole('radio', { name: /^diálogo$/i }).click();
+      const panel = authedPage.getByTestId('dialogue-panel');
+      await panel.getByRole('button', { name: /adicionar o personagem 2/i }).click();
+      let violations = await contrastViolations(authedPage);
+      expect(violations, `chooser: ${describe(violations)}`).toEqual([]);
+      await panel.getByTestId('second-chooser').getByRole('button', { name: /personagem padrão/i }).click();
+      await panel.getByRole('button', { name: /personagem 1 fala/i }).click();
+      await panel.getByRole('button', { name: /personagem 2 fala/i }).click();
+      await panel.getByTestId('dialogue-line').nth(1).locator('textarea').fill('Uma fala');
+      await panel.getByText(/pose e lugar/i).click();
+      violations = await contrastViolations(authedPage);
+      expect(violations, describe(violations)).toEqual([]);
+    });
   });
 }

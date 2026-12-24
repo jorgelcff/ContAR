@@ -27,15 +27,23 @@ test('the editor writes a dialogue the server keeps and gives back', async ({ pa
   await page.locator('[data-tour="tab-fala"]').click();
   await dismissTourIfShown(page);
 
+  // The tab shows narration or dialogue, one at a time.
+  await page.getByRole('radio', { name: /^diálogo$/i }).click();
   const panel = page.getByTestId('dialogue-panel');
-  await panel.getByRole('button', { name: /adicionar segundo personagem/i }).click();
-  await panel.getByRole('button', { name: /personagem padrão/i }).click();
-  await panel.getByRole('button', { name: /fala do personagem 1/i }).click();
-  await panel.getByRole('button', { name: /fala do personagem 2/i }).click();
+  await panel.getByRole('button', { name: /adicionar o personagem 2/i }).click();
+  await panel.getByTestId('second-chooser').getByRole('button', { name: /personagem padrão/i }).click();
+  await expect(panel.getByTestId('character-2')).toBeVisible();
+  await panel.getByRole('button', { name: /personagem 1 fala/i }).click();
+  await panel.getByRole('button', { name: /personagem 2 fala/i }).click();
   const lines = panel.getByTestId('dialogue-line');
   await expect(lines).toHaveCount(2);
   await lines.nth(0).locator('textarea').fill('Eu começo.');
   await lines.nth(1).locator('textarea').fill('E eu respondo.');
+  // The narration side says the lines play in its place.
+  await page.getByRole('radio', { name: /^narração$/i }).click();
+  await expect(page.getByText(/elas tocam no lugar desta narração/i)).toBeVisible();
+  await page.getByRole('button', { name: /ver o diálogo/i }).click();
+  await expect(lines).toHaveCount(2);
   await expect(page.locator('[data-characters]').first()).toHaveAttribute('data-characters', '2', { timeout: 30_000 });
 
   // The autosave runs a few seconds after the last edit.
@@ -48,18 +56,20 @@ test('the editor writes a dialogue the server keeps and gives back', async ({ pa
     };
   }, { timeout: 30_000 }).toEqual({ second: true, lines: [[0, 'Eu começo.'], [1, 'E eu respondo.']] });
 
-  // Reopened, the lines are there, and the second one stands in the preview.
+  // Reopened, the tab opens on the dialogue, the lines are there, and the
+  // second one stands in the preview.
   await page.evaluate(() => localStorage.removeItem('contar:scene-store'));
   await page.reload();
   await page.locator('[data-tour="tab-fala"]').click();
   await dismissTourIfShown(page);
+  await expect(page.getByRole('radio', { name: /^diálogo$/i })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByTestId('dialogue-line')).toHaveCount(2);
   await expect(page.getByTestId('dialogue-line').nth(1).locator('textarea')).toHaveValue('E eu respondo.');
   await expect(page.locator('[data-characters]').first()).toHaveAttribute('data-characters', '2', { timeout: 30_000 });
 
   // Taking the dialogue away leaves a scene of one narrator.
   page.once('dialog', (d) => d.accept());
-  await page.getByTestId('dialogue-panel').getByRole('button', { name: /tirar o diálogo/i }).click();
+  await page.getByTestId('dialogue-panel').getByRole('button', { name: /voltar a um narrador/i }).click();
   await expect.poll(async () => {
     const r = await request.get(`${API_BASE}/api/scene/${sceneId}`, { headers });
     const { content } = await r.json();

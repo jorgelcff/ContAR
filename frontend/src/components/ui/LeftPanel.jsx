@@ -148,6 +148,20 @@ export default function LeftPanel({
   };
 
   const [activeTab, setActiveTab] = useState('avatar');
+  // Narration or dialogue in the Fala tab: what the author picked for this
+  // scene, else dialogue when the scene already has one.
+  const [falaChoice, setFalaChoice] = useState({ scene: null, mode: null });
+  // A new scene gets its id on the first autosave: the choice made before
+  // that goes with it.
+  const [falaScene, setFalaScene] = useState(currentSceneId);
+  if (falaScene !== currentSceneId) {
+    setFalaScene(currentSceneId);
+    if (falaScene === '' && falaChoice.scene === '') setFalaChoice((c) => ({ ...c, scene: currentSceneId }));
+  }
+  const { dialogueLines, second: secondCharacter } = useSceneStore();
+  const sceneHasDialogue = Boolean(secondCharacter) || dialogueLines.length > 0;
+  const falaMode = (falaChoice.scene === currentSceneId && falaChoice.mode) || (sceneHasDialogue ? 'dialogue' : 'narration');
+  const linesHere = dialogueLines.some((l) => String(l.line?.[editingLanguage]?.text || '').trim() || l.line?.[editingLanguage]?.audioUrl);
 
   // Sync desktop tab when mobile nav changes
   useEffect(() => {
@@ -715,13 +729,35 @@ export default function LeftPanel({
         {/* ══ FALA TAB ════════════════════════════════════════ */}
         {activeTab === 'fala' && (
           <>
+            {/* One narrator or two characters: the scene plays one or the
+                other in a language, so the tab shows one at a time. */}
+            <div className="flex flex-col gap-1.5">
+              <p id="fala-mode-label" className={HEADING}>{t('falaModeLabel')}</p>
+              <div role="radiogroup" aria-labelledby="fala-mode-label" className="grid grid-cols-2 gap-1 rounded-lg bg-gray-900 p-1">
+                {[['narration', t('falaModeNarration')], ['dialogue', t('falaModeDialogue')]].map(([value, label]) => (
+                  <button
+                    key={value}
+                    role="radio"
+                    aria-checked={falaMode === value}
+                    onClick={() => setFalaChoice({ scene: currentSceneId, mode: value })}
+                    className={`min-h-10 rounded-md text-sm font-semibold transition-colors pointer-coarse:min-h-11 ${
+                      falaMode === value ? 'bg-gray-200 text-gray-900' : 'text-gray-300 hover:bg-gray-700'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-gray-400">{falaMode === 'dialogue' ? t('falaModeDialogueHint') : t('falaModeNarrationHint')}</p>
+            </div>
+
             <div className="flex flex-col gap-3">
               {/* Which language this narration is for. One scene can carry the
                   same line in several, each with its own recording, so a QR
                   code left at a poster serves whoever scans it. The text and
                   audio controls below always act on the language picked here. */}
               <div className="flex flex-col gap-1.5">
-                <p className={HEADING}>{t('lpNarrationLanguage')}</p>
+                <p className={HEADING}>{falaMode === 'dialogue' ? t('falaLanguage') : t('lpNarrationLanguage')}</p>
                 <div className="flex flex-wrap gap-1">
                   {NARRATION_LANGUAGES.map(({ code, label }) => {
                     const filled = filledLanguages.includes(code);
@@ -754,6 +790,15 @@ export default function LeftPanel({
                 </p>
               </div>
 
+              {falaMode === 'narration' && (<>
+              {linesHere && (
+                <p role="note" className="flex flex-wrap items-center gap-x-2 rounded-lg bg-amber-900/40 px-3 py-2 text-xs text-amber-100">
+                  {t('dlgReplacesNarration', { lang: editingLanguage.toUpperCase() })}
+                  <button onClick={() => setFalaChoice({ scene: currentSceneId, mode: 'dialogue' })} className="font-semibold underline underline-offset-2">
+                    {t('dlgSeeDialogue')}
+                  </button>
+                </p>
+              )}
               <textarea
                 rows={5}
                 aria-label={t('speech')}
@@ -772,9 +817,12 @@ export default function LeftPanel({
                   )}
                 </div>
               )}
+              </>)}
             </div>
 
-            {audio && (
+            {falaMode === 'dialogue' && <DialoguePanel language={editingLanguage} />}
+
+            {falaMode === 'narration' && audio && (
               <AudioPanel
                 lipsyncCapability={lipsyncCapability}
                 narrationLanguage={editingLanguage}
@@ -899,8 +947,6 @@ export default function LeftPanel({
                   ))}
                 </div>
               </div>
-
-              <DialoguePanel language={editingLanguage} />
           </>
         )}
 

@@ -7,6 +7,7 @@ import { generateTTS, uploadAudio, uploadModel } from '../../api/sceneApi';
 import { useDialogueEnabled } from '../../hooks/useAppConfig';
 import { defaultVoiceFor, secondVoiceFor, voicesForLanguage } from '../../utils/ttsVoices';
 import { MAX_LINES, missingLineAudio, withLineAudio } from '../../utils/dialogueDraft';
+import { placementPreset, PLACEMENTS, presetFor } from '../../utils/dialoguePlacement';
 
 // The poses that read as part of a conversation; the full list stays with the
 // first character, in the Avatar tab.
@@ -18,28 +19,53 @@ const SECOND_POSES = [
   ['celebrate', 'poseCelebrate'], ['present', 'posePresent'], ['bow', 'poseBow'],
 ];
 
+// One colour per character, the same on its card, its lines and the buttons
+// that give it a line: who says what reads at a glance.
+const TONE = [
+  // sky, not cyan: the theme turns cyan into the brand's urucum, too close to amber.
+  // The chosen chip's colours are fixed: the light theme turns gray-900 white
+  // and amber-300 dark, which left dark ink on dark amber.
+  { dot: 'bg-sky-400', bar: 'border-l-sky-400', on: 'bg-[#7dd3fc] text-[#111827]' },
+  { dot: 'bg-amber-400', bar: 'border-l-amber-400', on: 'bg-[#fcd34d] text-[#111827]' },
+];
+
 const FIELD = 'w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2.5 text-sm text-white placeholder-gray-400 focus:border-cyan-500 focus:outline-none';
-const SECONDARY = 'flex min-h-10 items-center justify-center gap-2 rounded-lg border border-gray-600 px-3 text-sm font-medium text-gray-200 transition-colors hover:bg-gray-700 disabled:opacity-50';
+const SECONDARY = 'flex min-h-10 items-center justify-center gap-2 rounded-lg border border-gray-600 px-3 text-sm font-medium text-gray-200 transition-colors hover:bg-gray-700 disabled:opacity-50 pointer-coarse:min-h-11';
+const PRIMARY = 'flex min-h-11 items-center justify-center gap-2 rounded-lg bg-cyan-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-cyan-600 disabled:opacity-50';
 const HEADING = 'text-sm font-semibold text-gray-200';
 const ICON_BUTTON = 'flex h-9 w-9 items-center justify-center rounded-lg text-gray-300 hover:bg-gray-700 disabled:opacity-30 pointer-coarse:h-11 pointer-coarse:w-11';
-const chip = (selected) => `rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
-  selected ? 'bg-gray-200 text-gray-900' : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
-}`;
+const LINK = 'rounded-md px-2 py-1 text-sm font-medium text-cyan-300 hover:bg-gray-700 pointer-coarse:min-h-11';
+
+/** Closed until asked for, like the editor's other "more" sections. */
+function Disclosure({ label, children, defaultOpen = false }) {
+  return (
+    <details open={defaultOpen} className="group">
+      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-gray-300 hover:text-gray-100 [&::-webkit-details-marker]:hidden">
+        <Icon name="chevron-right" className="h-4 w-4 transition-transform group-open:rotate-90" />
+        {label}
+      </summary>
+      <div className="flex flex-col gap-3 pt-2">{children}</div>
+    </details>
+  );
+}
 
 /**
- * The Fala tab's second character and its lines in turns
- * (docs/historias-interativas.md, section 5). Acts on the language the tab is
- * pointed at, like the narration above it.
+ * The Fala tab in dialogue mode (docs/historias-interativas.md, section 5):
+ * who is on stage, each one's voice, and the lines in turns. Acts on the
+ * language the tab is pointed at, like the narration.
  */
 export default function DialoguePanel({ language }) {
   const { t } = useTranslation();
   const { addToast } = useToast();
   const enabled = useDialogueEnabled();
   const {
-    avatarUrl, second, setSecond, setSecondTransform, clearDialogue,
+    avatarUrl, transform, setTransform,
+    second, setSecond, setSecondTransform, clearDialogue,
     dialogueLines: lines, addLine, editLine, setLineSpeaker, moveLine, removeLine, setDialogueLines,
     voices, setVoice,
   } = useSceneStore();
+  const [choosing, setChoosing] = useState(false);
+  const [address, setAddress] = useState('');
   const [uploading, setUploading] = useState(false);
   const [making, setMaking] = useState(false);
   const fileRef = useRef(null);
@@ -53,6 +79,33 @@ export default function DialoguePanel({ language }) {
   const missing = missingLineAudio(lines, language, [{ [language]: voiceOf[0] }, { [language]: voiceOf[1] }], firstVoice);
   const sameModel = /^https?:\/\//i.test(avatarUrl || '') ? avatarUrl : '';
   const defaultModel = `${window.location.origin}/default_model.glb`;
+  const placement = second ? presetFor(transform, second.transform) : null;
+
+  const source = (url) => {
+    if (!url) return '';
+    if (url === avatarUrl) return t('dlgSameAsFirst');
+    if (url.endsWith('/default_model.glb')) return t('dlgDefaultModel');
+    if (url.startsWith('blob:') || /cloudinary|\/uploads\//.test(url)) return t('dlgSourceUploaded');
+    return t('dlgSourceAddress');
+  };
+
+  // Chosen once, the second stands to the first one's right.
+  const choose = (modelUrl) => {
+    const isNew = !second;
+    setSecond({ modelUrl });
+    if (isNew) {
+      const { first, second: place } = placementPreset('right', transform);
+      Object.entries(place).forEach(([k, v]) => useSceneStore.getState().setSecondTransform(k, v));
+      Object.entries(first).forEach(([k, v]) => setTransform(k, v));
+    }
+    setChoosing(false);
+  };
+
+  const place = (name) => {
+    const { first, second: at } = placementPreset(name, transform, second?.transform);
+    Object.entries(at).forEach(([k, v]) => setSecondTransform(k, v));
+    Object.entries(first).forEach(([k, v]) => setTransform(k, v));
+  };
 
   const pickModel = async (event) => {
     const file = event.target.files?.[0];
@@ -60,7 +113,7 @@ export default function DialoguePanel({ language }) {
     if (!file) return;
     if (blobRef.current) URL.revokeObjectURL(blobRef.current);
     blobRef.current = URL.createObjectURL(file);
-    setSecond({ modelUrl: blobRef.current });
+    choose(blobRef.current);
     setUploading(true);
     try {
       const url = await uploadModel(file);
@@ -99,117 +152,151 @@ export default function DialoguePanel({ language }) {
 
   const listen = (url) => { new Audio(url).play().catch(() => {}); };
 
-  return (
-    <section data-testid="dialogue-panel" className="flex flex-col gap-4 border-t border-gray-700 pt-4">
-      <div className="flex flex-col gap-1">
-        <p className={HEADING}>{t('dlgHeading')}</p>
-        <p className="text-xs text-gray-400">{t('dlgIntro')}</p>
-        {!enabled && <p role="note" className="rounded-lg bg-amber-900/40 px-3 py-2 text-xs text-amber-200">{t('dlgOff')}</p>}
-      </div>
+  const voicePicker = (speaker) => (
+    <label className="flex items-center gap-2 text-xs text-gray-300">
+      <span className="w-10 shrink-0">{t('dlgVoice')}</span>
+      <select value={voiceOf[speaker]} onChange={(e) => setVoice(speaker, language, e.target.value)} className={`${FIELD} py-2`}>
+        {voiceList.map((v) => <option key={v.id} value={v.id}>{v.name} ({v.locale})</option>)}
+      </select>
+    </label>
+  );
 
-      {!second ? (
-        <button onClick={() => setSecond({ modelUrl: sameModel || defaultModel })} className={SECONDARY}>
-          <Icon name="avatar" className="h-4 w-4" />
-          {t('dlgAddSecond')}
+  const chooser = (
+    <div className="flex flex-col gap-2" data-testid="second-chooser">
+      <p className={HEADING}>{t('dlgWhoIsSecond')}</p>
+      {[
+        { key: 'same', label: t('dlgSameAsFirst'), hint: t('dlgSameAsFirstHint'), icon: 'avatar', go: () => choose(sameModel), off: !sameModel },
+        { key: 'default', label: t('dlgDefaultModel'), hint: t('dlgDefaultHint'), icon: 'avatar', go: () => choose(defaultModel) },
+        { key: 'upload', label: t('dlgUploadModel'), hint: t('dlgUploadHint'), icon: 'upload', go: () => fileRef.current?.click() },
+      ].filter((o) => !o.off).map((o) => (
+        <button key={o.key} onClick={o.go} className="flex min-h-14 items-center gap-3 rounded-lg border border-gray-600 px-3 py-2 text-left hover:bg-gray-700">
+          <Icon name={o.icon} className="h-5 w-5 shrink-0 text-gray-300" />
+          <span className="flex flex-col">
+            <span className="text-sm font-semibold text-gray-100">{o.label}</span>
+            <span className="text-xs text-gray-400">{o.hint}</span>
+          </span>
         </button>
-      ) : (
-        <div className="flex flex-col gap-3 rounded-lg border border-gray-700 p-3">
-          <p className={HEADING}>{t('dlgSecond')}</p>
-          <div className="grid grid-cols-2 gap-2">
-            <button onClick={() => setSecond({ modelUrl: sameModel })} disabled={!sameModel} className={SECONDARY}>{t('dlgSameModel')}</button>
-            <button onClick={() => setSecond({ modelUrl: defaultModel })} className={SECONDARY}>{t('dlgDefaultModel')}</button>
-          </div>
-          <button onClick={() => fileRef.current?.click()} disabled={uploading} className={SECONDARY}>
-            <Icon name="upload" className="h-4 w-4" />
-            {uploading ? t('uploading') : t('dlgUploadModel')}
-          </button>
-          <input ref={fileRef} type="file" accept=".glb,.vrm,model/gltf-binary,model/vrm" onChange={pickModel} className="hidden" />
-          {uploading && <p className="text-xs text-gray-400">{t('dlgUploading')}</p>}
-          <label className="flex flex-col gap-1 text-xs text-gray-300">
-            {t('dlgModelUrl')}
-            <input
-              value={second.modelUrl.startsWith('blob:') ? '' : second.modelUrl}
-              onChange={(e) => setSecond({ modelUrl: e.target.value.trim() })}
-              className={FIELD}
-              inputMode="url"
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-xs text-gray-300">
-            {t('dlgPose')}
-            <select value={second.posePreset} onChange={(e) => setSecond({ posePreset: e.target.value })} className={FIELD}>
-              {SECOND_POSES.map(([value, key]) => <option key={value} value={value}>{t(key)}</option>)}
-            </select>
-          </label>
-          {[
-            ['positionX', 'dlgSide', -2, 2, 0.05],
-            ['positionZ', 'dlgDepth', -2, 2, 0.05],
-            ['rotationY', 'dlgTurn', -90, 90, 5],
-            ['scale', 'dlgSize', 0.5, 1.5, 0.05],
-          ].map(([key, label, min, max, step]) => (
-            <label key={key} className="flex items-center gap-2 text-xs text-gray-300">
-              <span className="w-28 shrink-0">{t(label)}</span>
-              <input
-                type="range" min={min} max={max} step={step}
-                value={second.transform?.[key] ?? 0}
-                onChange={(e) => setSecondTransform(key, Number(e.target.value))}
-                className="flex-1 accent-cyan-400"
-              />
-            </label>
-          ))}
-          <button
-            onClick={() => { if (window.confirm(t('dlgRemoveConfirm'))) clearDialogue(); }}
-            className={`${SECONDARY} text-red-300`}
-          >
-            {t('dlgRemove')}
-          </button>
+      ))}
+      <Disclosure label={t('dlgFromAddress')}>
+        <div className="flex gap-2">
+          <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="https://…/modelo.glb" inputMode="url" aria-label={t('dlgModelUrl')} className={FIELD} />
+          <button onClick={() => choose(address.trim())} disabled={!/^https?:\/\/\S+$/i.test(address.trim())} className={SECONDARY}>{t('dlgUse')}</button>
         </div>
-      )}
+      </Disclosure>
+      {second && <button onClick={() => setChoosing(false)} className={`${LINK} self-start`}>{t('cancel')}</button>}
+    </div>
+  );
 
+  return (
+    <section data-testid="dialogue-panel" className="flex flex-col gap-5">
+      {!enabled && <p role="note" className="rounded-lg bg-amber-900/40 px-3 py-2 text-xs text-amber-100">{t('dlgOff')}</p>}
+      <input ref={fileRef} type="file" accept=".glb,.vrm,model/gltf-binary,model/vrm" onChange={pickModel} className="hidden" />
+
+      {/* ── Who is on stage ── */}
       <div className="flex flex-col gap-2">
-        <p className={HEADING}>{t('dlgVoices', { lang: LANG })}</p>
-        {[0, ...(second ? [1] : [])].map((speaker) => (
-          <label key={speaker} className="flex items-center gap-2 text-xs text-gray-300">
-            <span className="w-28 shrink-0">{who(speaker)}</span>
-            <select
-              value={voiceOf[speaker]}
-              onChange={(e) => setVoice(speaker, language, e.target.value)}
-              className={FIELD}
-            >
-              {voiceList.map((v) => <option key={v.id} value={v.id}>{v.name} ({v.locale})</option>)}
-            </select>
-          </label>
-        ))}
+        <p className={HEADING}>{t('dlgCharacters')}</p>
+
+        <div className="flex flex-col gap-2 rounded-lg border border-gray-700 p-3" data-testid="character-1">
+          <div className="flex items-center gap-2">
+            <span aria-hidden className={`h-3 w-3 rounded-full ${TONE[0].dot}`} />
+            <span className="text-sm font-semibold text-gray-100">{t('dlgFirst')}</span>
+          </div>
+          <p className={`text-xs ${avatarUrl ? 'text-gray-400' : 'text-amber-200'}`}>{avatarUrl ? t('dlgFromAvatarTab') : t('dlgNoFirst')}</p>
+          {voicePicker(0)}
+        </div>
+
+        {second && !choosing ? (
+          <div className="flex flex-col gap-2 rounded-lg border border-gray-700 p-3" data-testid="character-2">
+            <div className="flex items-center gap-2">
+              <span aria-hidden className={`h-3 w-3 rounded-full ${TONE[1].dot}`} />
+              <span className="text-sm font-semibold text-gray-100">{t('dlgSecondShort')}</span>
+              <button onClick={() => setChoosing(true)} className={`${LINK} ml-auto`}>{t('dlgChange')}</button>
+            </div>
+            <p className="-mt-1 truncate text-xs text-gray-400">{uploading ? t('uploading') : source(second.modelUrl)}</p>
+            {uploading && <p className="text-xs text-gray-400">{t('dlgUploading')}</p>}
+            {voicePicker(1)}
+            <Disclosure label={t('dlgAdjust')}>
+              <label className="flex flex-col gap-1 text-xs text-gray-300">
+                {t('dlgPose')}
+                <select value={second.posePreset} onChange={(e) => setSecond({ posePreset: e.target.value })} className={FIELD}>
+                  {SECOND_POSES.map(([value, key]) => <option key={value} value={value}>{t(key)}</option>)}
+                </select>
+              </label>
+              <div className="flex flex-col gap-1.5">
+                <p className="text-xs text-gray-300">{t('dlgWhere')}</p>
+                <div className="grid grid-cols-3 gap-1">
+                  {PLACEMENTS.map((name) => (
+                    <button
+                      key={name}
+                      onClick={() => place(name)}
+                      aria-pressed={placement === name}
+                      className={`min-h-10 rounded-lg px-2 text-xs font-medium pointer-coarse:min-h-11 ${placement === name ? 'bg-gray-200 text-gray-900' : 'bg-gray-700 text-gray-200 hover:bg-gray-600'}`}
+                    >
+                      {t({ right: 'dlgRight', left: 'dlgLeft', facing: 'dlgFacing' }[name])}
+                    </button>
+                  ))}
+                </div>
+                {placement === 'facing' && <p className="text-xs text-gray-400">{t('dlgFacingHint')}</p>}
+              </div>
+              <Disclosure label={t('dlgFineTune')}>
+                {[
+                  ['positionX', 'dlgSide', -2, 2, 0.05, (v) => `${v.toFixed(2)} m`],
+                  ['positionZ', 'dlgDepth', -2, 2, 0.05, (v) => `${v.toFixed(2)} m`],
+                  ['rotationY', 'dlgTurn', -90, 90, 5, (v) => `${Math.round(v)}°`],
+                  ['scale', 'dlgSize', 0.5, 1.5, 0.05, (v) => `${Math.round(v * 100)}%`],
+                ].map(([key, label, min, max, step, show]) => {
+                  const value = Number(second.transform?.[key] ?? 0);
+                  return (
+                    <label key={key} className="flex items-center gap-2 text-xs text-gray-300">
+                      <span className="w-28 shrink-0">{t(label)}</span>
+                      <input type="range" min={min} max={max} step={step} value={value}
+                        onChange={(e) => setSecondTransform(key, Number(e.target.value))} className="flex-1 accent-cyan-400" />
+                      <span className="w-12 text-right font-mono tabular-nums">{show(value)}</span>
+                    </label>
+                  );
+                })}
+              </Disclosure>
+              <button
+                onClick={() => { if (window.confirm(t('dlgRemoveSecondConfirm'))) setSecond(null); }}
+                className={`${LINK} self-start text-red-300`}
+              >
+                {t('dlgRemoveSecond')}
+              </button>
+            </Disclosure>
+          </div>
+        ) : choosing || !second ? (
+          choosing ? <div className="rounded-lg border border-gray-600 p-3">{chooser}</div> : (
+            <button onClick={() => setChoosing(true)} className="flex min-h-14 items-center justify-center gap-2 rounded-lg border border-dashed border-gray-500 text-sm font-semibold text-gray-200 hover:bg-gray-700">
+              <span aria-hidden className={`h-3 w-3 rounded-full ${TONE[1].dot}`} />
+              + {t('dlgAddSecondShort')}
+            </button>
+          )
+        ) : null}
       </div>
 
+      {/* ── The lines ── */}
       <div className="flex flex-col gap-2">
-        <p className={HEADING}>{t('dlgLines', { lang: LANG })}</p>
-        {!lines.length && <p className="text-xs text-gray-400">{t('dlgNoLines')}</p>}
-        <ol className="flex flex-col gap-3">
+        <div>
+          <p className={HEADING}>{t('dlgLines', { lang: LANG })}</p>
+          <p className="text-xs text-gray-400">{lines.length ? t('dlgLinesHint') : t('dlgNoLines')}</p>
+        </div>
+        <ol className="flex flex-col gap-2">
           {lines.map((l, i) => {
             const words = l.line[language] || { text: '', audioUrl: '' };
             const speaker = second ? l.speaker : 0;
             return (
-              <li key={l.id} data-testid="dialogue-line" className="flex flex-col gap-2 rounded-lg border border-gray-700 p-2.5">
-                <div className="flex items-center gap-1">
-                  <span className="mr-auto text-xs font-semibold text-gray-300">{t('dlgLineN', { n: i + 1 })}</span>
-                  <button onClick={() => moveLine(l.id, -1)} disabled={i === 0} aria-label={t('dlgMoveUp')} className={ICON_BUTTON}>
-                    <Icon name="chevron-right" className="h-4 w-4 -rotate-90" />
-                  </button>
-                  <button onClick={() => moveLine(l.id, 1)} disabled={i === lines.length - 1} aria-label={t('dlgMoveDown')} className={ICON_BUTTON}>
-                    <Icon name="chevron-right" className="h-4 w-4 rotate-90" />
-                  </button>
-                  <button onClick={() => removeLine(l.id)} aria-label={t('dlgDelete')} className={ICON_BUTTON}>
-                    <Icon name="trash" className="h-4 w-4" />
-                  </button>
-                </div>
-                {second && (
-                  <div role="group" aria-label={t('dlgWho')} className="flex gap-1">
+              <li key={l.id} data-testid="dialogue-line" className={`flex flex-col gap-2 rounded-lg border border-gray-700 border-l-4 p-2.5 ${TONE[speaker].bar}`}>
+                {second ? (
+                  <div role="radiogroup" aria-label={t('dlgWho')} className="grid grid-cols-2 gap-1">
                     {[0, 1].map((s) => (
-                      <button key={s} onClick={() => setLineSpeaker(l.id, s)} aria-pressed={speaker === s} className={chip(speaker === s)}>
+                      <button key={s} role="radio" aria-checked={speaker === s} onClick={() => setLineSpeaker(l.id, s)}
+                        className={`min-h-9 rounded-md px-2 text-xs font-semibold pointer-coarse:min-h-11 ${speaker === s ? TONE[s].on : 'bg-gray-700 text-gray-300 hover:bg-gray-600'}`}>
                         {who(s)}
                       </button>
                     ))}
                   </div>
+                ) : (
+                  <span className="text-xs font-semibold text-gray-300">{t('dlgLineN', { n: i + 1 })}</span>
                 )}
                 <textarea
                   rows={2}
@@ -219,34 +306,56 @@ export default function DialoguePanel({ language }) {
                   aria-label={`${t('dlgLineN', { n: i + 1 })}: ${who(speaker)}`}
                   className={`${FIELD} resize-none`}
                 />
-                <div className="flex items-center gap-2 text-xs">
+                <div className="flex items-center gap-1 text-xs">
                   {words.audioUrl ? (
                     <>
                       <span className="flex items-center gap-1 text-emerald-300"><Icon name="check" className="h-3.5 w-3.5" />{t('dlgHasAudio')}</span>
-                      <button onClick={() => listen(words.audioUrl)} className="ml-auto rounded-md px-2 py-1 text-cyan-300 hover:bg-gray-700">{t('dlgListen')}</button>
+                      <button onClick={() => listen(words.audioUrl)} className={`${LINK} text-xs`}>{t('dlgListen')}</button>
                     </>
                   ) : words.text.trim() ? (
                     <span className="text-gray-400">{t('dlgNoAudio')}</span>
                   ) : null}
+                  <span className="ml-auto flex shrink-0">
+                    <button onClick={() => moveLine(l.id, -1)} disabled={i === 0} aria-label={t('dlgMoveUp')} className={ICON_BUTTON}>
+                      <Icon name="chevron-right" className="h-4 w-4 -rotate-90" />
+                    </button>
+                    <button onClick={() => moveLine(l.id, 1)} disabled={i === lines.length - 1} aria-label={t('dlgMoveDown')} className={ICON_BUTTON}>
+                      <Icon name="chevron-right" className="h-4 w-4 rotate-90" />
+                    </button>
+                    <button onClick={() => removeLine(l.id)} aria-label={t('dlgDelete')} className={ICON_BUTTON}>
+                      <Icon name="trash" className="h-4 w-4" />
+                    </button>
+                  </span>
                 </div>
               </li>
             );
           })}
         </ol>
-        <div className={`grid gap-2 ${second ? 'grid-cols-2' : 'grid-cols-1'}`}>
-          <button onClick={() => addLine(0)} disabled={lines.length >= MAX_LINES} className={SECONDARY}>+ {t('dlgAddLineFirst')}</button>
-          {second && (
-            <button onClick={() => addLine(1)} disabled={lines.length >= MAX_LINES} className={SECONDARY}>+ {t('dlgAddLineSecond')}</button>
-          )}
+        <div className="flex flex-col gap-2">
+          {[0, ...(second ? [1] : [])].map((s) => (
+            <button key={s} onClick={() => addLine(s)} disabled={lines.length >= MAX_LINES} className={SECONDARY}>
+              <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${TONE[s].dot}`} />
+              + {s === 1 ? t('dlgAddLineSecond') : t('dlgAddLineFirst')}
+            </button>
+          ))}
         </div>
         {lines.length >= MAX_LINES && <p className="text-xs text-gray-400">{t('dlgMax')}</p>}
         {missing.length > 0 && (
-          <button onClick={makeAudio} disabled={making} className={SECONDARY}>
+          <button onClick={makeAudio} disabled={making} className={PRIMARY}>
             <Icon name="volume" className="h-4 w-4" />
             {making ? t('dlgMakingAudio') : t('dlgMakeAudio', { count: missing.length })}
           </button>
         )}
       </div>
+
+      {(second || lines.length > 0) && (
+        <button
+          onClick={() => { if (window.confirm(t('dlgRemoveConfirm'))) clearDialogue(); }}
+          className={`${LINK} self-start text-gray-400`}
+        >
+          {t('dlgRemove')}
+        </button>
+      )}
     </section>
   );
 }

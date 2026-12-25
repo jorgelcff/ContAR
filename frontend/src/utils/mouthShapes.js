@@ -55,6 +55,23 @@ export function soundAt(cues, time) {
   return cue ? String(cue.value).toUpperCase() : 'X';
 }
 
+// Further apart than this, two frames are a jump (a pause, a seek), not a slow phone.
+const SLOWEST_FRAME = 0.25;
+
+/**
+ * The sound to show now, given when the last frame was. Lips meet for a p, b
+ * or m in as little as 40 ms, and at 12 frames a second one in two of them fell
+ * between frames and was never seen. A closure missed that way is shown in the
+ * frame after it: a little late reads as speech, open lips on an m do not.
+ */
+export function soundSince(cues, last, time) {
+  const now = soundAt(cues, time);
+  const gap = time - last;
+  if (now === 'B' || !(gap > 0 && gap <= SLOWEST_FRAME)) return now;
+  const missed = cues.some((c) => c.start > last && c.end <= time && String(c.value).toUpperCase() === 'B');
+  return missed ? 'B' : now;
+}
+
 /**
  * The weights for a sound, by plain name. Loudness only shades the open ones:
  * lips that meet for a "p" or touch the teeth for an "f" do so however softly

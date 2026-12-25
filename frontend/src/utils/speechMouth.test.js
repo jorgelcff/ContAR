@@ -42,6 +42,17 @@ describe('the mouth of whoever speaks', () => {
     expect(mouth.read(playing(0.9), null, words, 1.2).sound).toBe('X');
   });
 
+  it('shows the lips meeting even when that falls between two frames', () => {
+    // A 40 ms "b" at 0.10 s, on a phone drawing 12 frames a second.
+    const words = { track: 'A10B4A80' };
+    const mouth = createSpeechMouth();
+    const at = (t) => mouth.read(playing(t), null, words, 1 + t).sound;
+    expect([0.08, 0.16, 0.24].map(at)).toEqual(['A', 'B', 'A']);
+    // Seen already: not a second time. And a jump over it is not a slow frame.
+    expect([0.02, 0.12, 0.2].map(at)).toEqual(['A', 'B', 'A']);
+    expect([0.01, 0.7].map(at)).toEqual(['A', 'A']);
+  });
+
   it('spreads the words over the voice when nothing was measured', async () => {
     await loadEnvelope('http://x/guess.mp3');
     const mouth = createSpeechMouth();

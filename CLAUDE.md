@@ -107,7 +107,8 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
 - **Lip sync**: há avatares com formas de boca (Avaturn T2, Streamoji, VALID) e sem
   (`default_model.glb`, Avaturn T1). Nos sem, a boca mexe por uma mandíbula sintética
   (`utils/syntheticJaw.js`), que acha a boca pelo perfil do rosto e lê vértices **através da skin** — obrigatório para modelos quantizados.
-  Cenas novas começam com `default_avatar.glb` (visemas, 1,21 MB; `utils/defaultModel.js`);
+  O padrão é `default_avatar.glb` (visemas, 1,21 MB; `utils/defaultModel.js`): visitante sem conta,
+  personagem 2 e RA sem avatar. Quem tem conta começa a cena sem avatar;
   `default_model.glb` fica, porque cenas antigas guardam o endereço dele.
 - **Boca som por som**: os tempos da Azure são guardados junto de cada gravação no campo
   `mouth` (`utils/mouthCues.js`; o servidor confere em `backend/utils/mouthTrack.js`: mude os

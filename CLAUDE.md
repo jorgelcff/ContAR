@@ -123,6 +123,9 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   O segundo personagem (`SecondCharacterPanel.jsx`) segue as mesmas regras.
   "Meus personagens" (`/api/characters`) junta o que foi guardado e o que as cenas usam.
   No celular, `utils/capTextures.js` reduz texturas a 1024 ao carregar.
+- **Criar personagem** (`/teste/avatar`, prova de conceito fora do menu): `utils/avatarMaker.js` (regras) e
+  `utils/avatarBuild.js` (3D). Os cinco da VALID têm o mesmo corpo, ponto a ponto na textura; as áreas de
+  pele, camisa, calça e cabelo estão em `public/characters/areas/*.png` (as cores são o código da área). Boca e ossos são sempre os da base.
 - **Narração multilíngue**: `utils/narration.js`. Um idioma vale se tem texto
   **ou** áudio próprio; nunca empresta áudio nem texto de outro.
 - **Player**: a lógica de reprodução é uma só para 2D e AR

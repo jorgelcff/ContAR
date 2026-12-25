@@ -517,7 +517,10 @@ export default function AvatarMakerPage() {
             {saving.step === 'done' && <p role="status" className="text-sm text-green-300">{t('amSaved', { mb: saving.mb })}</p>}
             {saving.step === 'failed' && <p role="alert" className="text-sm text-amber-200">{t('amSaveFailed')}</p>}
           </Group>
-          <p className="text-xs text-gray-400">{t('amCredits')}</p>
+          <p className="text-xs text-gray-400">
+            {t('amCredits')}{" "}
+            <a href={`${import.meta.env.BASE_URL}licenses.txt`} target="_blank" rel="noreferrer" className="underline">{t('licencesLink')}</a>
+          </p>
         </div>
       </main>
     </div>

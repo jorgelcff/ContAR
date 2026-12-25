@@ -13,7 +13,7 @@ test('a new scene has characters ready to pick, and keeps the one picked', async
   await page.goto('/editor');
   await page.locator('[data-tour="scene-canvas"]').waitFor({ timeout: 20_000 });
   const ready = page.getByTestId('ready-characters');
-  await expect(ready.getByRole('button')).toHaveCount(6);
+  await expect(ready.getByRole('button')).toHaveCount(18);
   const saved = page.waitForResponse((r) => r.request().method() === 'POST' && r.url() === `${API_BASE}/api/scene`, { timeout: 40_000 });
   await ready.getByRole('button', { name: 'Suéter vermelho' }).click();
   // Still there: trying the next one is one tap.

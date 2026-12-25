@@ -536,7 +536,10 @@ export default function LeftPanel({
                     current={avatarUrl}
                     onSelect={(url) => { setReadyOpen(true); setUrlInput(url); setAvatarUrl(url); }}
                   />
-                  <p className="text-xs text-gray-400">{t('rcCredit')}</p>
+                  <p className="text-xs text-gray-400">
+                    {t('rcCredit')}{" "}
+                    <a href={`${import.meta.env.BASE_URL}licenses.txt`} target="_blank" rel="noreferrer" className="underline">{t('licencesLink')}</a>
+                  </p>
                 </>
               )}
             </div>

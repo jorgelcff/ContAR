@@ -79,6 +79,12 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 25/12/2026 | Quatro barbas, na cor do cabelo; não aparecem em criança | Diferenciam rostos que na biblioteca são parecidos | Projeto |
 | 25/12/2026 | Implante coclear, óculos escuros, sensor de glicose, bomba de insulina e um olho voltado para dentro ou para fora | A conferência com as 17 diretrizes mostrou a falta: elas pedem ao menos cinco tipos de tecnologia assistiva, com mais de uma opção em cada, e partes do corpo assimétricas | Zhang et al., CHI 2025 |
 | 25/12/2026 | Cordão de girassol e estampas de girassol e de infinito colorido, como roupa e sem explicar para que servem na tela | As diretrizes pedem símbolos para deficiências que não aparecem. O cordão de girassóis é símbolo nacional das deficiências ocultas no Brasil, de uso opcional | Zhang et al., CHI 2025; Lei 14.624/2023 |
+| 25/12/2026 | O texto da licença MIT da VALID passa a acompanhar o site, em `licenses.txt`, com link nos créditos | A licença pede que o aviso de autoria e o texto acompanhem as cópias. O ContAR só mostrava o nome da biblioteca e "MIT" | LICENSE da VALID e do repositório das versões em glTF, lidas inteiras |
+| 25/12/2026 | Proposta, **ainda não decidida**: biblioteca própria com o corpo e o rosto do MakeHuman (CC0), mantendo os cabelos, sinais e recursos já feitos no ContAR. O Rocketbox (MIT) só como profissionais prontos | A VALID se esgotou: rosto é escolha entre cabeças prontas e não há criança. No MakeHuman o rosto vem de medidas e há corpo de criança. Ele perde em cabelo e pele, por isso não substitui a VALID como está | Teste de 25/12 descrito nas medições |
+| 25/12/2026 | **Decidido:** somar personagens prontos do Rocketbox, e não criar agora uma biblioteca própria sobre o MakeHuman | Escolha do autor, vendo o teste das duas fontes: rostos mais bem-acabados e pouco trabalho, ao custo de não trocar rosto, cabelo ou roupa | Teste de 25/12 descrito nas medições |
+| 25/12/2026 | Entram 12 dos 115: oito pessoas com roupa de trabalho e as quatro crianças, em dois grupos com título. Os nomes descrevem a roupa, não a profissão nem a origem | Histórias sociais costumam ter médico, dentista, bombeiro. O mesmo jaleco serve a mais de uma profissão. Ficaram de fora policiais, militares e quem tem o rosto coberto. Oito é pouco para representar bem: entre os adultos escolhidos, três têm pele escura | Projeto; a escolha não foi vista por especialistas |
+| 25/12/2026 | Avatar que vem com os braços em diagonal tem os braços abertos ao carregar, antes de qualquer movimento | Os movimentos contam a partir de braços na horizontal; sem isso os braços iam para trás do corpo. Vale para qualquer avatar enviado, menos VRM | Medido e visto em imagem |
+| 25/12/2026 | Boca do Rocketbox com receita própria, mais fechada nas vogais | Com os pesos usados nos outros avatares, todo "a" parecia um grito | Ajustado à vista |
 
 ### O criador diante das 17 diretrizes de Zhang et al.
 
@@ -133,6 +139,10 @@ Várias foram lidas só em parte ou por extração automática. **Abra o origina
 | [Weinberg et al., Acta Orthopaedica 2017](https://pmc.ncbi.nlm.nih.gov/articles/PMC5385114) | Altura sentada em relação à altura, por idade: 0,00086 × idade² − 0,02190 × idade + 0,6525. Lida por resumo automático | População atual ou brasileira: são 290 crianças de Ohio medidas entre 1930 e 1942 |
 | [Snyder et al., Universidade de Michigan, 1972](https://deepblue.lib.umich.edu/bitstream/handle/2027.42/28/19941.0001.001.pdf?sequence=2) | Medidas aos 8 anos: altura perto de 125 cm, sentada 66 cm, ombros 28 cm, cabeça 19 cm de comprimento. Lida por resumo automático | População brasileira; crianças com deficiência |
 | Ramanathan e Chellappa, Modeling age progression in young faces | Que o rosto cresce em ritmos diferentes por região (medidas de Farkas). Lida por resumo automático | Os valores usados aqui, ajustados à vista |
+| [MakeHuman](https://static.makehumancommunity.org/about/license.html) e [MPFB2](https://github.com/makehumancommunity/mpfb2) | Corpo, formas, texturas e esqueletos em CC0, sem crédito obrigatório; o código é GPL/AGPL e não foi usado. Licença lida; lista de pacotes lida | Pacotes extras em CC-BY, que pedem crédito; qualidade do rosto de criança segundo especialistas |
+| [HumanForge](https://github.com/abdulrehman043/humanforge) | Que dá para fazer no navegador um criador sobre o MakeHuman. Código MIT, dados CC0. README e parte do código lidos | Crianças: só faz adultos. Projeto novo, sem histórico de manutenção |
+| [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) e [versão em glTF](https://github.com/ch-bas/rocketbox-threejs) | 115 pessoas prontas, MIT, com formas de boca. Licença lida; todas vistas em miniatura | Trocar rosto, cabelo ou roupa; variedade: a maioria dos adultos comuns é branca, e há 4 crianças |
+| [Anny, Naver Labs](https://arxiv.org/abs/2511.03589) | Modelo de corpo de todas as idades feito sobre o MakeHuman. Só o resumo lido | Cabelo, roupa e textura |
 
 As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 
@@ -201,6 +211,10 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - 25/12/2026, criador ampliado, num computador sem GPU com Chromium: 636 testes unitários e 4 de navegador da página passaram. Dois personagens com tudo que é novo somado foram salvos, comprimidos e reabertos com 2,22 e 2,17 MB, iguais ao original à vista. Os 43 desenhos novos de escolha somam 73 KB. O pacote inicial continua em 686 KB.
 - O vitiligo saía riscado: cada ponto da borda de um triângulo era pintado duas vezes. Corrigido, com teste.
 - Não testado: celular real, RA, leitor de tela, voz real com os rostos novos, e todas as combinações entre cabelos, idades e acessórios.
+- 25/12/2026, teste de fontes de personagem, fora do repositório, em computador sem GPU com Chromium. Doze pessoas do MakeHuman, de 6 a 85 anos, montadas por um conversor próprio a partir dos dados CC0, e seis do Rocketbox. Ossos e formas de boca do Rocketbox foram renomeados. Em imagens paradas, as duas abriram a boca nos sons testados (três) e fizeram cinco poses (parado, concordar, triste, andar, dançar). MakeHuman: 36 a 54 mil triângulos, 2,2 a 3,1 MB sem comprimir e 0,68 a 0,79 MB depois da compressão do envio, medida em três. Rocketbox: 6,7 a 12 mil triângulos, 0,76 a 1,74 MB sem a nossa compressão.
+- Defeito achado no mesmo teste: personagem cujo arquivo vem com os braços caídos em diagonal, e não abertos na horizontal, fica com os braços para trás do corpo nas nossas animações. Abrir os braços antes de animar resolveu em 12 de 12. Isso pode atingir quem envia avatar próprio.
+- 25/12/2026, os 12 do Rocketbox no ContAR, em computador sem GPU com Chromium: arquivos de 0,70 a 1,23 MB, 11 MB no total no servidor; cada história baixa só os que usa. Os sete modelos que já tínhamos à mão (o padrão, o antigo e cinco da VALID) não são alterados pela correção dos braços. Vistos em imagem: seis rostos em cinco sons, os 12 parados, três em nove outras poses e mais três em quatro. No editor, uma pessoa de jaleco e uma criança frente a frente; no celular emulado, a lista e o palco.
+- Limites do teste das duas fontes: semelhança e qualidade foram julgadas a olho, por imagem parada; nada foi visto em celular, em RA ou com voz real, nem por especialistas.
 
 ## Em aberto
 
@@ -222,7 +236,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - [ ] Levar o criador para dentro do editor e permitir reabrir um personagem salvo para mudar
 - [ ] Detalhes de caimento a melhorar: pontas do véu levantam nos ombros, a barriga passa um pouco da cintura da saia no corpo maior, e um resto de sombra aparece no tornozelo sob a saia
 - [ ] Em RA, um personagem criança sozinho aparece do mesmo tamanho que um adulto; com dois, a diferença se mantém
-- [ ] Biblioteca própria de avatares inclusivos: proposta, ainda não decidida
+- [ ] Personagens do Rocketbox: ver em celular real, em RA e com voz real; validar com especialistas quais profissões faltam. O capacete de bombeiro e alguns uniformes são de fora do Brasil
+- [ ] Biblioteca própria de avatares inclusivos: testada em 25/12/2026 sobre o MakeHuman e adiada; serve se faltarem rostos ou crianças
 
 ## Histórico de entregas
 
@@ -251,7 +266,9 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 25/12/2026 | Idades, tipos de corpo, roupas, véu, turbante, cadeira de rodas, bengalas e próteses no criador | `9ffb286` |
 | 25/12/2026 | Dez pessoas prontas, rosto e silhueta separados, controles contínuos, estampas, miniaturas, desfazer e rascunho no criador | `9539037` |
 | 25/12/2026 | Personagem parado de frente, mãos nas bengalas, jaleco e casaco refeitos, girar e aproximar no criador | `7bf0e17` |
-| 25/12/2026 | Mais rostos, cabelos, sinais de pele, barbas, recursos de deficiência e símbolos no criador; conferência com as 17 diretrizes | branch `feat/criador-cabelos-rostos-sinais` |
+| 25/12/2026 | Mais rostos, cabelos, sinais de pele, barbas, recursos de deficiência e símbolos no criador; conferência com as 17 diretrizes | `bf37618` |
+| 25/12/2026 | Pesquisa de fontes de personagem e texto das licenças no site | branch `docs/fontes-de-personagens` |
+| 25/12/2026 | Doze personagens do Rocketbox e braços de avatares em diagonal | branch `feat/personagens-rocketbox` |
 
 ## Como manter
 

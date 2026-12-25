@@ -113,6 +113,9 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   personagem 2 e RA sem avatar. Quem tem conta começa a cena sem avatar e escolhe entre seis
   personagens prontos (`utils/readyCharacters.js`: o padrão e cinco da VALID, nomeados pela roupa);
   `default_model.glb` fica, porque cenas antigas guardam o endereço dele.
+- **Rocketbox**: 12 personagens prontos (trabalho e crianças) em `public/characters/rocketbox/`, listados em `utils/rocketbox.js` e gerados por
+  `frontend/scripts/rocketbox.mjs` (só renomeia ossos e formas). Não servem de base para o criador. `utils/openArms.js` abre os braços de quem vem em A antes de
+  tudo que lê a pose de descanso. Licenças em `public/licenses.txt`: fonte nova entra lá.
 - **Boca som por som**: os tempos da Azure são guardados junto de cada gravação no campo
   `mouth` (`utils/mouthCues.js`; o servidor confere em `backend/utils/mouthTrack.js`: mude os
   dois). Áudio novo troca `mouth` junto, sempre. Sem ele, `utils/speechMouth.js` estima pelo

@@ -14,7 +14,7 @@ import { VALID_BASE } from './modelUrl';
  * Mouth shapes and bones stay the base's own, which is what keeps it speaking
  * and taking every pose.
  */
-export const BASES = READY_CHARACTERS.filter((c) => c.model !== DEFAULT_MODEL).map((c) => ({
+export const BASES = READY_CHARACTERS.filter((c) => c.group === 'people' && c.model !== DEFAULT_MODEL).map((c) => ({
   ...c,
   areas: `/characters/areas/${c.id}.png`,
   // The men's hair is painted on the head; the others wear theirs as a separate piece.

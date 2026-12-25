@@ -1,8 +1,9 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { FACES, NEW_LOOK, whoIs } from './avatarMaker';
+import { ACCESSORIES, FACES, HAIR_STYLES, NEW_LOOK, whoIs } from './avatarMaker';
 import { BOTTOMS, HEADWEAR, OVERS, TOPS } from './outfits';
 import { PRINTS } from './prints';
+import { BEARDS, SIGNS } from './skinMarks';
 import { PEOPLE, cleanLook, keepDraft, randomLook, readDraft, redo, startSteps, step, undo } from './makerLooks';
 
 const seeded = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
@@ -22,7 +23,7 @@ describe('where to start from', () => {
   });
 
   it('has a picture for everything shown as one', () => {
-    for (const { picture } of [...PEOPLE, ...FACES, ...TOPS, ...BOTTOMS, ...OVERS, ...HEADWEAR, ...PRINTS]) expect(existsSync(`public${picture}`), picture).toBe(true);
+    for (const { picture } of [...PEOPLE, ...FACES, ...TOPS, ...BOTTOMS, ...OVERS, ...HEADWEAR, ...PRINTS, ...HAIR_STYLES, ...SIGNS, ...BEARDS, ...ACCESSORIES.map((id) => ({ picture: `/characters/parts/${id}.webp` }))]) expect(existsSync(`public${picture}`), picture).toBe(true);
   });
 });
 
@@ -65,8 +66,8 @@ describe('the draft', () => {
     expect(readDraft(box)).toBe(null);
     box.setItem('contar:avatar-draft', '{');
     expect(readDraft(box)).toBe(null);
-    box.setItem('contar:avatar-draft', JSON.stringify({ look: { base: 'gone', build: 'wide', tune: { jaw: 9 }, skin: 'url(x)', accessories: 'glasses' } }));
-    expect(readDraft(box).look).toMatchObject({ base: NEW_LOOK.base, build: 0, skin: '', accessories: [], tune: { jaw: 1 } });
+    box.setItem('contar:avatar-draft', JSON.stringify({ look: { base: 'gone', build: 'wide', tune: { jaw: 9 }, skin: 'url(x)', accessories: 'glasses', signs: ['gone', 'moles'], beard: 'gone' } }));
+    expect(readDraft(box).look).toMatchObject({ base: NEW_LOOK.base, build: 0, skin: '', accessories: [], signs: ['moles'], beard: '', gaze: '', tune: { jaw: 1 } });
     const shut = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } };
     expect(readDraft(shut)).toBe(null);
     expect(() => keepDraft({}, shut)).not.toThrow();

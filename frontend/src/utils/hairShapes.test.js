@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
-  boxBraids, boxParting, coilyHair, cornrows, finer, headSurface, rowParting, scalpPatch, seeded, shouldersUnder,
+  boxBraids, boxParting, coilyHair, cornrows, finer, headSurface, puffs, rowParting, scalpPatch, seeded, shouldersUnder,
 } from './hairShapes';
 
 // A head: a ball of 9 cm, hair on what is above and behind the face.
@@ -89,6 +89,14 @@ describe('hair made here', () => {
       if (p.y > 0.04) far = Math.max(far, p.length() - head.reach(p.clone().normalize()));
     });
     expect(far).toBeLessThan(0.008);
+  });
+
+  it('sets two puffs on the head, one on each side and none on the face', () => {
+    const { solid, loose, bands } = puffs(surface);
+    const x = [];
+    each(solid, (p) => { x.push(p.x); expect(p.z).toBeLessThan(0.07); expect(p.y).toBeGreaterThan(0); });
+    expect(Math.max(...x)).toBeCloseTo(-Math.min(...x), 2);
+    expect((solid.index.count + loose.index.count + bands.index.count) / 3).toBeLessThan(26000);
   });
 
   it('stops hanging braids at the shoulders', () => {

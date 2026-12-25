@@ -11,6 +11,9 @@ export const PRINTS = [
   { id: 'cat', labelKey: 'amPrintCat', dyed: true },
   { id: 'sun', labelKey: 'amPrintSun' },
   { id: 'rainbow', labelKey: 'amPrintRainbow' },
+  // Signs some people choose to be known by: neurodiversity, and a disability that does not show.
+  { id: 'infinity', labelKey: 'amPrintInfinity' },
+  { id: 'sunflower', labelKey: 'amPrintSunflower' },
 ].map((p) => ({ ...p, picture: `/characters/parts/${p.id}.webp` }));
 export const printById = (id) => PRINTS.find((p) => p.id === id) || null;
 
@@ -32,6 +35,21 @@ const inCat = (x, y) => {
   return ear || Math.hypot(x / 0.8, (y + 0.08) / 0.66) < 1;
 };
 const BANDS = [[214, 69, 65], [236, 145, 52], [245, 206, 74], [82, 160, 96], [66, 122, 190], [137, 96, 176]];
+
+/** A sunflower that fills the circle of 1 around 0, as on the lanyard too. */
+export function sunflowerAt(u, v) {
+  const r = Math.hypot(u, v);
+  if (r < 0.4) return r > 0.33 || Math.hypot(((u * 9) % 1 + 1) % 1 - 0.5, ((v * 9) % 1 + 1) % 1 - 0.5) < 0.3 ? [92, 56, 30] : [58, 35, 22];
+  const petal = (turn, long, wide) => {
+    const step = (Math.PI * 2) / 13;
+    const a = Math.atan2(u, v) + turn;
+    const off = Math.abs(a / step - Math.round(a / step)) * step * r;
+    const t = (r - 0.3) / (long - 0.3);
+    return t < 1 && off < wide * Math.sqrt(Math.max(0, 1 - t)) * Math.min(1, 0.55 + t);
+  };
+  if (petal(0, 0.98, 0.17)) return [248, 196, 48];
+  return petal(Math.PI / 13, 0.9, 0.17) ? [226, 150, 32] : null;
+}
 
 /**
  * The colour of a print at a spot, or null where the cloth shows. On the chest
@@ -60,6 +78,20 @@ export function printAt(id, u, v, color = PLAIN) {
     const band = Math.floor((0.98 - far) / 0.1);
     return v > -0.45 && BANDS[band] ? BANDS[band] : null;
   }
+  if (id === 'infinity') {
+    // A figure of eight on its side, by its nearest point, each colour once around.
+    let best = 1;
+    let where = 0;
+    for (let k = 0; k < 96; k += 1) {
+      const a = (k / 96) * Math.PI * 2;
+      const wide = 0.84 / (1 + Math.sin(a) ** 2);
+      const d = Math.hypot(u - wide * Math.cos(a), v - wide * Math.sin(a) * Math.cos(a) * 1.25);
+      if (d < best) { best = d; where = k / 96; }
+    }
+    // A white edge, or a band was lost on a shirt of its own colour.
+    return best < 0.105 ? BANDS[Math.floor(where * BANDS.length)] : best < 0.145 ? [248, 248, 246] : null;
+  }
+  if (id === 'sunflower') return sunflowerAt(u, v);
   return null;
 }
 

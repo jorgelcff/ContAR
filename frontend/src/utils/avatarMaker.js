@@ -31,12 +31,36 @@ export const AREA = { skin: 1, shirt: 2, trousers: 3, hair: 4 };
 export const SKIN_TONES = ['#f6ede4', '#f3e7db', '#f7ead0', '#eadaba', '#d7bd96', '#a07e56', '#825c43', '#604134', '#3a312a', '#292420'];
 export const HAIR_COLORS = ['#1f1b1a', '#4a2f22', '#7a4a2b', '#b5652f', '#d1a45c', '#a7a7a7', '#5a78c8', '#b4588f'];
 export const CLOTHES_COLORS = ['#e8e6e1', '#5f6670', '#23262e', '#b83a3a', '#e09a2f', '#3f8f5f', '#3d6fb8', '#8a63b0'];
-export const ACCESSORIES = ['glasses', 'hearing', 'headphones'];
+export const HEAD_ACCESSORIES = ['glasses', 'darkglasses', 'hearing', 'cochlear', 'headphones'];
+export const BODY_ACCESSORIES = ['lanyard', 'glucose', 'pump'];
+export const ACCESSORIES = [...HEAD_ACCESSORIES, ...BODY_ACCESSORIES];
+/** A sensor on the arm is there, but not seen, under these. */
+export const armCovered = (look) => Boolean(look.over) || ['blue-shirt', 'red-sweater'].includes(look.top);
+// Two of these would be in the same place.
+const INSTEAD = [['glasses', 'darkglasses'], ['hearing', 'cochlear']];
+
+/** One more accessory or one less, taking off what is in its place. */
+export function toggleAccessory(worn, id) {
+  if (worn.includes(id)) return worn.filter((a) => a !== id);
+  const out = INSTEAD.filter((pair) => pair.includes(id)).flat();
+  return [...worn.filter((a) => !out.includes(a)), id];
+}
+export const GAZES = ['in', 'out'];
 
 export const NEW_LOOK = {
   base: 'gray-tshirt', person: '', face: '', faceMix: 0.5, tune: {}, hairStyle: 'curly', skin: '', shirt: '', trousers: '', hair: '', accessories: [], age: 'adult', build: 0, height: 0, shoulders: 0,
-  top: 'gray-tshirt', bottom: 'gray-tshirt', print: '', printColor: '', over: '', overColor: '', headwear: '', headwearColor: '', aid: '', aidColor: '', limb: '',
+  top: 'gray-tshirt', bottom: 'gray-tshirt', print: '', printColor: '', over: '', overColor: '', headwear: '', headwearColor: '', aid: '', aidColor: '', limb: '', signs: [], beard: '', gaze: '',
 };
+
+/**
+ * More people whose hair can be worn. Theirs is modelled and painted on the
+ * head, so only its own area of the picture was marked, not their clothes.
+ */
+const HAIR_HEADS = [
+  ['bun', 'Asian/Asian_F_1'], ['pinned', 'Hispanic/Hispanic_F_1'], ['slick', 'Black/Black_M_3'], ['quiff', 'Hispanic/Hispanic_M_2'],
+  ['peak', 'Hispanic/Hispanic_M_3'], ['bowl', 'Asian/Asian_M_2'], ['fade', 'NHPI/NHPI_M_1'], ['straight', 'AIAN/AIAN_F_2'],
+].map(([id, file]) => ({ id: `hair-${id}`, model: `${VALID_BASE}/avatars/${file}_Casual.glb`, areas: `/characters/areas/hair/${id}.png` }));
+export const hairHeadById = (id) => HAIR_HEADS.find((h) => h.id === id);
 
 /**
  * Hair for any head. `wig` is another character's piece of hair, `painted` the
@@ -48,8 +72,18 @@ export const HAIR_STYLES = [
   { id: 'afro', labelKey: 'amHairAfro', made: 'afro' },
   { id: 'cornrows', labelKey: 'amHairCornrows', made: 'cornrows' },
   { id: 'braids', labelKey: 'amHairBraids', made: 'braids' },
+  { id: 'locs', labelKey: 'amHairLocs', made: 'locs' },
+  { id: 'puffs', labelKey: 'amHairPuffs', made: 'puffs' },
   { id: 'curly', labelKey: 'amHairCurly', wig: 'gray-tshirt' },
   { id: 'fringe', labelKey: 'amHairFringe', wig: 'red-sweater', alsoOn: 'blue-shirt' },
+  { id: 'straight', labelKey: 'amHairStraight', wig: 'hair-straight' },
+  { id: 'bun', labelKey: 'amHairBun', painted: 'hair-bun' },
+  { id: 'pinned', labelKey: 'amHairPinned', painted: 'hair-pinned' },
+  { id: 'bowl', labelKey: 'amHairBowl', painted: 'hair-bowl' },
+  { id: 'fade', labelKey: 'amHairFade', painted: 'hair-fade' },
+  { id: 'slick', labelKey: 'amHairSlick', painted: 'hair-slick' },
+  { id: 'quiff', labelKey: 'amHairQuiff', painted: 'hair-quiff' },
+  { id: 'peak', labelKey: 'amHairPeak', painted: 'hair-peak' },
   { id: 'short', labelKey: 'amHairShort', painted: 'gray-polo' },
   { id: 'wavy', labelKey: 'amHairWavy', painted: 'floral-shirt' },
 ].map((h) => ({ ...h, picture: `/characters/hair/${h.id}.webp` }));
@@ -73,6 +107,8 @@ export function hairPlan(look) {
 const MORE_FACES = [
   ['face-6', 'Black/Black_F_1'], ['face-7', 'Black/Black_M_2'], ['face-8', 'Hispanic/Hispanic_F_1'], ['face-9', 'Asian/Asian_M_1'], ['face-10', 'MENA/MENA_F_1'],
   ['face-11', 'Black/Black_M_1'], ['face-12', 'White/White_F_2'], ['face-13', 'AIAN/AIAN_M_1'], ['face-14', 'Hispanic/Hispanic_M_1'],
+  ['face-15', 'NHPI/NHPI_M_1'], ['face-16', 'NHPI/NHPI_M_2'], ['face-17', 'AIAN/AIAN_M_2'], ['face-18', 'Asian/Asian_M_3'], ['face-19', 'Black/Black_M_3'], ['face-20', 'MENA/MENA_M_3'],
+  ['face-21', 'White/White_F_1'], ['face-22', 'White/White_M_2'], ['face-23', 'White/White_M_3'], ['face-24', 'MENA/MENA_F_2'],
 ].map(([id, file]) => ({ id, model: `${VALID_BASE}/avatars/${file}_Casual.glb` }));
 
 /** Shown by number and all in one skin tone: what is picked here is a shape. */
@@ -110,7 +146,7 @@ export function skinBase(hex) {
   return [r * strength, g * strength * 0.86, b * strength * 0.74];
 }
 
-const light = (r, g, b) => 0.3 * r + 0.59 * g + 0.11 * b;
+export const light = (r, g, b) => 0.3 * r + 0.59 * g + 0.11 * b;
 
 // Hands, ears and legs were painted from other photos than the face, some much
 // lighter. Each is brought to the chosen tone from its own average, so they match.
@@ -415,7 +451,7 @@ const LINES = [
   [0.35, 0.0016, [0.312, 0.324], [0.312, 0.335]],
   [0.5, 0.0034, [0.2, 0.452], [0.26, 0.472], [0.325, 0.477]],
 ];
-const MIDDLE = 0.325;
+export const MIDDLE = 0.325;
 
 const alongLine = (u, v, points) => {
   let best = Infinity;
@@ -442,6 +478,19 @@ export function lineAt(u, v) {
     dark += strength * ends * (0.34 * Math.exp(-((far / width) ** 2)) - 0.09 * Math.exp(-(((far - width * 2.6) / width) ** 2)));
   }
   return dark;
+}
+
+const at3 = (x, y, z) => { const n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return n - Math.floor(n); };
+/** Smooth noise from 0 to 1, the same every time, one lump for each whole step. */
+export function seededNoise(x, y, z) {
+  const [i, j, k] = [x, y, z].map(Math.floor);
+  const [a, b, c] = [x - i, y - j, z - k].map((t) => t * t * (3 - 2 * t));
+  let sum = 0;
+  for (let n = 0; n < 8; n += 1) {
+    const [p, q, r] = [n & 1, (n >> 1) & 1, n >> 2];
+    sum += (p ? a : 1 - a) * (q ? b : 1 - b) * (r ? c : 1 - c) * at3(i + p, j + q, k + r);
+  }
+  return sum;
 }
 
 const oval = (u, v, x, y, a, b) => Math.hypot((u - x) / a, (v - y) / b);

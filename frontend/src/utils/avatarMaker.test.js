@@ -1,7 +1,8 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   AREA, ageFace, BASES, HAIR_STYLES, NEW_LOOK, SKIN_TONES, faceShare, hairPlan, isEar, isScalp, lineAt, mixFaces, ownHair, paintPartings, sameSpots, scalpShare,
-  shadeScalp, skinBase, swapScalp, tintAreas, withAge, withPerson, outlineOf, whoIs, FACES,
+  shadeScalp, skinBase, swapScalp, tintAreas, withAge, withPerson, outlineOf, whoIs, FACES, hairHeadById, toggleAccessory,
 } from './avatarMaker';
 
 const picture = (...colors) => Uint8ClampedArray.from(colors.flatMap((c) => [...c, 255]));
@@ -12,6 +13,23 @@ describe('choosing', () => {
     expect(BASES).toHaveLength(5);
     expect(BASES.every((b) => b.model.includes('valid-avatars-glb') && b.areas.endsWith(`${b.id}.png`))).toBe(true);
     expect(BASES.some((b) => b.id === NEW_LOOK.base)).toBe(true);
+  });
+
+  it('knows the head behind every hair, with its areas marked where they are read', () => {
+    for (const { wig, painted } of HAIR_STYLES) {
+      const id = wig || painted;
+      if (!id) continue;
+      const head = hairHeadById(id) || BASES.find((b) => b.id === id);
+      expect(head, id).toBeTruthy();
+      // Only a painted one is asked for its areas; a wig is a piece apart.
+      if (painted) expect(existsSync(`public${head.areas}`), head.areas).toBe(true);
+    }
+  });
+
+  it('wears one thing in each place', () => {
+    expect(toggleAccessory(['glasses', 'lanyard'], 'darkglasses')).toEqual(['lanyard', 'darkglasses']);
+    expect(toggleAccessory(['hearing'], 'cochlear')).toEqual(['cochlear']);
+    expect(toggleAccessory(['hearing'], 'hearing')).toEqual([]);
   });
 
   it('puts any face on either outline, and keeps the rest', () => {

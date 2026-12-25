@@ -33,6 +33,12 @@ const RECIPES = {
     A: { AE_AA: 0.55 }, B: { MPB_Up: 0.8, MPB_Down: 0.8, MPB: 0.8 }, C: { Ax_E: 0.8 }, D: { TD_I: 0.8 },
     E: { AO_a: 0.6 }, F: { UW_U: 0.9 }, G: { FV: 0.9 }, H: { S: 0.8 },
   },
+  // Microsoft Rocketbox: the same sounds as 'visemes', but its open vowels go
+  // much further. At that recipe's weights every "ah" was a scream.
+  rocketbox: {
+    A: { AA_VI_10_aa: 0.45 }, B: { AA_VI_01_PP: 1 }, C: { AA_VI_12_I: 0.6 }, D: { AA_VI_04_DD: 0.6 },
+    E: { AA_VI_13_O: 0.55 }, F: { AA_VI_14_U: 0.8 }, G: { AA_VI_02_FF: 0.9 }, H: { AA_VI_07_SS: 0.7 },
+  },
 };
 
 /** How open a jaw alone is for each sound: all a face without shapes can do. */
@@ -41,10 +47,12 @@ export const JAW_OPEN = { A: 1, B: 0, C: 0.4, D: 0.35, E: 0.75, F: 0.3, G: 0.12,
 /** A shape's name without its rig's trimmings: 'h_teeth.t_FV_h' is FV. */
 export const plainName = (name) => String(name).replace(/^.*\./, '').replace(/^t_(?=.*_h$)/, '').replace(/_h$/, '');
 
-/** 'visemes', 'arkit', 'valid', or 'jaw' for a face with no shapes to use. */
+/** 'visemes', 'rocketbox', 'arkit', 'valid', or 'jaw' for a face with no shapes to use. */
 export function mouthKind(names) {
   const has = new Set(names.map(plainName));
   if (['viseme_aa', 'viseme_PP', 'viseme_O'].every((n) => has.has(n))) return 'visemes';
+  // Before ARKit, which these faces also have.
+  if (['AA_VI_10_aa', 'AA_VI_01_PP', 'AA_VI_13_O'].every((n) => has.has(n))) return 'rocketbox';
   if (['jawOpen', 'mouthFunnel', 'mouthPucker'].every((n) => has.has(n))) return 'arkit';
   if (['AE_AA', 'MPB_Up', 'AO_a'].every((n) => has.has(n))) return 'valid';
   return 'jaw';

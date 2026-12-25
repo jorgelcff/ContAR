@@ -6,6 +6,7 @@ import { loadClipsForPresets, presetMapFrom } from '../../utils/animationLibrary
 import { injectSyntheticJaw } from '../../utils/syntheticJaw';
 import { MouthShapes } from '../../utils/mouthShapes';
 import { headTurnToward } from '../../utils/dialogue';
+import { openArms } from '../../utils/openArms';
 import * as THREE from 'three';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -51,6 +52,8 @@ export class AvatarActor {
     this.gltf = gltf;
     this.vrm = gltf?.userData?.vrm || null;
     this.boneMapper = BoneMapper.fromGLTF(gltf);
+    // Before the jaw, the rest pose and the clips, which all count from it.
+    openArms(model, this.boneMapper);
 
     // The mouth first, so a synthetic jaw is skinned against the rest pose,
     // before any clip has moved the head.

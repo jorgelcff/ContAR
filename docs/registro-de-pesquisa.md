@@ -81,6 +81,10 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 25/12/2026 | Cordão de girassol e estampas de girassol e de infinito colorido, como roupa e sem explicar para que servem na tela | As diretrizes pedem símbolos para deficiências que não aparecem. O cordão de girassóis é símbolo nacional das deficiências ocultas no Brasil, de uso opcional | Zhang et al., CHI 2025; Lei 14.624/2023 |
 | 25/12/2026 | O texto da licença MIT da VALID passa a acompanhar o site, em `licenses.txt`, com link nos créditos | A licença pede que o aviso de autoria e o texto acompanhem as cópias. O ContAR só mostrava o nome da biblioteca e "MIT" | LICENSE da VALID e do repositório das versões em glTF, lidas inteiras |
 | 25/12/2026 | Proposta, **ainda não decidida**: biblioteca própria com o corpo e o rosto do MakeHuman (CC0), mantendo os cabelos, sinais e recursos já feitos no ContAR. O Rocketbox (MIT) só como profissionais prontos | A VALID se esgotou: rosto é escolha entre cabeças prontas e não há criança. No MakeHuman o rosto vem de medidas e há corpo de criança. Ele perde em cabelo e pele, por isso não substitui a VALID como está | Teste de 25/12 descrito nas medições |
+| 25/12/2026 | **Decidido:** somar personagens prontos do Rocketbox, e não criar agora uma biblioteca própria sobre o MakeHuman | Escolha do autor, vendo o teste das duas fontes: rostos mais bem-acabados e pouco trabalho, ao custo de não trocar rosto, cabelo ou roupa | Teste de 25/12 descrito nas medições |
+| 25/12/2026 | Entram 12 dos 115: oito pessoas com roupa de trabalho e as quatro crianças, em dois grupos com título. Os nomes descrevem a roupa, não a profissão nem a origem | Histórias sociais costumam ter médico, dentista, bombeiro. O mesmo jaleco serve a mais de uma profissão. Ficaram de fora policiais, militares e quem tem o rosto coberto. Oito é pouco para representar bem: entre os adultos escolhidos, três têm pele escura | Projeto; a escolha não foi vista por especialistas |
+| 25/12/2026 | Avatar que vem com os braços em diagonal tem os braços abertos ao carregar, antes de qualquer movimento | Os movimentos contam a partir de braços na horizontal; sem isso os braços iam para trás do corpo. Vale para qualquer avatar enviado, menos VRM | Medido e visto em imagem |
+| 25/12/2026 | Boca do Rocketbox com receita própria, mais fechada nas vogais | Com os pesos usados nos outros avatares, todo "a" parecia um grito | Ajustado à vista |
 
 ### O criador diante das 17 diretrizes de Zhang et al.
 
@@ -209,7 +213,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - Não testado: celular real, RA, leitor de tela, voz real com os rostos novos, e todas as combinações entre cabelos, idades e acessórios.
 - 25/12/2026, teste de fontes de personagem, fora do repositório, em computador sem GPU com Chromium. Doze pessoas do MakeHuman, de 6 a 85 anos, montadas por um conversor próprio a partir dos dados CC0, e seis do Rocketbox. Ossos e formas de boca do Rocketbox foram renomeados. Em imagens paradas, as duas abriram a boca nos sons testados (três) e fizeram cinco poses (parado, concordar, triste, andar, dançar). MakeHuman: 36 a 54 mil triângulos, 2,2 a 3,1 MB sem comprimir e 0,68 a 0,79 MB depois da compressão do envio, medida em três. Rocketbox: 6,7 a 12 mil triângulos, 0,76 a 1,74 MB sem a nossa compressão.
 - Defeito achado no mesmo teste: personagem cujo arquivo vem com os braços caídos em diagonal, e não abertos na horizontal, fica com os braços para trás do corpo nas nossas animações. Abrir os braços antes de animar resolveu em 12 de 12. Isso pode atingir quem envia avatar próprio.
-- Limites desse teste: semelhança e qualidade foram julgadas a olho, por imagem parada; nada foi visto em celular, em RA ou com voz real, nem por especialistas.
+- 25/12/2026, os 12 do Rocketbox no ContAR, em computador sem GPU com Chromium: arquivos de 0,70 a 1,23 MB, 11 MB no total no servidor; cada história baixa só os que usa. Os sete modelos que já tínhamos à mão (o padrão, o antigo e cinco da VALID) não são alterados pela correção dos braços. Vistos em imagem: seis rostos em cinco sons, os 12 parados, três em nove outras poses e mais três em quatro. No editor, uma pessoa de jaleco e uma criança frente a frente; no celular emulado, a lista e o palco.
+- Limites do teste das duas fontes: semelhança e qualidade foram julgadas a olho, por imagem parada; nada foi visto em celular, em RA ou com voz real, nem por especialistas.
 
 ## Em aberto
 
@@ -231,8 +236,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - [ ] Levar o criador para dentro do editor e permitir reabrir um personagem salvo para mudar
 - [ ] Detalhes de caimento a melhorar: pontas do véu levantam nos ombros, a barriga passa um pouco da cintura da saia no corpo maior, e um resto de sombra aparece no tornozelo sob a saia
 - [ ] Em RA, um personagem criança sozinho aparece do mesmo tamanho que um adulto; com dois, a diferença se mantém
-- [ ] Avatar enviado com os braços em diagonal: abrir os braços antes de aplicar as animações
-- [ ] Biblioteca própria de avatares inclusivos: proposta testada em 25/12/2026, ainda não decidida
+- [ ] Personagens do Rocketbox: ver em celular real, em RA e com voz real; validar com especialistas quais profissões faltam. O capacete de bombeiro e alguns uniformes são de fora do Brasil
+- [ ] Biblioteca própria de avatares inclusivos: testada em 25/12/2026 sobre o MakeHuman e adiada; serve se faltarem rostos ou crianças
 
 ## Histórico de entregas
 
@@ -263,6 +268,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 25/12/2026 | Personagem parado de frente, mãos nas bengalas, jaleco e casaco refeitos, girar e aproximar no criador | `7bf0e17` |
 | 25/12/2026 | Mais rostos, cabelos, sinais de pele, barbas, recursos de deficiência e símbolos no criador; conferência com as 17 diretrizes | `bf37618` |
 | 25/12/2026 | Pesquisa de fontes de personagem e texto das licenças no site | branch `docs/fontes-de-personagens` |
+| 25/12/2026 | Doze personagens do Rocketbox e braços de avatares em diagonal | branch `feat/personagens-rocketbox` |
 
 ## Como manter
 

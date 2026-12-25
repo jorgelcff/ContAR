@@ -13,6 +13,8 @@ describe('mouth shapes', () => {
     expect(mouthKind(AVATURN)).toBe('visemes');
     expect(mouthKind(['jawOpen', 'mouthFunnel', 'mouthPucker', 'mouthClose'])).toBe('arkit');
     expect(mouthKind(['h_expressions.AE_AA_h', 'h_expressions.MPB_Up_h', 'h_expressions.AO_a_h'])).toBe('valid');
+    // Rocketbox brings ARKit's shapes too; its own are one per sound.
+    expect(mouthKind(['jawOpen', 'mouthFunnel', 'mouthPucker', 'AA_VI_10_aa', 'AA_VI_01_PP', 'AA_VI_13_O'])).toBe('rocketbox');
     expect(mouthKind(['eyeBlinkLeft'])).toBe('jaw');
     expect(plainName('h_teeth.t_FV_h')).toBe('FV');
     expect(plainName('tongueOut')).toBe('tongueOut');

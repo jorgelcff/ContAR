@@ -35,8 +35,9 @@ const smooth = (t) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3
  * @param {Float32Array} uv
  * @param {ArrayLike<number>} index
  * @param {(u: number, v: number) => boolean} isScalp
+ * @param {ArrayLike<number>} [field]  how far each vertex is inside the hairline: triangles are cut along it
  */
-export function scalpPatch(points, uv, index, isScalp) {
+export function scalpPatch(points, uv, index, isScalp, field = null) {
   const ids = new Map();
   const position = [];
   const spot = [];
@@ -50,8 +51,29 @@ export function scalpPatch(points, uv, index, isScalp) {
     }
     return ids.get(key);
   };
+  const cuts = new Map();
+  const cut = (i, j) => {
+    const [a, b] = [weld(i), weld(j)];
+    const key = a < b ? `${a},${b}` : `${b},${a}`;
+    if (!cuts.has(key)) {
+      cuts.set(key, position.length);
+      position.push(position[a].clone().lerp(position[b], field[i] / (field[i] - field[j])));
+      spot.push(spot[a]);
+    }
+    return cuts.get(key);
+  };
   for (let f = 0; f < index.length; f += 3) {
     const abc = [index[f], index[f + 1], index[f + 2]];
+    if (field) {
+      const kept = [];
+      abc.forEach((i, k) => {
+        const j = abc[(k + 1) % 3];
+        if (field[i] > 0) kept.push(weld(i));
+        if ((field[i] > 0) !== (field[j] > 0)) kept.push(cut(i, j));
+      });
+      for (let k = 2; k < kept.length; k += 1) if (new Set([kept[0], kept[k - 1], kept[k]]).size === 3) faces.push([kept[0], kept[k - 1], kept[k]]);
+      continue;
+    }
     const u = abc.reduce((t, i) => t + uv[i * 2], 0) / 3;
     const v = abc.reduce((t, i) => t + uv[i * 2 + 1], 0) / 3;
     if (!isScalp(u, v)) continue;
@@ -241,7 +263,17 @@ export function headSurface(points, index, centre, skip = () => false) {
     const n = near(side, 0.09).sub(near(side, -0.09)).cross(near(up, 0.09).sub(near(up, -0.09))).normalize();
     return n.dot(dir) < 0 ? n.negate() : n;
   };
-  return { centre, reach, spot, facing };
+  /** The middle of what is found around a direction: beside an ear, or over a shoulder, one ray alone goes astray. */
+  const evenly = (dir) => {
+    const side = new THREE.Vector3(0, 1, 0).cross(dir);
+    if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
+    side.normalize();
+    const up = dir.clone().cross(side);
+    const found = [];
+    for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) found.push(reach(dir.clone().addScaledVector(side, a * 0.07).addScaledVector(up, b * 0.07).normalize()));
+    return found.sort((a, b) => a - b)[4];
+  };
+  return { centre, reach, evenly, spot, facing };
 }
 
 /**

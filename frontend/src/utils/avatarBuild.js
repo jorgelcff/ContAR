@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   AREA, BODY_ACCESSORIES, ageFace, baseById, faceById, hairHeadById, hexToRgb, faceShare, hairPlan, isEar, isScalp, mixFaces, sameSpots, paintPartings, scalpShare, shadeScalp, swapScalp, tintAreas,
 } from './avatarMaker';
@@ -19,9 +19,9 @@ import { aroundNeck, drawVeil, faceEdge, hijab, knotOf, wrap } from './headwear'
 /** The 3D side of utils/avatarMaker.js: builds what a look describes. */
 
 const isHair = (mesh) => /wig/i.test(mesh.name);
-const isBody = (mesh) => /H_DDS/i.test(mesh.name);
+const isBody = (mesh) => /H_DDS|^human_body/i.test(mesh.name);
 
-function parts(model) {
+export function parts(model) {
   const meshes = [];
   const bones = {};
   model.traverse((o) => {
@@ -33,6 +33,8 @@ function parts(model) {
 
 /** Where each vertex falls in the picture; the compressed files keep that scaled. */
 function spots(mesh) {
+  // The measured body has another picture; it carries where each vertex is in this one.
+  if (mesh.geometry.userData.face) return mesh.geometry.userData.face;
   const uv = mesh.geometry.attributes.uv;
   const map = mesh.material.map;
   map.updateMatrix();
@@ -190,7 +192,7 @@ export function wearHair(model, other, old, onto) {
 }
 
 /** What this head has on it, as a point cloud around the eyes' height and centre. */
-function headCloud(model) {
+export function headCloud(model) {
   const { body, bones } = parts(model);
   model.updateMatrixWorld(true);
   const toBase = body.matrixWorld;
@@ -201,7 +203,59 @@ function headCloud(model) {
   for (let i = 0; i < count; i += 1) body.getVertexPosition(i, v).applyMatrix4(toBase).toArray(points, i * 3);
   const eyes = [bones.LeftEye, bones.RightEye].map((b) => b.getWorldPosition(new THREE.Vector3()));
   const mid = eyes[0].clone().add(eyes[1]).multiplyScalar(0.5);
-  return { body, head, points, mid };
+  let crown = -Infinity;
+  if (body.geometry.userData.face) for (let i = 1; i < points.length; i += 3) crown = Math.max(crown, points[i]);
+  // How large the head is against the one all hair and headwear was tuned on.
+  return { body, head, points, mid, size: crown > 0 ? (crown - mid.y) / 0.1155 : 1 };
+}
+
+/** The body with what it wears, as one mesh to be measured, where clothes are pieces of their own. */
+function outsideOf(model) {
+  const { meshes, body } = parts(model);
+  const worn = meshes.filter((m) => /^human_wear_/.test(m.name));
+  if (!worn.length) return body;
+  // As they stand now: these are kept in the pose they were modelled in, arms half down.
+  const plainOf = (mesh) => {
+    const { geometry } = mesh;
+    const out = new THREE.BufferGeometry();
+    out.setAttribute('position', new THREE.BufferAttribute(cloudOf(mesh), 3));
+    for (const name of ['skinIndex', 'skinWeight']) out.setAttribute(name, geometry.attributes[name]);
+    out.setIndex(geometry.index);
+    out.computeVertexNormals();
+    return out;
+  };
+  const mesh = new THREE.SkinnedMesh(mergeGeometries([body, ...worn].map(plainOf)), body.material);
+  mesh.bind(new THREE.Skeleton(body.skeleton.bones), new THREE.Matrix4());
+  // Vertices no triangle uses are skin under the clothes: not the outside.
+  const seen = new Uint8Array(mesh.geometry.attributes.position.count);
+  for (const i of mesh.geometry.index.array) seen[i] = 1;
+  mesh.userData.seen = seen;
+  return mesh;
+}
+
+/** All of the skin as one closed surface, a shirt's thickness larger, to cut a coat from. */
+function underCoat(model) {
+  const { body } = parts(model);
+  const { whole } = body.geometry.userData;
+  if (!whole) return body;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(cloudOf(body), 3));
+  for (const name of ['skinIndex', 'skinWeight']) geometry.setAttribute(name, body.geometry.attributes[name]);
+  geometry.setIndex(Array.from(whole));
+  const same = new Map();
+  const { position } = geometry.attributes;
+  geometry.computeVertexNormals();
+  const { normal } = geometry.attributes;
+  const [n, p] = [new THREE.Vector3(), new THREE.Vector3()];
+  const key = (i) => [position.getX(i), position.getY(i), position.getZ(i)].map((v) => Math.round(v * 2e4)).join();
+  const keys = Array.from({ length: position.count }, (_, i) => key(i));
+  keys.forEach((at, i) => { n.fromBufferAttribute(normal, i); if (same.has(at)) same.get(at).add(n); else same.set(at, n.clone()); });
+  for (const sum of same.values()) sum.normalize();
+  keys.forEach((at, i) => { const out = same.get(at); normal.setXYZ(i, ...out); p.fromBufferAttribute(position, i).addScaledVector(out, 0.011).toArray(position.array, i * 3); });
+  const mesh = new THREE.SkinnedMesh(geometry, body.material);
+  mesh.name = 'human_under';
+  mesh.bind(new THREE.Skeleton(body.skeleton.bones), new THREE.Matrix4());
+  return mesh;
 }
 
 /**
@@ -210,8 +264,8 @@ function headCloud(model) {
  *   the partings it needs on the skin
  */
 export function growHair(model, kind) {
-  const { body, head, points, mid } = headCloud(model);
-  const centre = mid.clone().add(new THREE.Vector3(0, 0.025, -0.085));
+  const { body, head, points, mid, size } = headCloud(model);
+  const centre = mid.clone().add(new THREE.Vector3(0, 0.025, -0.085).multiplyScalar(size));
   const at = spots(body);
   const index = body.geometry.index.array;
   let partings = null;
@@ -226,21 +280,21 @@ export function growHair(model, kind) {
   };
   const noEar = (i) => isEar(at[i * 2], at[i * 2 + 1])
     // The shoulders neither: they pushed the last braids outward.
-    || points[i * 3 + 1] < centre.y - 0.15;
+    || points[i * 3 + 1] < centre.y - 0.15 * size;
   if (kind === 'coils' || kind === 'afro' || kind === 'puffs') {
-    const patch = scalpPatch(points, at, index, isScalp);
+    const patch = scalpPatch(points, at, index, isScalp, body.geometry.userData.scalp);
     const full = new THREE.MeshStandardMaterial({ map: drawn(drawCoils(SIZE, false)), roughness: 0.95 });
     const holed = new THREE.MeshStandardMaterial({ map: drawn(drawCoils(SIZE, true)), roughness: 0.95, alphaTest: 0.5, side: THREE.DoubleSide });
     const { solid, loose } = coilyHair(patch, centre, { afro: { depth: 0.075, layers: 6 }, coils: { depth: 0.014, layers: 3 }, puffs: { depth: 0.005, layers: 1 } }[kind]);
     pieces.push([solid, full], [loose, holed]);
     if (kind === 'puffs') {
-      const two = puffs(headSurface(points, index, centre, noEar));
+      const two = puffs(headSurface(points, index, centre, noEar), { size: 0.047 * size });
       pieces.push([two.solid, full], [two.loose, holed], [two.bands, new THREE.MeshStandardMaterial({ color: '#c0476b', roughness: 0.7 }), 'h_hair_bands']);
     }
   } else {
     const rows = kind === 'cornrows';
     const surface = headSurface(points, index, centre, noEar);
-    const grows = growsAt(points, at, index, centre);
+    const grows = body.geometry.userData.scalp ? growsWithin(points, body.geometry.userData.scalp, centre) : growsAt(points, at, index, centre);
     const geometry = (rows ? cornrows : boxBraids)(surface, grows, { floor: shouldersUnder(points, centre), ...(kind === 'locs' ? { radius: 0.0056, length: 0.15, round: true } : {}) });
     const [p, q] = [new THREE.Vector3(), new THREE.Vector3()];
     const parting = rows ? rowParting : boxParting;
@@ -249,6 +303,7 @@ export function growHair(model, kind) {
       [[i, a], [j, b], [k, c]].forEach(([n, w]) => p.addScaledVector(q.fromArray(points, n * 3), w));
       return parting(p.sub(centre).normalize());
     });
+    partings.at = (spot) => parting(spot.sub(centre).normalize());
     pieces.push([geometry, new THREE.MeshStandardMaterial({ map: drawn(kind === 'locs' ? drawLoc(256) : drawBraid(256)), roughness: kind === 'locs' ? 0.92 : 0.75 })]);
   }
   pieces.forEach(([geometry, material, name], i) => {
@@ -288,6 +343,21 @@ function growsAt(points, at, index, centre) {
       }
     }
     return hair;
+  };
+}
+
+/** The same, on a body that says how far inside the hairline each vertex is. */
+function growsWithin(points, scalp, centre) {
+  const near = [];
+  const p = new THREE.Vector3();
+  for (let i = 0; i < scalp.length; i += 1) if (scalp[i] > -0.03 && p.fromArray(points, i * 3).distanceTo(centre) < 0.2) near.push([p.clone(), scalp[i]]);
+  return (spot) => {
+    let sum = 0;
+    for (const [q, inside] of near) {
+      const d = q.distanceToSquared(spot);
+      if (d < 0.0009) sum += inside / (d + 1e-6);
+    }
+    return sum > 0;
   };
 }
 
@@ -334,9 +404,11 @@ export function turnEye(model, gaze) {
 }
 
 /** What is worn on the body and not on the head (utils/wearables.js). */
-function wearOnBody(model, kind, areas, { over, aid }) {
+export function wearOnBody(model, kind, areas, { over, aid }) {
   model.updateMatrixWorld(true);
-  const { meshes, body, bones } = parts(model);
+  const { meshes, bones } = parts(model);
+  const body = kind === 'glucose' ? parts(model).body : outsideOf(model);
+  const { seen } = body.userData;
   const points = cloudOf(body);
   const main = mainBones(body);
   const { at } = jointsOf(body);
@@ -349,11 +421,12 @@ function wearOnBody(model, kind, areas, { over, aid }) {
   });
   if (kind === 'glucose') {
     const uv = spots(body);
+    const inSight = areas ? null : new Set(body.geometry.index.array);
     const arm = [];
     for (let i = 0; i < main.length; i += 1) {
       if (main[i] !== 'LeftArm' && main[i] !== 'LeftForeArm') continue;
-      const area = areas[Math.floor(uv[i * 2 + 1] * SIZE) * SIZE + Math.floor(uv[i * 2] * SIZE)];
-      arm.push({ x: points[i * 3], y: points[i * 3 + 1], z: points[i * 3 + 2], bare: area === AREA.skin });
+      const bare = areas ? areas[Math.floor(uv[i * 2 + 1] * SIZE) * SIZE + Math.floor(uv[i * 2] * SIZE)] === AREA.skin : inSight.has(i);
+      arm.push({ x: points[i * 3], y: points[i * 3 + 1], z: points[i * 3 + 2], bare });
     }
     const spot = over ? null : sensorSpot(arm, at.LeftArm, at.LeftForeArm);
     if (spot) attach(sensor(spot), bones.LeftArm);
@@ -362,7 +435,7 @@ function wearOnBody(model, kind, areas, { over, aid }) {
   // The trunk, and any coat or skirt over it.
   const trunk = [];
   const holds = [];
-  for (let i = 0; i < main.length; i += 1) if (/^(Hips|Spine\d?|Neck|(Left|Right)(Shoulder|UpLeg))$/.test(main[i])) { trunk.push(points[i * 3], points[i * 3 + 1], points[i * 3 + 2]); holds.push(i); }
+  for (let i = 0; i < main.length; i += 1) if ((!seen || seen[i]) && /^(Hips|Spine\d?|Neck|(Left|Right)(Shoulder|UpLeg))$/.test(main[i])) { trunk.push(points[i * 3], points[i * 3 + 1], points[i * 3 + 2]); holds.push(i); }
   const worn = meshes.filter((m) => /h_cloth_(?!head)/.test(m.name)).map((m) => cloudOf(m).filter((_, i, all) => Math.abs(all[i - (i % 3)]) < at.LeftArm.x));
   const front = cloudAt([trunk, ...worn]);
   if (kind === 'pump') {
@@ -644,6 +717,7 @@ function shirtSpots(model) {
  * @returns {Promise<{gltf: object, setMix: (n: number) => void, paint: (colors: object) => void}>}
  */
 export async function buildLook(look, { load, loadImage }) {
+  if (look.body === 'measured') return (await import('./humanBuild')).buildHuman(look, { load, loadImage });
   // Under a veil or a turban there is no room for another hair.
   const plan = hairPlan(look.headwear ? { ...look, hairStyle: 'bald' } : look);
   const model = (id) => (id ? load((faceById(id) || hairHeadById(id) || baseById(id)).model) : null);
@@ -691,6 +765,14 @@ const FABRIC = { trousers: '#39455e', over: '#e09a2f', lab: '#f4f5f6', button: '
 function jointsOf(body) {
   const joints = { index: {}, at: {} };
   body.skeleton.bones.forEach((b, i) => { joints.index[b.name] = i; joints.at[b.name] = b.getWorldPosition(new THREE.Vector3()); });
+  if (body.name.startsWith('human_') || body.userData.seen) {
+    // This rig's last joint of the spine is by the armpits; clothes were cut for
+    // one a hand's width lower.
+    const { at } = joints;
+    const k = (at.LeftHand.x - at.LeftArm.x) / 0.49;
+    at.Spine2.y = at.LeftArm.y - 0.205 * k;
+    at.Spine1.y = Math.min(at.Spine1.y, (at.Spine.y + at.Spine2.y) / 2);
+  }
   return joints;
 }
 
@@ -709,13 +791,13 @@ function putOn(model, body, geometry, material, name) {
  */
 export function wearOnHead(model, kind) {
   if (!kind) return () => {};
-  const { body, head, points, mid } = headCloud(model);
+  const { body, head, points, mid, size } = headCloud(model);
   const main = mainBones(body);
   const joints = jointsOf(body);
   const index = body.geometry.index.array;
   const at = spots(body);
   // An adult's eyes are 6 cm above the joint of the head.
-  const k = (mid.y - joints.at.Head.y) / 0.054;
+  const k = body.geometry.userData.face ? size : (mid.y - joints.at.Head.y) / 0.054;
   const centre = mid.clone().add(new THREE.Vector3(0, 0.025, -0.085).multiplyScalar(k));
   const onHead = (i) => main[i] === 'Head';
   const material = new THREE.MeshStandardMaterial({ roughness: 0.88, side: THREE.DoubleSide });
@@ -759,9 +841,9 @@ export function wearOnHead(model, kind) {
  * @returns {(colors: object) => void}  colours it as chosen
  */
 export function wearGarments(model, { skirt, over, seated }) {
-  const { body } = parts(model);
   if (!skirt && !over) return () => {};
   model.updateMatrixWorld(true);
+  const body = outsideOf(model);
   const points = cloudOf(body);
   const joints = jointsOf(body);
   const main = mainBones(body);
@@ -778,9 +860,18 @@ export function wearGarments(model, { skirt, over, seated }) {
     putOn(model, body, geometry, material, `h_cloth_${name}`);
     pieces.push([material, name]);
   };
-  const lower = (i) => /^(Hips|Spine|LeftUpLeg|RightUpLeg|LeftLeg|RightLeg)$/.test(main[i]);
+  const { seen } = body.userData;
+  const lower = (i) => (!seen || seen[i]) && /^(Hips|Spine|LeftUpLeg|RightUpLeg|LeftLeg|RightLeg)$/.test(main[i]);
   const waist = at.Spine.y + 0.02;
   if (skirt) {
+    // Tucked in: a shirt modelled to hang over trousers came through the skirt.
+    for (const top of parts(model).meshes.filter((m) => /^human_wear_(?!sneakers)/.test(m.name))) {
+      const spots3 = cloudOf(top);
+      const list = top.geometry.index.array;
+      const stay = [];
+      for (let f = 0; f < list.length; f += 3) if ([0, 1, 2].some((c) => { const i = list[f + c]; return spots3[i * 3 + 1] > waist - 0.01 || Math.abs(spots3[i * 3]) > at.LeftArm.x + 0.02; })) stay.push(list[f], list[f + 1], list[f + 2]);
+      top.geometry.setIndex(stay);
+    }
     const knee = at.LeftLeg.y;
     // Seated, a short one opens and rides up: it is cut to cover the knees.
     const short = seated ? knee - 0.14 * (knee - at.LeftFoot.y) / 0.42 : knee + 0.02;
@@ -789,7 +880,8 @@ export function wearGarments(model, { skirt, over, seated }) {
   if (over) {
     // Seated, a long tail would go through the seat.
     const end = over === 'labcoat' && !seated ? at.LeftLeg.y + 0.1 : at.LeftUpLeg.y - 0.02;
-    const { cloth, buttons } = coatOf(body, points, main, joints, { kind: over, end, room: skirt ? 0.03 : 0 });
+    const under = underCoat(model);
+    const { cloth, buttons } = coatOf(under, under === body ? points : cloudOf(under), under === body ? main : mainBones(under), joints, { kind: over, end, room: skirt ? 0.03 : 0, below: under === body ? 0.05 : 0.12 });
     dress(cloth, over);
     putOn(model, body, buttons, new THREE.MeshStandardMaterial({ color: FABRIC.button, roughness: 0.45, side: THREE.DoubleSide }), 'h_cloth_buttons');
   }
@@ -811,7 +903,8 @@ export function replaceLimb(model, limb, areas) {
   const y = (f) => (points[index[f] * 3 + 1] + points[index[f + 1] * 3 + 1] + points[index[f + 2] * 3 + 1]) / 3;
   const main = mainBones(body);
   const at = spots(body);
-  const areaOf = (i) => areas[Math.floor(at[i * 2 + 1] * SIZE) * SIZE + Math.floor(at[i * 2] * SIZE)];
+  // Where clothes are pieces of their own, all that is left of the body is skin.
+  const areaOf = (i) => (areas ? areas[Math.floor(at[i * 2 + 1] * SIZE) * SIZE + Math.floor(at[i * 2] * SIZE)] : AREA.skin);
   const keep = [];
   if (limb === 'leg') {
     const { RightLeg: knee, RightFoot: foot } = jointsOf(body).at;
@@ -823,6 +916,15 @@ export function replaceLimb(model, limb, areas) {
       if (!calf) keep.push(index[f], index[f + 1], index[f + 2]);
     }
     body.geometry.setIndex(keep);
+    const shoes = parts(model).meshes.find((m) => /^human_wear_sneakers/.test(m.name));
+    if (shoes) {
+      // No sock on it: the shoe goes on the foot of the leg itself.
+      const spots3 = cloudOf(shoes);
+      const list = shoes.geometry.index.array;
+      const stay = [];
+      for (let f = 0; f < list.length; f += 3) if (!(spots3[list[f] * 3] < 0 && Math.max(...[0, 1, 2].map((c) => spots3[list[f + c] * 3 + 1])) > foot.y + 0.035)) stay.push(list[f], list[f + 1], list[f + 2]);
+      shoes.geometry.setIndex(stay);
+    }
     const leg = artificialLeg(knee, foot, r || 0.055);
     model.add(leg);
     leg.updateMatrixWorld(true);
@@ -868,14 +970,17 @@ export function giveAid(model, look) {
   let node;
   if (aid === 'wheelchair') {
     const { at } = jointsOf(body);
+    const outside = outsideOf(model);
+    const wide = cloudOf(outside);
+    const mainWide = mainBones(outside);
     const points = cloudOf(body);
     const main = mainBones(body);
     let half = 0; let back = 0; let thigh = 0;
     const middle = (at.LeftUpLeg.y + at.LeftLeg.y) / 2;
-    for (let i = 0; i < main.length; i += 1) {
-      const [x, y, z] = [points[i * 3], points[i * 3 + 1], points[i * 3 + 2]];
-      if (/^(Hips|LeftUpLeg)$/.test(main[i])) { half = Math.max(half, x); back = Math.max(back, at.LeftUpLeg.z - z); }
-      if (main[i] === 'LeftUpLeg' && Math.abs(y - middle) < 0.03) thigh = Math.max(thigh, at.LeftUpLeg.z - z);
+    for (let i = 0; i < mainWide.length; i += 1) {
+      const [x, y, z] = [wide[i * 3], wide[i * 3 + 1], wide[i * 3 + 2]];
+      if (/^(Hips|LeftUpLeg)$/.test(mainWide[i])) { half = Math.max(half, x); back = Math.max(back, at.LeftUpLeg.z - z); }
+      if (mainWide[i] === 'LeftUpLeg' && Math.abs(y - middle) < 0.03) thigh = Math.max(thigh, at.LeftUpLeg.z - z);
     }
     // Under a skirt the knees come through the cloth once they bend.
     const hem = look.bottom === 'skirt' ? at.LeftLeg.y - 0.07 : look.bottom === 'longskirt' ? at.LeftFoot.y + 0.12 : Infinity;

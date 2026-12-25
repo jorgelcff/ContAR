@@ -234,10 +234,11 @@ const read = (list, a) => {
  * @param {string[]} main        the bone that weighs most on each
  * @param {{index: object, at: object}} joints
  * @param {{kind: 'coat'|'labcoat', end: number, room?: number}} cut  `end`: height
- *   of the hem; `room`: what is worn under it, in metres
+ *   of the hem; `room`: what is worn under it, in metres;
+ *   `below`: how far past the armpits to look for triangles to cut, more where they are large
  * @returns {{cloth: THREE.BufferGeometry, buttons: THREE.BufferGeometry}}
  */
-export function coatOf(body, points, main, joints, { kind, end, room = 0 }) {
+export function coatOf(body, points, main, joints, { kind, end, room = 0, below = 0.05 }) {
   const { at, index } = joints;
   const lab = kind === 'labcoat';
   // Everything in proportion to an adult's arm: there are children's sizes.
@@ -249,7 +250,7 @@ export function coatOf(body, points, main, joints, { kind, end, room = 0 }) {
   // Open in front: a hand's width, a little more at the neck and at the hem.
   const open = (y) => k * (0.034 + 0.02 * smooth((y - under) / (throat - under)) + 0.012 * smooth((under - y) / (under - end)));
 
-  const upper = (i) => /^(Spine\d?|Neck|(Left|Right)(Shoulder|Arm|ForeArm|Hand))$/.test(main[i]) && points[i * 3 + 1] > under - 0.05 * k && Math.abs(points[i * 3]) < wrist + 0.03 * k;
+  const upper = (i) => /^(Spine\d?|Neck|(Left|Right)(Shoulder|Arm|ForeArm|Hand))$/.test(main[i]) && points[i * 3 + 1] > under - below * k && Math.abs(points[i * 3]) < wrist + 0.03 * k;
   const cloth = Cloth.from(body, points, upper);
   const arm = (s) => smooth((Math.abs(s.p.x) - at.LeftArm.x) / (0.12 * k));
   cloth.loosen((s) => k * mix(0.017, 0.02, arm(s)), (s) => k * mix(0.011, 0.013, arm(s)));

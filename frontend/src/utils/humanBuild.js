@@ -1,0 +1,396 @@
+import * as THREE from 'three';
+import { BODY_ACCESSORIES, HAIR_STYLES, hexToRgb, isEar } from './avatarMaker';
+import { giveAid, growHair, headCloud, replaceLimb, turnEye, wearAccessory, wearGarments, wearOnBody, wearOnHead } from './avatarBuild';
+import { cloudOf } from './garments';
+import { headSurface } from './hairShapes';
+import { SIZE, skinPainter } from './humanPaint';
+import { readPack } from './humanPack';
+import { dyeOf, measuresOf, mixOf, movePiece, placePiece, shapeOf, skinsOf, wardrobe } from './human';
+import { clothSpots, layPrint } from './prints';
+
+/** Puts together the measured body (utils/human.js), in 3D. */
+
+const FROM = `${import.meta.env?.BASE_URL || '/'}characters/human/`;
+const files = new Map();
+/** Each file once: moving a slider builds the body again, from what is already here. */
+const once = (name, get) => {
+  if (!files.has(name)) files.set(name, get().catch((err) => { files.delete(name); throw err; }));
+  return files.get(name);
+};
+const pack = (name) => once(name, async () => {
+  const answer = await fetch(`${FROM}${name}.bin`);
+  if (!answer.ok) throw new Error(`${name}: ${answer.status}`);
+  return readPack(new Uint8Array(await answer.arrayBuffer()));
+});
+const picture = (name, loadImage) => once(`${name}.webp`, () => loadImage(`${FROM}${name}.webp`));
+
+const V = (list, i) => new THREE.Vector3(list[i * 3], list[i * 3 + 1], list[i * 3 + 2]);
+
+/**
+ * The bones of this body, and how to bring it from the pose it was modelled in,
+ * arms half down and legs apart, to the one all else here is measured in: arms
+ * level, legs straight down.
+ */
+function frame(body, points, eyes) {
+  const spot = (list) => list.reduce((s, i) => s.add(V(points, i)), new THREE.Vector3()).divideScalar(list.length);
+  const list = body.more.bones.map((b) => ({ name: b.name, parent: b.parent, from: spot(b.head), end: spot(b.tail) }));
+  const head = list.findIndex((b) => b.name === 'Head');
+  for (const [name, at] of Object.entries(eyes)) list.push({ name, parent: head, from: at, end: at.clone().add(new THREE.Vector3(0, 0, 0.02)), rigid: true });
+  const named = Object.fromEntries(list.map((b) => [b.name, b]));
+  const still = new THREE.Quaternion();
+  for (const b of list) {
+    const up = list[b.parent];
+    b.turn = up ? up.turn.clone() : still.clone();
+    b.to = up ? up.to.clone().add(b.from.clone().sub(up.from).applyQuaternion(up.turn)) : b.from.clone();
+    const [, side, part] = /^(Left|Right)(Arm|ForeArm|Hand|UpLeg|Leg|Foot)$/.exec(b.name) || [];
+    if (!part) continue;
+    if (part === 'Foot') { b.turn.identity(); continue; }
+    const next = named[side + { Arm: 'ForeArm', ForeArm: 'Hand', Hand: 'HandMiddle1', UpLeg: 'Leg', Leg: 'Foot' }[part]];
+    const now = next.from.clone().sub(b.from).normalize();
+    const want = /Leg/.test(part) ? now.clone().setX(0).normalize() : new THREE.Vector3(side === 'Left' ? 1 : -1, 0, 0);
+    b.turn.setFromUnitVectors(now, want);
+  }
+  const lowest = Math.min(...list.filter((b) => /Foot/.test(b.name)).map((b) => b.to.y - b.from.y));
+  for (const b of list) b.to.y -= lowest;
+  // Each bone points along itself, as Mixamo's do.
+  list.forEach((b, i) => {
+    b.way = b.rigid ? still.clone() : new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.end.clone().sub(b.from).applyQuaternion(b.turn).normalize());
+    b.bone = new THREE.Bone();
+    b.bone.name = b.name;
+    b.index = i;
+  });
+  for (const b of list) {
+    const up = list[b.parent];
+    if (up) up.bone.add(b.bone);
+    const back = up ? up.way.clone().invert() : still.clone();
+    b.bone.position.copy(up ? b.to.clone().sub(up.to).applyQuaternion(back) : b.to);
+    b.bone.quaternion.copy(back.multiply(b.way));
+  }
+  // Kept as modelled, and brought to the new pose by the bones alone: written
+  // into the mesh, the folds that raising an arm makes at a collar would stay
+  // there when the arm comes down.
+  const matrix = () => new THREE.Matrix4();
+  const inverses = list.map((b) => matrix().compose(b.to, b.way, new THREE.Vector3(1, 1, 1)).invert()
+    .multiply(matrix().makeTranslation(b.to)).multiply(matrix().makeRotationFromQuaternion(b.turn)).multiply(matrix().makeTranslation(b.from.clone().negate())));
+  return { list, inverses };
+}
+
+/** Normals, one for all the vertices at the same place: a seam of the picture is no edge. */
+function facing(points, index, same) {
+  const sums = new Map();
+  const [a, b, c] = [0, 0, 0].map(() => new THREE.Vector3());
+  const key = same ? (i) => same[i] : (i) => `${Math.round(points[i * 3] * 2e4)},${Math.round(points[i * 3 + 1] * 2e4)},${Math.round(points[i * 3 + 2] * 2e4)}`;
+  const keys = Array.from({ length: points.length / 3 }, (_, i) => key(i));
+  for (let f = 0; f < index.length; f += 3) {
+    a.fromArray(points, index[f] * 3);
+    b.fromArray(points, index[f + 1] * 3).sub(a);
+    c.fromArray(points, index[f + 2] * 3).sub(a);
+    b.cross(c);
+    for (let k = 0; k < 3; k += 1) {
+      const at = keys[index[f + k]];
+      if (sums.has(at)) sums.get(at).add(b); else sums.set(at, b.clone());
+    }
+  }
+  const out = new Float32Array(points.length);
+  for (const n of sums.values()) n.normalize();
+  keys.forEach((k, i) => sums.get(k)?.toArray(out, i * 3));
+  return out;
+}
+
+const HAIR = '#2a1d16';
+const cloth = (image, { repeat = false, color = '#ffffff', ...rest } = {}) => {
+  const map = new THREE.Texture(image);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.flipY = false;
+  if (repeat) { map.wrapS = THREE.RepeatWrapping; map.wrapT = THREE.RepeatWrapping; }
+  map.needsUpdate = true;
+  return new THREE.MeshStandardMaterial({ map, color, roughness: 0.85, ...rest });
+};
+
+const canvasOf = (image, size = SIZE) => {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (image) ctx.drawImage(image, 0, 0, size, size);
+  return { canvas, ctx };
+};
+
+/** What each vertex moves for each shape of the mouth and lids, before any pose. */
+function movesOf(body) {
+  const out = {};
+  for (const [unit, names] of Object.entries(body.more.shapes)) {
+    const at = body.get(`unit.${unit}.i`);
+    const by = body.get(`unit.${unit}`);
+    names.forEach((name, side) => {
+      const moves = new Map();
+      at.forEach((i, n) => moves.set(i, [by[n * 3], by[n * 3 + 1], by[n * 3 + 2]]));
+      // A smile is one shape there and two here: a side each, meeting in the middle.
+      out[name] = { moves, side: names.length === 1 || /Roll/.test(name) ? 0 : side ? -1 : 1 };
+    });
+  }
+  return out;
+}
+const shareOf = (x, side) => (side ? Math.min(1, Math.max(0, 0.5 + (side * x) / 0.04)) : 1);
+
+/**
+ * @param {object} look  with `body: 'measured'`
+ * @returns the same as buildLook of utils/avatarBuild.js
+ */
+export async function buildHuman(look, { loadImage }) {
+  const ages = Object.keys(mixOf(look));
+  const { files: worn, skirt } = wardrobe(look);
+  const skins = skinsOf(look);
+  const [body, packs, clothes, youngSkin, oldSkin, eyeSkin, lashSkin, teethSkin, tongueSkin] = await Promise.all([
+    pack('body'), Promise.all(ages.map((a) => pack(`age-${a}`))),
+    Promise.all(worn.map(async (id) => {
+      const wear = await pack(`wear-${id}`);
+      return { id, wear, pictures: await Promise.all(wear.more.pieces.map((_, n) => picture(`${id}-${n}`, loadImage))) };
+    })),
+    picture(`skin-${skins.young}`, loadImage), skins.old ? picture(`skin-${skins.old}`, loadImage) : null,
+    ...['eye', 'lashes', 'teeth', 'tongue'].map((n) => picture(n, loadImage)),
+  ]);
+  const brow = body.more.brows[measuresOf(look).brows];
+  const style = look.headwear ? null : HAIR_STYLES.find((h) => h.id === look.hairStyle);
+  const [browSkin, combed] = await Promise.all([
+    picture(brow, loadImage), style?.wig || style?.painted ? Promise.all([pack(`hair-${style.id}`), picture(`hair-${style.id}`, loadImage)]) : null,
+  ]);
+
+  const points = shapeOf(look, body, Object.fromEntries(ages.map((a, i) => [a, packs[i]])));
+  const { scales } = body.more;
+  const eyeSpots = placePiece(body, 'eyes', scales.eyes, points);
+  const boxes = { LeftEye: new THREE.Box3(), RightEye: new THREE.Box3() };
+  for (let i = 0; i < eyeSpots.length / 3; i += 1) boxes[eyeSpots[i * 3] > 0 ? 'LeftEye' : 'RightEye'].expandByPoint(V(eyeSpots, i));
+  const { list, inverses } = frame(body, points, Object.fromEntries(Object.entries(boxes).map(([n, b]) => [n, b.getCenter(new THREE.Vector3())])));
+
+  const scene = new THREE.Group();
+  scene.name = 'human';
+  scene.add(list[0].bone);
+  scene.updateMatrixWorld(true);
+  const skeleton = new THREE.Skeleton(list.map((b) => b.bone), inverses);
+  const shapes = movesOf(body);
+  const add = (name, geometry, material) => {
+    const mesh = new THREE.SkinnedMesh(geometry, material);
+    mesh.name = name;
+    scene.add(mesh);
+    mesh.bind(skeleton, new THREE.Matrix4());
+    return mesh;
+  };
+  const geometryOf = ({ from, uv, index, joints, weights, same, morphs }) => {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(from, 3));
+    geometry.setAttribute('normal', new THREE.BufferAttribute(facing(from, index, same), 3));
+    geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(joints, 4));
+    geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weights, 4));
+    geometry.setIndex(Array.from(index));
+    if (morphs) {
+      geometry.morphTargetsRelative = true;
+      geometry.morphAttributes.position = morphs.map(([name, list3]) => { const a = new THREE.BufferAttribute(list3, 3); a.name = name; return a; });
+    }
+    return geometry;
+  };
+  const speaks = (mesh, names) => { mesh.morphTargetDictionary = Object.fromEntries(names.map((n, i) => [n, i])); mesh.morphTargetInfluences = names.map(() => 0); return mesh; };
+  const names = Object.keys(shapes);
+
+  // The body, without what its clothes cover.
+  const of = body.get('body.of');
+  const hidden = new Uint8Array(body.more.count);
+  for (const { wear } of clothes) for (const i of wear.get('hides')) hidden[i] = 1;
+  const from = new Float32Array(of.length * 3);
+  of.forEach((k, i) => { for (let c = 0; c < 3; c += 1) from[i * 3 + c] = points[k * 3 + c]; });
+  const morphs = names.map((name) => {
+    const { moves, side } = shapes[name];
+    const out = new Float32Array(from.length);
+    of.forEach((k, i) => { const m = moves.get(k); if (m) for (let c = 0; c < 3; c += 1) out[i * 3 + c] = m[c] * shareOf(from[i * 3], side); });
+    return [name, out];
+  });
+  const all = body.get('body.index');
+  const seen = [];
+  for (let f = 0; f < all.length; f += 3) if (!hidden[of[all[f]]] && !hidden[of[all[f + 1]]] && !hidden[of[all[f + 2]]]) seen.push(all[f], all[f + 1], all[f + 2]);
+  const whole = geometryOf({ from, uv: body.get('body.uv').slice(), index: all, joints: body.get('body.joints'), weights: body.get('body.weights'), same: of, morphs });
+  const face = body.get('body.face');
+  whole.userData.face = face;
+  whole.userData.whole = all;
+  whole.userData.scalp = body.get('body.scalp');
+  const sheet = canvasOf();
+  const skinMap = new THREE.CanvasTexture(sheet.canvas);
+  skinMap.colorSpace = THREE.SRGBColorSpace;
+  skinMap.flipY = false;
+  const skin = speaks(add('human_body', whole, new THREE.MeshStandardMaterial({ map: skinMap, roughness: 0.62 })), names);
+
+  // Eyes, each on a bone of its own, so that one can be turned.
+  const eyeIndex = body.get('eyes.index');
+  const eyeMaterial = cloth(eyeSkin, { roughness: 0.15 });
+  for (const [name, bone] of [['human_L_eye', 'LeftEye'], ['human_R_eye', 'RightEye']]) {
+    const left = bone === 'LeftEye';
+    const faces = [];
+    for (let f = 0; f < eyeIndex.length; f += 3) if ((eyeSpots[eyeIndex[f] * 3] > 0) === left) faces.push(eyeIndex[f], eyeIndex[f + 1], eyeIndex[f + 2]);
+    const which = [...new Set(faces)];
+    const now = new Map(which.map((i, n) => [i, n]));
+    const k = list.findIndex((b) => b.name === bone);
+    const uv = body.get('eyes.uv');
+    add(name, geometryOf({
+      from: Float32Array.from(which.flatMap((i) => [...eyeSpots.subarray(i * 3, i * 3 + 3)])), uv: Float32Array.from(which.flatMap((i) => [uv[i * 2], uv[i * 2 + 1]])),
+      index: faces.map((i) => now.get(i)), joints: which.flatMap(() => [k, 0, 0, 0]), weights: which.flatMap(() => [1, 0, 0, 0]),
+    }), eyeMaterial);
+  }
+  // Lids take their lashes with them, and the jaw its teeth and tongue.
+  const hairs = { transparent: true, depthWrite: false, alphaTest: 0.02, side: THREE.DoubleSide, roughness: 0.9 };
+  const { drop } = body.more;
+  const small = (points[of[0] * 3 + 1], skull(points, of, from)) / 0.21;
+  const browMaterial = cloth(browSkin, hairs);
+  for (const [name, id, material] of [['lashes', 'lashes', cloth(lashSkin, { ...hairs, color: '#1b1412' })], ['brows', brow, browMaterial], ['teeth', 'teeth', cloth(teethSkin, { roughness: 0.35 })], ['tongue', 'tongue', cloth(tongueSkin, { roughness: 0.5, color: '#a8605c' })]]) {
+    const spots = placePiece(body, id, scales[id], points);
+    if (name === 'tongue') for (let i = 0; i < spots.length; i += 3) { spots[i + 1] -= 0.004 * small; spots[i + 2] -= 0.007 * small; }
+    const list3 = names.map((n) => {
+      const { moves, side } = shapes[n];
+      let out = movePiece(body, id, moves) || new Float32Array(spots.length);
+      for (let i = 0; i < out.length; i += 3) { const k = shareOf(spots[i], side); for (let c = 0; c < 3; c += 1) out[i + c] *= k; }
+      if (n === 'jawOpen' && name === 'tongue') out = out.map((_, i) => drop[i % 3] * 1.35);
+      if (n === 'jawOpen' && name === 'teeth') out = out.map((v) => v * 1.8);
+      return [n, out];
+    });
+    const used = list3.filter(([, a]) => a.some((v) => Math.abs(v) > 1e-5));
+    const mesh = add(`human_${name}`, geometryOf({ from: spots, uv: body.get(`${id}.uv`).slice(), index: body.get(`${id}.index`), joints: body.get(`${id}.joints`), weights: body.get(`${id}.weights`), morphs: used }), material);
+    speaks(mesh, used.map(([n]) => n));
+  }
+
+  // Clothes: pieces held by the body, so they fit whoever it is.
+  const dyed = [];
+  for (const { id, wear, pictures } of clothes) {
+    wear.more.pieces.forEach(({ dye, scale, tiled }, n) => {
+      const material = cloth(pictures[n], { repeat: tiled, side: THREE.DoubleSide, roughness: dye === 'shoes' ? 0.7 : 0.9 });
+      const mesh = add(`human_wear_${id}_${n}`, geometryOf({
+        from: placePiece(wear, `p${n}`, scale, points), uv: wear.get(`p${n}.uv`).slice(), index: wear.get(`p${n}.index`), joints: wear.get(`p${n}.joints`), weights: wear.get(`p${n}.weights`),
+      }), material);
+      dyed.push({ mesh, material, dye, image: pictures[n], tiled });
+    });
+  }
+  scene.updateMatrixWorld(true);
+  const stands = cloudOf(skin);
+  // Everything measured on the head must see all of it, and what is worn hides the rest later.
+  const partings = style?.made ? growHair(scene, style.made) : null;
+  const locks = combed ? layHair(scene, ...combed) : null;
+  skin.geometry.setIndex(seen);
+  const { over, aid, limb, accessories = [], gaze } = look;
+  const dyeMade = wearGarments(scene, { skirt, over, seated: aid === 'wheelchair' });
+  const dyeHead = wearOnHead(scene, look.headwear);
+  if (partings) partings.spot = new THREE.Vector3();
+  const dataOf = (image) => image && canvasOf(image).ctx.getImageData(0, 0, SIZE, SIZE).data;
+  const paintSkin = skinPainter(body, { young: dataOf(youngSkin), old: dataOf(oldSkin), share: skins.share }, { shaded: ['afro', 'coils', 'puffs'].includes(style?.made), partings, points: stands });
+
+  const printed = printer(dyed, list);
+  const paint = (colors) => {
+    const now = { ...look, ...colors };
+    const px = sheet.ctx.createImageData(SIZE, SIZE);
+    paintSkin(px.data, now);
+    sheet.ctx.putImageData(px, 0, 0);
+    skinMap.needsUpdate = true;
+    browMaterial.color.set(now.hair || HAIR).multiplyScalar(0.8);
+    locks?.color.set(now.hair || HAIR);
+    for (const { material, dye } of dyed) material.color.set(dyeOf(dye, now));
+    printed(now);
+    dyeMade(now);
+    dyeHead(now);
+  };
+  paint(look);
+  turnEye(scene, gaze);
+  for (const kind of accessories) if (BODY_ACCESSORIES.includes(kind)) wearOnBody(scene, kind, null, look); else wearAccessory(scene, kind);
+  replaceLimb(scene, limb, null);
+  const dyeAid = giveAid(scene, look);
+  dyeAid(look);
+  return { gltf: { scene, animations: [] }, setMix: () => {}, paint: (colors) => { paint(colors); dyeAid(colors); } };
+}
+
+/**
+ * Lays hair that was on another head (scripts/hairFromValid.mjs) on this one:
+ * what is close to the skin keeps how far it stood off it, and what hangs or
+ * stands out grows with the head.
+ */
+function layHair(model, hair, image) {
+  const { body, head, points, mid, size } = headCloud(model);
+  const heart = new THREE.Vector3(0, 0.025, -0.085);
+  const centre = mid.clone().addScaledVector(heart, size);
+  const { face } = body.geometry.userData;
+  const surface = headSurface(points, body.geometry.index.array, centre, (i) => isEar(face[i * 2], face[i * 2 + 1]) || points[i * 3 + 1] < centre.y - 0.15 * size);
+  const place = hair.get('place');
+  const lift = hair.get('lift');
+  const out = new Float32Array(place.length);
+  const [p, d, near] = [0, 0, 0].map(() => new THREE.Vector3());
+  // How much wider or longer than the other head this one is, over its hair.
+  const reach = (x, y, z) => surface.evenly(new THREE.Vector3(x, y, z).normalize());
+  const scale = new THREE.Vector3((reach(1, 0.5, 0) + reach(-1, 0.5, 0)) / 0.163, reach(0, 1, 0) / 0.093, (reach(0, 0.3, 1) + reach(0, 0.3, -1)) / 0.203);
+  for (let i = 0; i < lift.length; i += 1) {
+    p.fromArray(place, i * 3).sub(heart);
+    d.copy(p).normalize();
+    p.multiply(scale);
+    const skin = surface.evenly(d);
+    near.copy(d).multiplyScalar(skin + Math.max(0.0014, lift[i] * size));
+    // Down the neck there is no head to keep to.
+    const t = Math.min(1, Math.max(0, (lift[i] - 0.012) / 0.03, (-0.085 - place[i * 3 + 1]) / 0.03));
+    near.lerp(p, t * t * (3 - 2 * t));
+    // Never under the skin, however it was carried.
+    if (near.y > -0.09 * size && near.length() < 0.16) { d.copy(near).normalize(); near.setLength(Math.max(near.length(), surface.evenly(d) + 0.0012)); }
+    near.add(centre).toArray(out, i * 3);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(out, 3));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(hair.get('uv').slice(), 2));
+  geometry.setIndex(Array.from(hair.get('index')));
+  geometry.computeVertexNormals();
+  const material = cloth(image, { alphaTest: hair.more.painted ? 0.4 : 0.3, side: THREE.DoubleSide, roughness: 0.75 });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = 'h_wig';
+  model.add(mesh);
+  mesh.updateMatrixWorld(true);
+  head.attach(mesh);
+  return material;
+}
+
+/** How tall the head is, chin to crown, near enough. */
+function skull(points, of, from) {
+  let top = -Infinity;
+  for (let i = 1; i < from.length; i += 3) top = Math.max(top, from[i]);
+  return top * 0.125;
+}
+
+/** Lays a print on the top, in a picture of its own: the cloth's is shared by everyone who wears it. */
+function printer(dyed, list) {
+  const at = Object.fromEntries(list.map((b) => [b.name, b.to]));
+  const [arm, chest] = [at.LeftArm, at.Spine2];
+  const span = arm.x * 0.52;
+  const high = arm.y - 0.7 * arm.x;
+  const round = 0.15;
+  const tops = dyed.filter((d) => d.dye === 'top').map((d) => ({ ...d, plain: d.material.map, spots: null }));
+  return ({ print, printColor, ...look }) => {
+    for (const top of tops) {
+      if (!print) { top.material.map = top.plain; continue; }
+      const { geometry } = top.mesh;
+      // A woven cloth repeats: there is nowhere on it for one drawing.
+      if (top.tiled) continue;
+      const points = cloudOf(top.mesh);
+      top.spots ||= clothSpots({
+        index: geometry.index.array, uv: geometry.attributes.uv.array, around: Math.PI * 2 * round, takes: () => true,
+        sleeve: (a, b, c) => Math.abs(points[a * 3] + points[b * 3] + points[c * 3]) / 3 > arm.x * 1.04,
+        spot: (i, sleeve) => {
+          const [x, y, z] = [points[i * 3], points[i * 3 + 1], points[i * 3 + 2]];
+          const on = sleeve ? [Math.atan2(y - arm.y, z - arm.z) * 0.06, Math.abs(x)] : [Math.atan2(x, z - chest.z) * round, y];
+          return [...on, x / span, (y - high) / span, !sleeve && z > chest.z ? 1 : 0];
+        },
+      }, SIZE);
+      const { canvas, ctx } = canvasOf(top.image);
+      const px = ctx.getImageData(0, 0, SIZE, SIZE);
+      const dye = new THREE.Color(dyeOf('top', look)).getStyle().match(/\d+/g).map(Number);
+      for (let i = 0; i < px.data.length; i += 4) for (let c = 0; c < 3; c += 1) px.data[i + c] = (px.data[i + c] * dye[c]) / 255;
+      layPrint(px.data, new Uint8Array(SIZE * SIZE).fill(1), 1, top.spots, print, printColor ? hexToRgb(printColor) : undefined);
+      ctx.putImageData(px, 0, 0);
+      const map = new THREE.CanvasTexture(canvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.flipY = false;
+      top.material.map = map;
+      top.material.color.set('#ffffff');
+      top.material.needsUpdate = true;
+    }
+  };
+}

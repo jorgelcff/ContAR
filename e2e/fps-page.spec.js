@@ -17,3 +17,25 @@ test('the frame rate page measures one character, then two, and says what it fou
   }
   await expect(panel.getByRole('button', { name: /medir de novo/i })).toBeEnabled();
 });
+
+// Pressed during the download, the button used to accept a run whose start
+// nobody could tell: it now waits for the character.
+test('the measuring button waits for the character to load', async ({ page }) => {
+  test.setTimeout(90_000);
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  await page.route(/\.glb(\?|$)/, async (route) => { await held; await route.continue(); });
+  await page.goto('/teste/fps?seconds=2');
+  const panel = page.getByTestId('fps-panel');
+  await expect(panel.getByRole('button', { name: /carregando os personagens/i })).toBeDisabled();
+  release();
+  await expect(panel.getByRole('button', { name: /começar a medição/i })).toBeEnabled({ timeout: 60_000 });
+});
+
+test('without its model, the page says so and does not measure', async ({ page }) => {
+  await page.route(/\.glb(\?|$)/, (route) => route.abort());
+  await page.goto('/teste/fps?seconds=2');
+  const panel = page.getByTestId('fps-panel');
+  await expect(panel.getByRole('alert')).toBeVisible({ timeout: 30_000 });
+  await expect(panel.getByRole('button', { name: /começar a medição/i })).toBeDisabled();
+});

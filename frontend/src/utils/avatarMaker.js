@@ -326,3 +326,41 @@ export function shadeScalp(px, areas, size) {
     areas[i] = AREA.hair;
   }
 }
+
+/**
+ * Hair drawn on the scalp under braids, with the partings left as skin: the
+ * partings come first and the braids follow them, as when it is done by hand.
+ * A plain dark scalp read as a cap.
+ *
+ * @param {Float32Array} uv             where each vertex falls in the picture
+ * @param {ArrayLike<number>} index
+ * @param {(i: number, j: number, k: number, a: number, b: number, c: number) => number} parting
+ *   metres to the nearest parting, for a spot of a triangle given by its three weights
+ */
+export function paintPartings(px, areas, size, uv, index, parting) {
+  for (let f = 0; f < index.length; f += 3) {
+    const [i, j, k] = [index[f], index[f + 1], index[f + 2]];
+    const x = [i, j, k].map((n) => uv[n * 2] * size);
+    const y = [i, j, k].map((n) => uv[n * 2 + 1] * size);
+    if (Math.max(...y) > size * 0.45 || Math.min(...x) > size * 0.66) continue;
+    const whole = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]);
+    if (!whole) continue;
+    for (let row = Math.floor(Math.min(...y)); row <= Math.max(...y); row += 1) {
+      for (let col = Math.floor(Math.min(...x)); col <= Math.max(...x); col += 1) {
+        const [u, v] = [(col + 0.5) / size, (row + 0.5) / size];
+        if (!isScalp(u, v) || isEar(u, v)) continue;
+        const b = ((col + 0.5 - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (row + 0.5 - y[0])) / whole;
+        const c = ((x[1] - x[0]) * (row + 0.5 - y[0]) - (col + 0.5 - x[0]) * (y[1] - y[0])) / whole;
+        if (b < -0.05 || c < -0.05 || b + c > 1.05) continue;
+        const o = row * size + col;
+        if (areas[o] !== AREA.skin) continue;
+        // Thinner toward the hairline, where hair is short and fine.
+        const thick = Math.min(1, (fromFace(u, v) - 1.02) / 0.07);
+        const hair = Math.min(1, Math.max(0, (parting(i, j, k, 1 - b - c, b, c) - 0.0007) / 0.0011)) * thick;
+        const grain = 0.8 + 0.4 * ((Math.sin(col * 12.9898 + row * 78.233) * 43758.5453) % 1 + 1) % 1;
+        [40, 34, 29].forEach((ink, n) => { px[o * 4 + n] = px[o * 4 + n] * (1 - hair * 0.92) + ink * grain * hair * 0.92; });
+        if (hair > 0.6) areas[o] = AREA.hair;
+      }
+    }
+  }
+}

@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import {
-  baseById, faceShare, hairPlan, isEar, isScalp, mixFaces, sameSpots, scalpShare, shadeScalp, swapScalp, tintAreas,
+  baseById, faceShare, hairPlan, isEar, isScalp, mixFaces, sameSpots, paintPartings, scalpShare, shadeScalp, swapScalp, tintAreas,
 } from './avatarMaker';
-import { boxBraids, coilyHair, cornrows, drawBraid, drawCoils, headReach, scalpPatch } from './hairShapes';
+import {
+  boxBraids, boxParting, coilyHair, cornrows, drawBraid, drawCoils, headSurface, rowParting, scalpPatch, shouldersUnder,
+} from './hairShapes';
 
 /** The 3D side of utils/avatarMaker.js: builds what a look describes. */
 
@@ -138,11 +140,17 @@ function headCloud(model) {
   return { body, head, points, mid };
 }
 
-/** Grows one of ContAR's own hairs (utils/hairShapes.js) out of this scalp. */
+/**
+ * Grows one of ContAR's own hairs (utils/hairShapes.js) out of this scalp.
+ * @returns {((px: Uint8ClampedArray, areas: Uint8Array) => void) | null}  draws
+ *   the partings it needs on the skin
+ */
 export function growHair(model, kind) {
   const { body, head, points, mid } = headCloud(model);
   const centre = mid.clone().add(new THREE.Vector3(0, 0.025, -0.085));
-  const patch = scalpPatch(points, spots(body), body.geometry.index.array, isScalp);
+  const at = spots(body);
+  const index = body.geometry.index.array;
+  let partings = null;
   const pieces = [];
   const drawn = (canvas) => {
     const map = new THREE.CanvasTexture(canvas);
@@ -153,12 +161,24 @@ export function growHair(model, kind) {
     return map;
   };
   if (kind === 'coils' || kind === 'afro') {
+    const patch = scalpPatch(points, at, index, isScalp);
     const { solid, loose } = coilyHair(patch, centre, kind === 'afro' ? { depth: 0.075, layers: 6 } : { depth: 0.014, layers: 3 });
     pieces.push([solid, new THREE.MeshStandardMaterial({ map: drawn(drawCoils(SIZE, false)), roughness: 0.95 })]);
     pieces.push([loose, new THREE.MeshStandardMaterial({ map: drawn(drawCoils(SIZE, true)), roughness: 0.95, alphaTest: 0.5, side: THREE.DoubleSide })]);
   } else {
-    const reach = headReach(points, centre);
-    const geometry = (kind === 'cornrows' ? cornrows : boxBraids)(patch, centre, reach);
+    const rows = kind === 'cornrows';
+    const surface = headSurface(points, index, centre, (i) => isEar(at[i * 2], at[i * 2 + 1])
+      // The shoulders neither: they pushed the last braids outward.
+      || points[i * 3 + 1] < centre.y - 0.15);
+    const grows = growsAt(points, at, index, centre);
+    const geometry = (rows ? cornrows : boxBraids)(surface, grows, { floor: shouldersUnder(points, centre) });
+    const [p, q] = [new THREE.Vector3(), new THREE.Vector3()];
+    const parting = rows ? rowParting : boxParting;
+    partings = (px, areas) => paintPartings(px, areas, SIZE, at, index, (i, j, k, a, b, c) => {
+      p.set(0, 0, 0);
+      [[i, a], [j, b], [k, c]].forEach(([n, w]) => p.addScaledVector(q.fromArray(points, n * 3), w));
+      return parting(p.sub(centre).normalize());
+    });
     pieces.push([geometry, new THREE.MeshStandardMaterial({ map: drawn(drawBraid(256)), roughness: 0.75 })]);
   }
   pieces.forEach(([geometry, material], i) => {
@@ -171,6 +191,34 @@ export function growHair(model, kind) {
     mesh.updateMatrixWorld(true);
     head.attach(mesh);
   });
+  return partings;
+}
+
+/** Whether hair grows at a spot of the head: whether the vertex nearest to it does. */
+function growsAt(points, at, index, centre) {
+  const near = new Map();
+  const key = (x, y, z) => `${x},${y},${z}`;
+  const cell = (p) => [p.x, p.y, p.z].map((c) => Math.floor(c / 0.012));
+  const p = new THREE.Vector3();
+  for (const i of new Set(index)) {
+    p.fromArray(points, i * 3);
+    if (p.distanceTo(centre) > 0.2 || at[i * 2] > 0.66 || at[i * 2 + 1] > 0.55) continue;
+    const k = key(...cell(p));
+    if (!near.has(k)) near.set(k, []);
+    near.get(k).push(i);
+  }
+  return (spot) => {
+    const [x, y, z] = cell(spot);
+    let best = Infinity;
+    let hair = false;
+    for (let a = -1; a <= 1; a += 1) for (let b = -1; b <= 1; b += 1) for (let c = -1; c <= 1; c += 1) {
+      for (const i of near.get(key(x + a, y + b, z + c)) || []) {
+        const d = p.fromArray(points, i * 3).distanceToSquared(spot);
+        if (d < best) { best = d; hair = isScalp(at[i * 2], at[i * 2 + 1]); }
+      }
+    }
+    return hair;
+  };
 }
 
 /** Glasses, hearing aids or ear defenders, measured on this head and moving with it. */
@@ -282,10 +330,10 @@ export function readAreas(image) {
 /**
  * The pictures of a built character, ready to be painted again and again from
  * the original.
- * @param {{areas: Uint8Array, face?: THREE.Object3D, scalp?: {model: THREE.Object3D, areas: Uint8Array}, shaded?: boolean}} from
+ * @param {{areas: Uint8Array, face?: THREE.Object3D, scalp?: {model: THREE.Object3D, areas: Uint8Array}, shaded?: boolean, partings?: Function}} from
  * @returns {(colors: object) => void}
  */
-export function preparePaint(model, { areas, face, scalp, shaded }) {
+export function preparePaint(model, { areas, face, scalp, shaded, partings }) {
   const { meshes, body } = parts(model);
   const sheets = [];
   const pictureOf = (other) => draw(parts(other).body.material.map.image).ctx.getImageData(0, 0, SIZE, SIZE).data;
@@ -298,6 +346,8 @@ export function preparePaint(model, { areas, face, scalp, shaded }) {
     for (const material of new Set(users.map((m) => m.material))) {
       const own = material.clone();
       own.map = texture;
+      // Skin this glossy lit up the scalp between braids like a bald spot.
+      if (partings && marked === marks) own.roughness = Math.max(own.roughness, 0.72);
       users.filter((m) => m.material === material).forEach((m) => { m.material = own; });
     }
     sheets.push({ ctx, texture, original: ctx.getImageData(0, 0, SIZE, SIZE), marks: marked });
@@ -306,6 +356,7 @@ export function preparePaint(model, { areas, face, scalp, shaded }) {
   const skin = sheets[0].original.data;
   if (scalp) swapScalp(skin, marks, pictureOf(scalp.model), scalp.areas, SIZE);
   if (shaded) shadeScalp(skin, marks, SIZE);
+  partings?.(skin, marks);
   meshes.filter(isHair).forEach((m) => add([m], m.material.map, new Uint8Array(SIZE * SIZE).fill(4)));
   return ({ faceMix = 0, ...colors }) => {
     for (const { ctx, texture, original, marks: marked } of sheets) {
@@ -336,9 +387,9 @@ export async function buildLook(look, { load, loadImage }) {
   setMix(look.faceMix);
   if (!plan.keep) parts(scene).hair?.removeFromParent();
   if (wig) wearHair(scene, wig.scene);
-  if (plan.made) growHair(scene, plan.made);
+  const partings = plan.made ? growHair(scene, plan.made) : null;
   const paint = preparePaint(scene, {
-    areas, face: face?.scene, scalp: bare && { model: bare.scene, areas: bareAreas }, shaded: Boolean(plan.made) && plan.made !== 'cornrows',
+    areas, face: face?.scene, scalp: bare && { model: bare.scene, areas: bareAreas }, shaded: plan.made === 'afro' || plan.made === 'coils', partings,
   });
   paint(look);
   for (const kind of look.accessories) wearAccessory(scene, kind);

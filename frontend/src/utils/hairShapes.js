@@ -185,152 +185,278 @@ function geometryOf(xyz, uv, index) {
   return g;
 }
 
-const AZ = 48;
-const EL = 24;
+const CELL = 0.1;
+const cellOf = (d) => [d.x, d.y, d.z].map((c) => Math.floor(c / CELL)).join();
 
-/** How far the head reaches in every direction, so that a braid lies on it. */
-export function headReach(points, centre) {
-  const grid = new Float32Array(AZ * EL);
-  const p = new THREE.Vector3();
-  for (let i = 0; i < points.length; i += 3) {
-    p.fromArray(points, i).sub(centre);
-    const r = p.length();
-    if (r > 0.2 || r < 0.02) continue;
-    const a = Math.floor(((Math.atan2(p.x, p.z) / Math.PI + 1) / 2) * AZ) % AZ;
-    const e = Math.min(EL - 1, Math.floor((Math.asin(p.y / r) / Math.PI + 0.5) * EL));
-    grid[e * AZ + a] = Math.max(grid[e * AZ + a], r);
-  }
-  const seen = (a, e) => {
-    // The nearest cell that saw something: near the poles some have no vertex.
-    for (let r = 0; r < 6; r += 1) {
-      let best = 0;
-      for (let de = -r; de <= r; de += 1) for (let da = -r; da <= r; da += 1) best = Math.max(best, grid[Math.min(EL - 1, Math.max(0, e + de)) * AZ + ((a + da + AZ * 2) % AZ)]);
-      if (best) return best;
+/**
+ * The head itself, asked from its middle: how far the skin is in a direction,
+ * and which way it faces there.
+ *
+ * Braids used to lie on an evened-out ball of 7.5-degree steps. Over a real
+ * crown, temple or nape that floated in one place and sank in another, up to
+ * hiding the braid. This crosses the ray with the head's own triangles.
+ *
+ * @param {(i: number) => boolean} [skip]  vertices that are no place for hair, the ears
+ */
+export function headSurface(points, index, centre, skip = () => false) {
+  const cells = new Map();
+  const corners = [];
+  const p = [0, 1, 2].map(() => new THREE.Vector3());
+  for (let f = 0; f < index.length; f += 3) {
+    const abc = [index[f], index[f + 1], index[f + 2]];
+    if (abc.some(skip)) continue;
+    abc.forEach((i, k) => p[k].fromArray(points, i * 3).sub(centre));
+    if (p.some((q) => q.length() > 0.2 || q.length() < 0.02)) continue;
+    const id = corners.push(p.map((q) => q.clone())) - 1;
+    const d = p.map((q) => q.clone().normalize());
+    const span = ['x', 'y', 'z'].map((c) => [Math.min(...d.map((q) => q[c])) - 0.004, Math.max(...d.map((q) => q[c])) + 0.02].map((x) => Math.floor(x / CELL)));
+    for (let x = span[0][0]; x <= span[0][1]; x += 1) for (let y = span[1][0]; y <= span[1][1]; y += 1) for (let z = span[2][0]; z <= span[2][1]; z += 1) {
+      const key = `${x},${y},${z}`;
+      if (cells.has(key)) cells.get(key).push(id); else cells.set(key, [id]);
     }
-    return 0.1;
-  };
-  let even = Float32Array.from({ length: AZ * EL }, (_, i) => seen(i % AZ, Math.floor(i / AZ)));
-  // Evened out, and near a pole more so: there the cells are slivers, and one
-  // bump sent a braid up like an antenna.
-  for (let pass = 0; pass < 2; pass += 1) {
-    even = even.map((_, i) => {
-      const [a, e] = [i % AZ, Math.floor(i / AZ)];
-      const wide = Math.min(AZ / 2, Math.round(1 / Math.cos(((e + 0.5) / EL - 0.5) * Math.PI)));
-      let sum = 0;
-      let n = 0;
-      for (let de = -1; de <= 1; de += 1) for (let da = -wide; da <= wide; da += 1) { sum += even[Math.min(EL - 1, Math.max(0, e + de)) * AZ + ((a + da + AZ) % AZ)]; n += 1; }
-      return sum / n;
-    });
   }
-  // But never under what is there: a braid that sinks in leaves a bald patch.
-  even = even.map((r, i) => (Math.abs(Math.floor(i / AZ) - EL / 2) < EL / 2 - 2 ? Math.max(r, seen(i % AZ, Math.floor(i / AZ)) - 0.001) : r + 0.002));
-  const at = (a, e) => even[Math.min(EL - 1, Math.max(0, e)) * AZ + ((a + AZ) % AZ)];
-  return (dir) => {
-    const x = ((Math.atan2(dir.x, dir.z) / Math.PI + 1) / 2) * AZ - 0.5;
-    const y = (Math.asin(Math.min(1, Math.max(-1, dir.y))) / Math.PI + 0.5) * EL - 0.5;
-    const [a, e] = [Math.floor(x), Math.floor(y)];
-    const [fa, fe] = [x - a, y - e];
-    return (at(a, e) * (1 - fa) + at(a + 1, e) * fa) * (1 - fe) + (at(a, e + 1) * (1 - fa) + at(a + 1, e + 1) * fa) * fe;
+  const ray = new THREE.Ray();
+  const at = new THREE.Vector3();
+  let last = 0.1;
+  const reach = (dir) => {
+    ray.direction.copy(dir);
+    let far = 0;
+    for (const id of cells.get(cellOf(dir)) || []) {
+      if (ray.intersectTriangle(...corners[id], false, at)) far = Math.max(far, at.length());
+    }
+    // Between an ear left out and the head there is a slit: as far as just before it.
+    if (far) last = far;
+    return far || last;
   };
+  const spot = (dir, lift = 0) => centre.clone().addScaledVector(dir, reach(dir) + lift);
+  // Over a couple of centimetres, not one triangle: braids do not follow facets.
+  const facing = (dir) => {
+    const side = new THREE.Vector3(0, 1, 0).cross(dir);
+    if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
+    side.normalize();
+    const up = dir.clone().cross(side);
+    const near = (axis, k) => spot(dir.clone().addScaledVector(axis, k).normalize());
+    const n = near(side, 0.09).sub(near(side, -0.09)).cross(near(up, 0.09).sub(near(up, -0.09))).normalize();
+    return n.dot(dir) < 0 ? n.negate() : n;
+  };
+  return { centre, reach, spot, facing };
 }
 
-/** One geometry of many braids, each a tube along its path that swells at every turn. */
-function braided(paths, { radius, sides, turn, detail }) {
+/**
+ * One geometry of many braids. Each path is a list of { at, out, size }: where
+ * the braid passes, which way is away from the head, and how thick it is there.
+ * The V of the plait is drawn on the side that is seen.
+ */
+function braided(paths, { width, height, sides, turn, detail }) {
   const xyz = [];
   const uv = [];
   const index = [];
+  const side = new THREE.Vector3();
+  const out = new THREE.Vector3();
   for (const path of paths) {
-    const curve = new THREE.CatmullRomCurve3(path);
+    const curve = new THREE.CatmullRomCurve3(path.map((p) => p.at));
     const length = curve.getLength();
     const steps = Math.max(6, Math.round((length / turn) * detail));
-    const frames = curve.computeFrenetFrames(steps, false);
     const start = xyz.length / 3;
     for (let i = 0; i <= steps; i += 1) {
-      const at = i / steps;
-      const p = curve.getPointAt(at);
-      const swell = i % 2 || detail < 2 ? 1 : 0.8;
-      const r = radius * swell * (at > 0.96 ? 0.55 : 1);
+      const t = curve.getUtoTmapping(i / steps);
+      const p = curve.getPoint(t);
+      const along = curve.getTangent(t);
+      const k = Math.min(path.length - 1.0001, t * (path.length - 1));
+      const [one, two] = [path[Math.floor(k)], path[Math.floor(k) + 1]];
+      out.copy(one.out).lerp(two.out, k % 1);
+      out.addScaledVector(along, -out.dot(along)).normalize();
+      side.crossVectors(along, out).normalize();
+      const size = (one.size + (two.size - one.size) * (k % 1)) * (i % 2 || detail < 2 ? 1 : 0.84);
       for (let s = 0; s <= sides; s += 1) {
-        const w = (s / sides) * Math.PI * 2;
-        const n = frames.normals[i].clone().multiplyScalar(Math.cos(w)).addScaledVector(frames.binormals[i], Math.sin(w));
-        xyz.push(p.x + n.x * r, p.y + n.y * r, p.z + n.z * r);
-        uv.push((s / sides) * 2, (at * length) / turn / 2);
+        const w = (s / sides) * Math.PI * 2 - Math.PI;
+        const [x, y] = [Math.sin(w) * width * size, Math.cos(w) * height * size];
+        xyz.push(p.x + side.x * x + out.x * y, p.y + side.y * x + out.y * y, p.z + side.z * x + out.z * y);
+        uv.push(0.5 + w / Math.PI, (i / steps) * (length / turn / 2));
       }
     }
     const ring = sides + 1;
     for (let i = 0; i < steps; i += 1) {
       for (let s = 0; s < sides; s += 1) {
         const a = start + i * ring + s;
-        index.push(a, a + ring, a + 1, a + 1, a + ring, a + ring + 1);
+        index.push(a, a + 1, a + ring, a + 1, a + ring + 1, a + ring);
       }
     }
   }
   return geometryOf(xyz, uv, index);
 }
 
-const toward = (az, el) => new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
-
-/** Many thin braids from all over the scalp, falling beside and behind the face. */
-export function boxBraids(patch, centre, reach, { length = 0.2, apart = 0.018, radius = 0.0056 } = {}) {
-  const random = seeded(7);
-  const roots = [];
-  // The crown has few vertices of its own, and was left bald.
-  const dense = finer(patch);
-  const order = dense.position.map((p, i) => [random(), i]).sort((a, b) => a[0] - b[0]);
-  for (const [, i] of order) {
-    if (dense.edge[i] < 0.004) continue;
-    const p = dense.position[i];
-    if (roots.every((q) => q.distanceTo(p) > apart)) roots.push(p);
+/** Straight down from where a braid leaves the head, never into the neck or the shoulders. */
+function hang(path, surface, length, { floor, size, stepsOf = 0.03, inward = 0 }) {
+  const last = path[path.length - 1];
+  const out = last.out.clone().setY(0).normalize();
+  let p = last.at.clone();
+  const steps = Math.max(1, Math.round(length / stepsOf));
+  const step = Math.max(0, length) / steps;
+  for (let i = 1; i <= steps; i += 1) {
+    const next = p.clone().addScaledVector(out, -inward * step).setY(p.y - step);
+    const d = next.clone().sub(surface.centre);
+    const away = d.length();
+    d.normalize();
+    const skin = surface.reach(d) + size;
+    if (away < skin && away > skin - 0.04) next.copy(surface.centre).addScaledVector(d, skin);
+    const stop = floor(next.x, next.z) + size;
+    if (next.y < stop) {
+      // Down to the shoulder itself, or the ends came out as a staircase.
+      if (p.y - stop > 0.004) path.push({ at: next.setY(stop), out, size: 0.6 });
+      break;
+    }
+    path.push({ at: next, out, size: i === steps ? 0.6 : 1 });
+    p = next;
   }
-  const paths = roots.map((root) => {
-    const from = root.clone().sub(centre).normalize();
-    const side = from.x === 0 ? 1 : Math.sign(from.x);
-    const az = Math.abs(Math.atan2(from.x, from.z));
-    // Kept off the face: whatever starts in front lands by the ear or behind it.
-    // Half of those on top go over to the back, or the crown would show through.
-    const back = from.y > 0.3 && random() < (az < 1 ? 0.75 : 0.45);
-    const lands = back ? 2.2 + random() * 0.75 : Math.min(Math.PI * 0.98, 1.5 + (az / Math.PI) * 1.55 + random() * 0.12);
-    const to = toward(side * lands, -0.12);
-    const over = 0.003 + 0.007 * Math.max(0, from.y) + random() * 0.007;
-    const angle = from.angleTo(to);
-    const path = [root.clone().addScaledVector(from, 0.001)];
-    const steps = Math.max(2, Math.round(angle / 0.28));
-    for (let i = 1; i <= steps; i += 1) {
-      const t = i / steps;
-      const d = from.clone().multiplyScalar(Math.sin((1 - t) * angle)).addScaledVector(to, Math.sin(t * angle)).normalize();
-      path.push(centre.clone().addScaledVector(d, reach(d) + radius + over * smooth(t * 3)));
-    }
-    const last = path[path.length - 1];
-    const drop = length * (0.86 + random() * 0.2);
-    for (let i = 1; i <= 4; i += 1) {
-      path.push(new THREE.Vector3(last.x * (1 - 0.015 * i), last.y - (drop * i) / 4, last.z * (1 - 0.015 * i)));
-    }
-    return path;
-  });
-  return braided(paths, { radius, sides: 5, turn: 0.012, detail: 0.7 });
+  return path;
 }
 
-/** Rows braided flat against the scalp, from the forehead to the nape. */
-export function cornrows(patch, centre, reach, { rows = 15, radius = 0.0066, tail = 0.05 } = {}) {
-  // Only where hair grows: near a vertex of the scalp.
-  const grows = patch.position.map((p) => p.clone().sub(centre).normalize());
-  const onScalp = (d) => grows.some((g) => g.dot(d) > 0.9965);
-  const paths = [];
-  for (let r = 0; r < rows; r += 1) {
-    const lean = ((r / (rows - 1)) * 2 - 1) * 1.25;
-    const path = [];
-    for (let a = 0.1; a < 4.1; a += 0.13) {
-      const d = new THREE.Vector3(Math.sin(lean), Math.cos(lean) * Math.sin(a), Math.cos(lean) * Math.cos(a));
-      if (onScalp(d)) path.push(centre.clone().addScaledVector(d, reach(d) + radius * 0.8));
-      else if (path.length > 2) break;
-      else path.length = 0;
-    }
-    if (path.length < 3) continue;
-    const last = path[path.length - 1];
-    for (let i = 1; i <= 2; i += 1) path.push(new THREE.Vector3(last.x, last.y - (tail * i) / 2, last.z - 0.004 * i));
-    paths.push(path);
+/** The top of the shoulders and chest under each spot, for hair to stop at. */
+export function shouldersUnder(points, centre) {
+  const top = new Map();
+  const key = (x, z) => `${Math.round(x / 0.02)},${Math.round(z / 0.02)}`;
+  for (let i = 0; i < points.length; i += 3) {
+    const y = points[i + 1];
+    if (y > centre.y - 0.17 || y < centre.y - 0.5) continue;
+    const k = key(points[i], points[i + 2]);
+    if (!(top.get(k) > y)) top.set(k, y);
   }
-  return braided(paths, { radius, sides: 7, turn: 0.012, detail: 2 });
+  return (x, z) => top.get(key(x, z)) ?? -Infinity;
+}
+
+// Rows, as slices of the head from front to back. ROW_LEAN is how far to the
+// side the outermost goes; toward the nape they close in, as the head does.
+const ROWS = 15;
+const ROW_LEAN = 1.4;
+const closing = (a) => 1 - 0.25 * smooth((a - 2.7) / 1.2);
+const rowPoint = (lean, a) => {
+  const l = lean * closing(a);
+  return new THREE.Vector3(Math.sin(l), Math.cos(l) * Math.sin(a), Math.cos(l) * Math.cos(a));
+};
+
+/**
+ * Rows braided flat against the scalp, from the forehead to the nape: thin
+ * where hair is first picked up, and with a little loose at the end.
+ */
+export function cornrows(surface, grows, { floor = () => -Infinity, tail = 0.06 } = {}) {
+  const [width, height] = [0.0066, 0.0046];
+  const paths = [];
+  for (let r = 0; r < ROWS; r += 1) {
+    const lean = ((r / (ROWS - 1)) * 2 - 1) * ROW_LEAN;
+    let run = [];
+    let best = [];
+    for (let a = 0; a < 4.4; a += 0.03) {
+      const d = rowPoint(lean, a);
+      if (grows(surface.spot(d))) run.push(d); else run = [];
+      if (run.length > best.length) best = run;
+    }
+    // A slip of a row beside the ear is no row: at least 2 cm.
+    if (best.length * 0.03 * Math.cos(lean) * 0.09 < 0.02) continue;
+    const kept = best.filter((_, i) => i % 4 === 0 || i === best.length - 1);
+    const path = kept.map((d, i) => {
+      const out = surface.facing(d);
+      const size = 0.4 + 0.6 * smooth(i / 3);
+      // A third of it below the skin line: it is made of the hair it lies on.
+      return { at: surface.spot(d).addScaledVector(out, height * size * 0.35), out, size };
+    });
+    paths.push(hang(path, surface, tail, { floor, size: height, stepsOf: 0.015 }));
+  }
+  return braided(paths, { width, height, sides: 8, turn: 0.012, detail: 2 });
+}
+
+/** Between two rows, 0 on the parting itself, in metres. */
+export function rowParting(d) {
+  const a = Math.atan2(d.y, d.z);
+  const lean = Math.asin(Math.min(1, Math.max(-1, d.x))) / closing(a < -1.5 ? a + Math.PI * 2 : a);
+  const at = ((lean / ROW_LEAN + 1) / 2) * (ROWS - 1);
+  if (at < -0.5 || at > ROWS - 0.5) return 1;
+  return Math.abs(at - Math.floor(at) - 0.5) * ((2 * ROW_LEAN) / (ROWS - 1)) * 0.09;
+}
+
+// Box braids: rings of sections around a crown set a little back, as they are parted.
+const CROWN = new THREE.Vector3(0, 1, -0.3).normalize();
+const FRONT = new THREE.Vector3(0, 0.3, 1).normalize();
+const RIGHT = new THREE.Vector3().crossVectors(CROWN, FRONT);
+const RING = 0.2;
+const inRing = (k) => Math.max(4, 2 * Math.round((Math.PI * Math.sin((k + 0.5) * RING)) / RING));
+// Laid like bricks: in line, the partings joined into one bare strip down the back.
+const brick = (k) => (k % 2) / 2;
+const around = (d) => ({ down: Math.acos(Math.min(1, Math.max(-1, d.dot(CROWN)))), turn: Math.atan2(d.dot(RIGHT), d.dot(FRONT)) });
+const fromCrown = (down, turn) => new THREE.Vector3()
+  .addScaledVector(CROWN, Math.cos(down))
+  .addScaledVector(FRONT, Math.sin(down) * Math.cos(turn))
+  .addScaledVector(RIGHT, Math.sin(down) * Math.sin(turn));
+
+/** Between two sections, 0 on the parting itself, in metres. */
+export function boxParting(d) {
+  const { down, turn } = around(d);
+  const k = Math.floor(down / RING);
+  const wide = (Math.PI * 2) / inRing(k);
+  const t = (turn + Math.PI) / wide - brick(k);
+  const across = Math.abs(t - Math.round(t)) * wide * Math.sin(down);
+  return Math.min(Math.abs(down / RING - Math.round(down / RING)) * RING, across) * 0.09;
+}
+
+/**
+ * One braid from the middle of every section, falling beside and behind the
+ * face, all to about the same height. The lowest are laid first and each lies on those
+ * already there, so that none floats and none goes through another.
+ */
+export function boxBraids(surface, grows, { floor = () => -Infinity, length = 0.2 } = {}) {
+  const random = seeded(7);
+  const radius = 0.0047;
+  const roots = [];
+  for (let k = 0; k * RING < 2.6; k += 1) {
+    const n = inRing(k);
+    for (let i = 0; i < n; i += 1) {
+      // At the hairline a section is cut short: the braid starts from what is left of it.
+      const seen = [];
+      for (const u of [0.2, 0.5, 0.8]) for (const v of [0.2, 0.5, 0.8]) {
+        const d = fromCrown((k + u) * RING, ((i + v + brick(k)) / n) * Math.PI * 2 - Math.PI);
+        if (grows(surface.spot(d))) seen.push(d);
+      }
+      if (seen.length > 2) roots.push(seen.reduce((t, d) => t.add(d), new THREE.Vector3()).normalize());
+    }
+  }
+  roots.sort((a, b) => a.y - b.y);
+  // Less heaped in front, where a pile stuck out over the forehead like a peak.
+  const most = (d) => 0.018 - 0.012 * smooth(d.z / 0.5);
+  const heaped = new Map();
+  const bin = (d) => [d.x, d.y, d.z].map((c) => Math.round(c / 0.085)).join();
+  const paths = roots.map((from) => {
+    const { turn } = around(from);
+    const side = Math.abs(turn) < 0.05 ? Math.sign(random() - 0.5) : Math.sign(turn);
+    // Kept off the face: whatever starts in front lands by the ear.
+    const lands = 1.5 + 1.62 * (Math.abs(turn) / Math.PI) ** 0.85 + (random() - 0.5) * 0.08;
+    const to = new THREE.Vector3(Math.sin(side * lands), -0.06, Math.cos(lands)).normalize();
+    const angle = from.angleTo(to);
+    const steps = Math.max(3, Math.round(angle / 0.13));
+    const ways = Array.from({ length: steps + 1 }, (_, i) => {
+      const t = i / steps;
+      return from.clone().multiplyScalar(Math.sin((1 - t) * angle)).addScaledVector(to, Math.sin(t * angle)).normalize();
+    });
+    const under = ways.map((d) => heaped.get(bin(d)) || 0);
+    const lift = under.map((h, i) => {
+      const near = under.slice(Math.max(0, i - 2), i + 3);
+      const even = Math.max(h, near.reduce((x, y) => x + y, 0) / near.length);
+      // Leaves the scalp from the root itself, and climbs no faster than it can bend.
+      return Math.min(even, Math.max(0, i - 1) * 0.13 * 0.09 * 0.5, most(ways[i]));
+    });
+    ways.forEach((d, i) => heaped.set(bin(d), Math.max(under[i], lift[i] + radius * 1.5)));
+    const path = ways.map((d, i) => {
+      const out = surface.facing(d);
+      // Out of the scalp little by little: full size at once, the roots along the
+      // top stood up like a crest.
+      const size = [0.4, 0.75][i] ?? 1;
+      return { at: surface.spot(d).addScaledVector(out, lift[i] + radius * [-0.3, 0.5, 0.9][Math.min(i, 2)]), out, size };
+    });
+    const last = path[path.length - 1].at;
+    // Longer behind, where no shoulder is in the way.
+    const end = surface.centre.y - length - 0.035 * smooth((lands - 2.1) / 0.8) + random() * 0.012;
+    return hang(path, surface, last.y - end, { floor, size: radius, inward: 0.08 });
+  });
+  return braided(paths, { width: radius, height: radius, sides: 5, turn: 0.012, detail: 0.7 });
 }
 
 /** The picture for coils: little rings, light over dark, with gaps or without. */

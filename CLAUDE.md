@@ -126,6 +126,8 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
 - **Criar personagem** (`/teste/avatar`, prova de conceito fora do menu): `utils/avatarMaker.js` (regras) e
   `utils/avatarBuild.js` (3D). Os cinco da VALID têm o mesmo corpo, ponto a ponto na textura; as áreas de
   pele, camisa, calça e cabelo estão em `public/characters/areas/*.png` (as cores são o código da área). Boca e ossos são sempre os da base.
+  Black power, crespo curto e tranças são feitos por código em `utils/hairShapes.js`, sobre o couro cabeludo de cada um; para isso a cabeça com cabelo pintado
+  recebe antes o couro cabeludo de outra (`hairPlan`).
 - **Narração multilíngue**: `utils/narration.js`. Um idioma vale se tem texto
   **ou** áudio próprio; nunca empresta áudio nem texto de outro.
 - **Player**: a lógica de reprodução é uma só para 2D e AR

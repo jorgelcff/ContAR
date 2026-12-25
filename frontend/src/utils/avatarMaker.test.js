@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AREA, BASES, NEW_LOOK, SKIN_TONES, faceShare, hairChoices, mixFaces, sameSpots, skinBase, tintAreas, withBase,
+  AREA, BASES, HAIR_STYLES, NEW_LOOK, SKIN_TONES, faceShare, hairPlan, isEar, isScalp, mixFaces, ownHair, sameSpots, scalpShare,
+  shadeScalp, skinBase, swapScalp, tintAreas, withBase,
 } from './avatarMaker';
 
 const picture = (...colors) => Uint8ClampedArray.from(colors.flatMap((c) => [...c, 255]));
@@ -14,14 +15,21 @@ describe('choosing', () => {
   });
 
   it('drops what makes no sense on another base, and keeps the rest', () => {
-    const look = { ...NEW_LOOK, face: 'gray-polo', hairFrom: 'red-sweater', skin: SKIN_TONES[6] };
-    expect(withBase(look, 'gray-polo')).toMatchObject({ base: 'gray-polo', face: '', hairFrom: '', skin: SKIN_TONES[6] });
-    expect(withBase(look, 'blue-shirt')).toMatchObject({ face: 'gray-polo', hairFrom: 'red-sweater' });
+    const look = { ...NEW_LOOK, face: 'gray-polo', hairStyle: 'afro', skin: SKIN_TONES[6] };
+    expect(withBase(look, 'gray-polo')).toMatchObject({ base: 'gray-polo', face: '', hairStyle: 'afro', skin: SKIN_TONES[6] });
+    expect(withBase(look, 'blue-shirt')).toMatchObject({ face: 'gray-polo', hairStyle: 'afro' });
   });
 
-  it('offers other hair only to a head whose own comes off', () => {
-    expect(hairChoices('gray-polo')).toEqual([]);
-    expect(hairChoices('blue-shirt').map((b) => b.id)).toEqual(['gray-tshirt', 'red-sweater', 'blue-shirt']);
+  it('gives any head any hair, taking off the painted ones first', () => {
+    expect(BASES.every((b) => HAIR_STYLES.some((h) => h.id === ownHair(b.id)))).toBe(true);
+    const plan = (base, hairStyle) => hairPlan({ ...NEW_LOOK, base, hairStyle });
+    expect(plan('gray-polo', '').keep).toBe(true);
+    expect(plan('gray-polo', 'short').keep).toBe(true);
+    expect(plan('gray-polo', 'afro')).toEqual({ scalp: 'gray-tshirt', wig: '', made: 'afro', keep: false });
+    expect(plan('gray-tshirt', 'braids')).toEqual({ scalp: '', wig: '', made: 'braids', keep: false });
+    expect(plan('gray-tshirt', 'wavy')).toMatchObject({ scalp: 'floral-shirt', wig: '' });
+    expect(plan('floral-shirt', 'fringe')).toMatchObject({ scalp: 'gray-tshirt', wig: 'red-sweater' });
+    expect(plan('floral-shirt', 'bald')).toMatchObject({ scalp: 'gray-tshirt', wig: '', made: '' });
   });
 });
 
@@ -83,5 +91,52 @@ describe('one body, two faces', () => {
     const light = picture(...Array.from({ length: 64 }, () => [230, 190, 170]));
     mixFaces(mine, light, areas, size, 1);
     for (let i = 0; i < 64; i += 1) expect(at(mine, i)).toEqual([100, 60, 40]);
+  });
+});
+
+describe('another scalp', () => {
+  it('takes the crown, and leaves the face, the neck and a hand drawn beside the head', () => {
+    expect(scalpShare(0.327, 0.05)).toBe(1);
+    expect(scalpShare(0.327, 0.33)).toBe(0);
+    expect(scalpShare(0.2, 0.5)).toBe(0);
+    expect(isScalp(0.327, 0.05)).toBe(true);
+    expect(isScalp(0.327, 0.3)).toBe(false);
+    for (const [u, v] of [[0.61, 0.04], [0.645, 0.34], [0.64, 0.37]]) { expect(isScalp(u, v)).toBe(false); expect(scalpShare(u, v)).toBe(0); }
+  });
+
+  it('moves an ear as far as the slit it hangs from, and not a hand', () => {
+    expect(isEar(0.04, 0.45)).toBe(true);
+    expect(faceShare(0.04, 0.45)).toBe(faceShare(0.135, 0.31));
+    expect(faceShare(0.05, 0.7)).toBe(0);
+  });
+
+  it('puts skin of the same tone where hair was painted, and hair where the other has it', () => {
+    const size = 128;
+    const n = size * size;
+    const hairy = (i) => Math.floor(i / size) / size < 0.1;
+    const areas = Uint8Array.from({ length: n }, (_, i) => (hairy(i) ? AREA.hair : AREA.skin));
+    const px = picture(...Array.from({ length: n }, (_, i) => (hairy(i) ? [20, 20, 20] : [150, 110, 90])));
+    const bare = picture(...Array.from({ length: n }, () => [70, 45, 35]));
+    swapScalp(px, areas, bare, new Uint8Array(n).fill(AREA.skin), size);
+    const crown = 5 * size + 40;
+    expect(areas[crown]).toBe(AREA.skin);
+    [150, 110, 90].forEach((c, k) => expect(Math.abs(at(px, crown)[k] - c)).toBeLessThanOrEqual(2));
+
+    const again = new Uint8Array(n).fill(AREA.skin);
+    const mine = picture(...Array.from({ length: n }, () => [150, 110, 90]));
+    const theirs = picture(...Array.from({ length: n }, (_, i) => (hairy(i) ? [20, 20, 20] : [70, 45, 35])));
+    swapScalp(mine, again, theirs, Uint8Array.from({ length: n }, (_, i) => (hairy(i) ? AREA.hair : AREA.skin)), size);
+    expect(at(mine, crown)).toEqual([20, 20, 20]);
+    expect(again[crown]).toBe(AREA.hair);
+    expect(at(mine, 60 * size + 40)).toEqual([150, 110, 90]);
+  });
+
+  it('darkens only the scalp under hair that lets it through', () => {
+    const size = 64;
+    const areas = new Uint8Array(size * size).fill(AREA.skin);
+    const px = picture(...Array.from({ length: size * size }, () => [150, 110, 90]));
+    shadeScalp(px, areas, size);
+    expect(areas[3 * size + 20]).toBe(AREA.hair);
+    expect(at(px, 21 * size + 21)).toEqual([150, 110, 90]);
   });
 });

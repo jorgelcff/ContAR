@@ -12,7 +12,7 @@ import { optimizeModel } from '../utils/optimizeModel';
 import { faceFrame } from '../utils/syntheticJaw';
 import { defaultVoiceFor } from '../utils/ttsVoices';
 import {
-  ACCESSORIES, BASES, CLOTHES_COLORS, HAIR_COLORS, NEW_LOOK, SKIN_TONES, hairChoices, withBase,
+  ACCESSORIES, BASES, CLOTHES_COLORS, HAIR_COLORS, HAIR_STYLES, NEW_LOOK, SKIN_TONES, ownHair, withBase,
 } from '../utils/avatarMaker';
 import { buildLook, lookToFile } from '../utils/avatarBuild';
 
@@ -21,7 +21,7 @@ const PRIMARY = 'flex min-h-12 flex-1 items-center justify-center rounded-lg bg-
 const chip = (on) => `min-h-11 min-w-11 rounded-lg px-3 text-sm font-medium ${on ? 'bg-gray-200 text-gray-900' : 'bg-gray-700 text-gray-200 hover:bg-gray-600'}`;
 const LETTERS = { A: 'A', B: 'P · B · M', C: 'E · I', D: 'T · D · N · L', E: 'O', F: 'U', G: 'F · V', H: 'S · CH' };
 const POSES = { idle: 'amPoseStill', wave: 'amPoseWave', point: 'amPosePoint', walk: 'amPoseWalk' };
-const ACCESSORY_KEYS = { none: 'amNothing', glasses: 'amGlasses', headphones: 'amHeadphones' };
+const ACCESSORY_KEYS = { glasses: 'amGlasses', hearing: 'amHearing', headphones: 'amHeadphones' };
 
 const tools = {
   load: (url) => new Promise((resolve, reject) => { createAvatarGLTFLoader().load(url, resolve, undefined, reject); }),
@@ -149,11 +149,12 @@ export default function AvatarMakerPage() {
 
   // Another body, face, hair or accessory is built apart, and takes the stage
   // only when whole; until then the one before stays.
-  const { base, face, hairFrom, accessory } = look;
+  const { base, face, hairStyle } = look;
+  const worn = look.accessories.join();
   useEffect(() => {
     let active = true;
     setState('loading');
-    buildLook({ ...live.current.look, base, face, hairFrom, accessory }, tools).then((built) => {
+    buildLook({ ...live.current.look, base, face, hairStyle, accessories: worn ? worn.split(',') : [] }, tools).then((built) => {
       const on = stage.current;
       if (!active || !on) { disposeObject3D(built.gltf.scene); return; }
       const { scene: model } = built.gltf;
@@ -172,7 +173,7 @@ export default function AvatarMakerPage() {
       setState('ready');
     }).catch((err) => { console.warn('Avatar not built:', err?.message || err); if (active) setState('failed'); });
     return () => { active = false; };
-  }, [base, face, hairFrom, accessory, attempt]);
+  }, [base, face, hairStyle, worn, attempt]);
 
   const { faceMix, skin, shirt, trousers, hair } = look;
   useEffect(() => { live.current.look = look; }, [look]);
@@ -273,9 +274,7 @@ export default function AvatarMakerPage() {
           <Group title={t('amSkin')}><Colors label={t('amSkin')} colors={SKIN_TONES} value={skin} onPick={(c) => change({ skin: c })} /></Group>
 
           <Group title={t('amHair')}>
-            {hairChoices(base).length > 0 && (
-              <Faces label={t('amHairFrom')} items={hairChoices(base)} value={hairFrom || base} onPick={(id) => change({ hairFrom: id === base ? '' : id })} />
-            )}
+            <Faces label={t('amHairFrom')} items={HAIR_STYLES} value={hairStyle || ownHair(base)} onPick={(id) => change({ hairStyle: id })} />
             <Colors label={t('amHair')} colors={HAIR_COLORS} value={hair} onPick={(c) => change({ hair: c })} />
           </Group>
 
@@ -283,8 +282,11 @@ export default function AvatarMakerPage() {
           <Group title={t('amTrousers')}><Colors label={t('amTrousers')} colors={CLOTHES_COLORS} value={trousers} onPick={(c) => change({ trousers: c })} /></Group>
 
           <Group title={t('amAccessory')}>
-            <div className="flex flex-wrap gap-2">
-              {ACCESSORIES.map((a) => <button key={a} aria-pressed={accessory === a} onClick={() => change({ accessory: a })} className={chip(accessory === a)}>{t(ACCESSORY_KEYS[a])}</button>)}
+            <div role="group" aria-label={t('amAccessory')} className="flex flex-wrap gap-2">
+              {ACCESSORIES.map((a) => {
+                const on = look.accessories.includes(a);
+                return <button key={a} aria-pressed={on} onClick={() => change({ accessories: on ? look.accessories.filter((x) => x !== a) : [...look.accessories, a] })} className={chip(on)}>{t(ACCESSORY_KEYS[a])}</button>;
+              })}
             </div>
           </Group>
 

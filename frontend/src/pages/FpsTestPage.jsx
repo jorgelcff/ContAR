@@ -28,7 +28,7 @@ export default function FpsTestPage() {
   const secondUrl = /^https?:\/\//i.test(model) ? model : `${window.location.origin}${model.startsWith('/') ? '' : '/'}${model}`;
   const dialogueOn = useDialogueEnabled();
 
-  // idle → one → two → done; within a run, loading → warming → measuring.
+  // idle → one → two → done, or failed; within a run, loading → warming → measuring.
   const [phase, setPhase] = useState('idle');
   const [step, setStep] = useState('');
   const [results, setResults] = useState({});
@@ -41,12 +41,15 @@ export default function FpsTestPage() {
     ? { modelUrl: secondUrl, posePreset: 'speaker', transform: { position: [0.45, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] } }
     : null), [phase, secondUrl]);
   // The canvas reports "ready" for the first model once both have arrived.
-  const settled = ready.url && ready.status !== 'loading';
+  // Nothing starts before that, not even the button: a run begun during the
+  // download would count the wait, or a stage with nobody on it.
+  const loaded = Boolean(ready.url) && ready.status === 'ready';
+  const stageRef = useRef(null);
 
   // One run: wait for the models, warm up, then count frames.
   useEffect(() => {
     if (phase !== 'one' && phase !== 'two') return undefined;
-    if (!settled) return undefined;
+    if (!loaded) return undefined;
     let raf = 0;
     let live = true;
     let begin = null;
@@ -56,6 +59,10 @@ export default function FpsTestPage() {
       if (begin === null) { begin = now; setStep('warming'); }
       const elapsed = now - begin;
       if (elapsed >= WARMUP_MS) {
+        // A second model that failed also counts as arrived, for the player's
+        // sake. Here it would pass one character's numbers off as two.
+        const onStage = stageRef.current?.querySelector('[data-characters]')?.dataset.characters;
+        if (phase === 'two' && onStage !== '2') { setPhase('failed'); return; }
         if (!stampsRef.current.length) setStep('measuring');
         stampsRef.current.push(now);
       }
@@ -70,7 +77,7 @@ export default function FpsTestPage() {
     };
     raf = requestAnimationFrame(tick);
     return () => { live = false; cancelAnimationFrame(raf); };
-  }, [phase, settled, seconds]);
+  }, [phase, loaded, seconds]);
 
   // With two, the floor changes hands every two seconds, as in a dialogue:
   // the poses switch and the listener turns its head.
@@ -81,8 +88,9 @@ export default function FpsTestPage() {
   }, [phase]);
 
   const start = () => { setResults({}); setFocus(0); setStep('loading'); setPhase('one'); };
-  const running = phase === 'one' || phase === 'two';
-  const label = !settled ? t('fpsLoading') : {
+  const failed = phase === 'failed' || ready.status === 'error';
+  const running = !failed && (phase === 'one' || phase === 'two');
+  const label = !loaded ? t('fpsLoading') : {
     loading: t('fpsLoading'),
     warming: t('fpsWarming'),
     measuring: phase === 'one' ? t('fpsMeasuringOne') : t('fpsMeasuringTwo'),
@@ -112,7 +120,7 @@ export default function FpsTestPage() {
   return (
     <div className="flex h-dvh flex-col bg-gray-950 text-white">
       <Header />
-      <div className="relative min-h-0 flex-1">
+      <div ref={stageRef} className="relative min-h-0 flex-1">
         <Suspense fallback={null}>
           <SceneCanvas
             avatarUrl={model}
@@ -131,6 +139,7 @@ export default function FpsTestPage() {
           <h1 className="text-base font-semibold">{t('fpsTitle')}</h1>
           {phase === 'idle' && <p className="text-sm text-gray-300">{t('fpsIntro', { seconds })}</p>}
           {!dialogueOn && <p className="text-xs text-amber-200">{t('fpsServerOff')}</p>}
+          {failed && <p role="alert" className="text-sm text-amber-200">{t('canvasAvatarFailed')}</p>}
           {running && <p role="status" className="text-sm text-cyan-200">{label}</p>}
           {(results.one || results.two) && (
             <table className="w-full text-left text-sm">
@@ -153,8 +162,8 @@ export default function FpsTestPage() {
             </p>
           )}
           <div className="flex gap-2">
-            <button onClick={start} disabled={running} className={`${PRIMARY} flex-1`}>
-              {phase === 'idle' ? t('fpsStart') : t('fpsAgain')}
+            <button onClick={start} disabled={running || !loaded} className={`${PRIMARY} flex-1`}>
+              {!loaded && !failed && !running ? t('fpsLoading') : phase === 'idle' ? t('fpsStart') : t('fpsAgain')}
             </button>
             {phase === 'done' && <button onClick={copy} className={SECONDARY}>{copied ? t('fpsCopied') : t('fpsCopy')}</button>}
           </div>

@@ -124,6 +124,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | Memória de texturas de um VALID (3 texturas) | De 67 MB para 17 MB, estimados | Cálculo do glTF Transform; a redução para 1024 foi confirmada em celular **emulado**, 24/12/2026 |
 | Testes de "Meus personagens", já com os dois personagens | Unitários: 452 no frontend e 432 no backend, todos passando. E2e: 165 passam e 3 falham | As 3 falham igual na `main` em `4adfb07`: `multilingual-story:58` (francês), `story-ending:52` e `story-scene-card:68`; 24/12/2026 |
 | Quadros por segundo com um e com dois personagens | 12,3 e 7,8 | Página `/teste/fps`, Chromium sem GPU, 24/12/2026, relatado na entrega do diálogo; não representa um celular |
+| Quadros por segundo com um e com dois personagens, em celular real | Um: média 60,6, pior segundo 60, quadro mais longo 19 ms. Dois: 60,6, 60 e 20 ms | iPhone 13 (iOS 27.3.1, Chrome), página `/teste/fps` do site publicado, 25/12/2026, uma medição de 10 s para cada. A tela limita a 60, então o aparelho pode ter folga. A página já esperava os modelos e 3 s antes de contar; a trava no botão veio depois. Não inclui câmera, RA nem voz |
 | Quadros por segundo com um avatar | Cerca de 14 | Navegador de teste sem GPU; não representa um celular |
 | Testes unitários | 375 no frontend e 398 no backend, todos passando | Histórias interativas, 23/12/2026 |
 | Testes e2e | 146 passam e 3 falham | Mesma entrega; falhas relatadas como anteriores a ela |
@@ -179,7 +180,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - [ ] Num avatar do Avaturn, os dentes aparecem com a borda irregular quando a boca abre
 - [ ] Editor em celular real: painel, teclado e toque só foram vistos em celular emulado
 - [ ] Validar com especialistas os seis personagens prontos
-- [ ] Medir dois personagens em celular real com `/teste/fps`; meta de 30 quadros por segundo. Se não alcançar, `DIALOGUE_ENABLED=false` desliga o segundo
+- [ ] Medir dois personagens num Android intermediário real com `/teste/fps`; meta de 30 quadros por segundo (o iPhone 13 já alcança, 25/12/2026). Se não alcançar, `DIALOGUE_ENABLED=false` desliga o segundo
 - [ ] Criador de personagem (`/teste/avatar`): validar as opções e os nomes com especialistas e com pessoas dos grupos representados, que ainda não viram nada; testar em celular real, em RA e com voz real
 - [ ] Observar terapeutas e professores usando o criador: se entendem as abas, os controles e os nomes das silhuetas
 - [ ] Levar o criador para dentro do editor e permitir reabrir um personagem salvo para mudar

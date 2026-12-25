@@ -56,6 +56,7 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 25/12/2026 | Prova de conceito, fora do menu (`/teste/avatar`): criar um personagem a partir de cinco da VALID, mudando rosto, pele, cabelo, roupa e acessório, com a boca e as poses preservadas | Falar e atender às poses é a base. Os cinco têm o mesmo corpo de origem, então as partes se combinam por código, sem um programa de modelagem | Projeto. Falta validar com especialistas e pessoas autistas quais características oferecer |
 | 25/12/2026 | Dez tons de pele da escala Monk, mostrados por número e aquecidos ao pintar; óculos e abafador de ruído como primeiros acessórios | Evitar três ou quatro tons e nomes para cor de pele. As cores da escala são de pele já iluminada: usadas direto na textura, as claras saíam brancas e as escuras, cinza | Escala lida pela página da Wikipédia (CC BY 4.0), não pelo artigo de Monk (2023). O ajuste das cores e a escolha dos acessórios são decisões de projeto |
 | 25/12/2026 | Cabelos crespo curto, black power, tranças nagô e tranças soltas feitos por código do próprio ContAR, a partir do couro cabeludo de cada personagem; careca e os cabelos pintados passam a servir em qualquer cabeça | Os três cabelos que se podiam trocar eram longos ou médios e só de personagens femininas, uma falta que pesa num projeto que nasceu na educação antirracista. As coleções livres procuradas não puderam ser baixadas do ambiente de desenvolvimento; feitos por código, não dependem de licença de terceiros nem de download | Projeto. A forma e os nomes dos cabelos precisam ser avaliados por pessoas negras |
+| 25/12/2026 | Tranças refeitas sobre a superfície real da cabeça, com as divisões desenhadas no couro cabeludo antes das tranças. As soltas partem do meio de seções em tijolo e se apoiam umas nas outras; as nagô começam na linha do cabelo e afinam no início | As anteriores seguiam uma forma aproximada da cabeça: flutuavam, passavam da linha do cabelo e mostravam uma faixa lisa na testa. O guia Code My Crown pede as divisões antes do cabelo e o padrão em tijolo; a Pixar orienta a trança nagô pela normal do couro cabeludo | Fontes lidas em parte, por resumo automático. Número de fileiras, tamanho das seções e comprimento são decisões de projeto, a avaliar por pessoas negras e trancistas |
 | 25/12/2026 | Aparelho auditivo como acessório, e acessórios que se somam (óculos com aparelho) | Representar deficiência auditiva sem escolher entre ela e os óculos | Projeto; o modelo é genérico (atrás da orelha) e não foi visto por quem usa |
 
 O desenho completo está em [historias-interativas.md](historias-interativas.md), [mediacao.md](mediacao.md) e [sessoes-lgpd.md](sessoes-lgpd.md).
@@ -73,6 +74,9 @@ Várias foram lidas só em parte ou por extração automática. **Abra o origina
 | [Previsibilidade de um robô, UCL](https://discovery.ucl.ac.uk/10146432/1/3468849.pdf) | O olhar se dispersou mais na condição menos previsível (24 crianças) | Ganho de engajamento: não houve diferença significativa |
 | [Diretrizes para avatares inclusivos](https://arxiv.org/html/2502.09811) | 17 diretrizes, com 60 adultos com deficiência | Preferências de crianças |
 | [Vale da estranheza em crianças](https://journals.plos.org/plosone/article?id=10.1371%2Fjournal.pone.0206343) | O padrão não apareceu nas 26 crianças autistas do estudo | Escolha de estilo do narrador: eram imagens estáticas |
+| [Code My Crown](https://www.unilever.com/files/code-my-crown-dove-unilever-guide.pdf), Dove e Open Source Afro Hair Library | Fazer as divisões antes do cabelo, seções em tijolo, tranças soltas iguais e de espessura constante, nagô que afina nas pontas. Lido em parte, por resumo automático | Medidas: não dá tamanho de seção nem de trança |
+| [Space Rangers with Cornrows](https://graphics.pixar.com/library/Cornrows/paper.pdf), Ogunseitan, Pixar, SIGGRAPH Talks 2022 | A trança nagô é orientada pela normal do couro cabeludo para ficar rente a ele. Lido por resumo automático | Desenho das divisões, de que não trata |
+| [More Than Killmonger Locs](https://par.nsf.gov/servlets/purl/10637184), Darke, Olander e Kim, SIGGRAPH Courses 2024 | Critica "falhas de careca no lugar das divisões" em jogos; divisão e linha do cabelo importam tanto quanto a trança. Lido em parte, por resumo automático | Preferências de quem usa o ContAR |
 | [Termos do ARASAAC](https://arasaac.org/terms-of-use) | Licença CC BY-NC-SA e crédito obrigatório | Uso comercial |
 
 As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
@@ -118,8 +122,10 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | Corpo comum dos cinco personagens da VALID usados | Todos os pontos do corpo de cada um (22.102 a 22.181) têm um ponto na mesma posição da textura nos outros quatro, em todos os 20 pares | Leitura dos arquivos, 25/12/2026. Os outros 205 da biblioteca não foram comparados |
 | Personagem criado, do arquivo à cena | 1,8 MB depois da compressão (30 MB antes); salvar levou cerca de 12 s. Aparece em "Meus personagens", entra na cena e faz a pose de aceno | Chromium sem GPU, servidor de teste local, branch `feat/criar-avatar`, 25/12/2026. Rosto, pele, cabelo, camisa e abafador mudados |
 | Boca e poses de um personagem modificado | A, P/B/M, O e F/V se formam; sete poses conferidas por imagem | Site publicado, com o arquivo trocado só no navegador de teste, 25/12/2026. Primeira versão da mistura; não medido em celular nem com voz real |
-| Tamanho dos cabelos feitos por código | De 11 a 28 mil triângulos (tranças nagô 11, crespo curto 18, black power 26, tranças soltas 28), contra 9 a 21 mil dos cabelos da VALID | Contagem no navegador, branch `feat/cabelos-crespos`, 25/12/2026. Desempenho em celular não medido |
+| Tamanho dos cabelos feitos por código | De 11 a 28 mil triângulos (tranças nagô 11, crespo curto 18, black power 26, tranças soltas 28), contra 9 a 21 mil dos cabelos da VALID | Contagem no navegador, `ef0ac81`, 25/12/2026. Desempenho em celular não medido |
 | Personagens com os cabelos novos, do criador à cena | Black power, óculos e aparelho: 2,3 MB, salvo em cerca de 17 s. Tranças nagô e aparelho: 1,7 MB, cerca de 13 s. A e P/B/M se formam; aceno e apontar conferidos por imagem | Chromium sem GPU, dois testes ao mesmo tempo, servidor local, 25/12/2026 |
+| Distância entre trança e cabeça, antes (`ef0ac81`) e depois | Nagô: o ponto mais alto da face de baixo caiu de 2,8 a 3,3 mm acima da pele para 1,2 mm abaixo dela, ou seja, nenhum trecho flutua. Soltas: trechos com mais de 6 mm de vão até o que está embaixo caíram de 29 a 34% para 3 a 9%; com mais de 3 mm, de 45 a 51% para 11 a 22% | Cinco personagens, só a parte acima das orelhas, sem o primeiro anel de cada trança, Chromium, branch `feat/trancas-fieis`, 25/12/2026. Mede encaixe, não se a trança parece verdadeira para quem usa |
+| Tamanho das tranças refeitas | Nagô 14 mil triângulos (eram 11), soltas até 39 mil (eram 28) | Contagem no navegador, branch `feat/trancas-fieis`, 25/12/2026. Desempenho em celular não medido |
 
 **Limites conhecidos**
 
@@ -166,7 +172,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 25/12/2026 | Personagens prontos, editor no celular e animação de parado mais calma | `2a49be1` |
 | 25/12/2026 | Personagens numa aba só, e boca mais suave nos da VALID | `3c1f281` |
 | 25/12/2026 | Prova de conceito do criador de personagem | `146680e` |
-| 25/12/2026 | Cabelos crespos e trançados, careca e aparelho auditivo no criador | branch `feat/cabelos-crespos` |
+| 25/12/2026 | Cabelos crespos e trançados, careca e aparelho auditivo no criador | `ef0ac81` |
+| 25/12/2026 | Tranças que seguem o formato da cabeça, com divisões no couro cabeludo | branch `feat/trancas-fieis` |
 
 ## Como manter
 

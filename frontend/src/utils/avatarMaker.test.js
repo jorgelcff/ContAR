@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AREA, BASES, HAIR_STYLES, NEW_LOOK, SKIN_TONES, faceShare, hairPlan, isEar, isScalp, mixFaces, ownHair, sameSpots, scalpShare,
+  AREA, BASES, HAIR_STYLES, NEW_LOOK, SKIN_TONES, faceShare, hairPlan, isEar, isScalp, mixFaces, ownHair, paintPartings, sameSpots, scalpShare,
   shadeScalp, skinBase, swapScalp, tintAreas, withBase,
 } from './avatarMaker';
 
@@ -138,5 +138,21 @@ describe('another scalp', () => {
     shadeScalp(px, areas, size);
     expect(areas[3 * size + 20]).toBe(AREA.hair);
     expect(at(px, 21 * size + 21)).toEqual([150, 110, 90]);
+  });
+
+  it('leaves the partings between braids as skin', () => {
+    const size = 64;
+    const areas = new Uint8Array(size * size).fill(AREA.skin);
+    const px = picture(...Array.from({ length: size * size }, () => [150, 110, 90]));
+    // One big triangle over the head's part of the picture, parted on its left half.
+    const uv = [0, 0, 0.6, 0, 0, 0.4];
+    paintPartings(px, areas, size, uv, [0, 1, 2], (i, j, k, a, b) => (b < 0.5 ? 0 : 0.01));
+    const inHair = 1 * size + 24;
+    const parted = 1 * size + 12;
+    expect([isScalp(24.5 / size, 1.5 / size), isScalp(12.5 / size, 1.5 / size)]).toEqual([true, true]);
+    expect(areas[inHair]).toBe(AREA.hair);
+    expect(at(px, inHair)[0]).toBeLessThan(80);
+    expect(at(px, parted)).toEqual([150, 110, 90]);
+    expect(areas[parted]).toBe(AREA.skin);
   });
 });

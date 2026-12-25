@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { boxBraids, coilyHair, cornrows, finer, headReach, scalpPatch, seeded } from './hairShapes';
+import {
+  boxBraids, boxParting, coilyHair, cornrows, finer, headSurface, rowParting, scalpPatch, seeded, shouldersUnder,
+} from './hairShapes';
 
 // A head: a ball of 9 cm, hair on what is above and behind the face.
 const ball = new THREE.SphereGeometry(0.09, 32, 24);
@@ -9,8 +11,10 @@ const uv = ball.attributes.uv.array;
 const index = ball.index.array;
 const centre = new THREE.Vector3(0, 0, 0);
 const directions = (u, v) => ({ x: -Math.cos(u * 2 * Math.PI) * Math.sin(v * Math.PI), y: Math.cos(v * Math.PI), z: Math.sin(u * 2 * Math.PI) * Math.sin(v * Math.PI) });
-const patch = scalpPatch(points, uv, index, (u, v) => { const d = directions(u, 1 - v); return d.y > 0.35 || (d.z < -0.1 && d.y > -0.4); });
-const reach = headReach(points, centre);
+const hairy = (d) => d.y > 0.35 || (d.z < -0.1 && d.y > -0.4);
+const patch = scalpPatch(points, uv, index, (u, v) => hairy(directions(u, 1 - v)));
+const surface = headSurface(points, index, centre);
+const grows = (p) => hairy(p.clone().normalize());
 const each = (geometry, see) => { const p = new THREE.Vector3(); for (let i = 0; i < geometry.attributes.position.count; i += 1) see(p.fromBufferAttribute(geometry.attributes.position, i)); };
 
 describe('the scalp', () => {
@@ -33,7 +37,7 @@ describe('hair made here', () => {
   it('comes out the same every time', () => {
     const [a, b] = [seeded(3), seeded(3)];
     expect([a(), a(), a()]).toEqual([b(), b(), b()]);
-    const twice = [0, 1].map(() => boxBraids(patch, centre, reach).attributes.position.array);
+    const twice = [0, 1].map(() => boxBraids(surface, grows).attributes.position.array);
     expect(twice[0]).toEqual(twice[1]);
   });
 
@@ -47,7 +51,7 @@ describe('hair made here', () => {
   });
 
   it('keeps braids off the face, on the head and light enough for a phone', () => {
-    const braids = boxBraids(patch, centre, reach);
+    const braids = boxBraids(surface, grows);
     let onFace = 0;
     let inside = 0;
     each(braids, (p) => {
@@ -61,8 +65,48 @@ describe('hair made here', () => {
   });
 
   it('lays cornrows along the scalp', () => {
-    const rows = cornrows(patch, centre, reach, { tail: 0.01 });
+    const rows = cornrows(surface, grows, { tail: 0.01 });
     expect(rows.index.count).toBeGreaterThan(0);
-    each(rows, (p) => { if (p.y > 0.03) { expect(p.length()).toBeGreaterThan(0.08); expect(p.length()).toBeLessThan(0.115); } });
+    each(rows, (p) => { if (p.y > 0.03) { expect(p.length()).toBeGreaterThan(0.084); expect(p.length()).toBeLessThan(0.097); } });
+  });
+
+  it('starts each row at the hairline, not in front of it', () => {
+    const rows = cornrows(surface, grows, { tail: 0.01 });
+    each(rows, (p) => { if (p.z > 0.02) expect(p.y / p.length()).toBeGreaterThan(0.25); });
+  });
+
+  it('follows a head that is no ball', () => {
+    // A dent in the crown, which the evened-out ball of before went straight over.
+    const dented = Float32Array.from(points);
+    for (let i = 0; i < dented.length; i += 3) {
+      const k = 1 - 0.12 * Math.exp(-((dented[i] / 0.03) ** 2) - ((dented[i + 2] / 0.03) ** 2)) * (dented[i + 1] > 0 ? 1 : 0);
+      dented[i] *= k; dented[i + 1] *= k; dented[i + 2] *= k;
+    }
+    const head = headSurface(dented, index, centre);
+    expect(head.reach(new THREE.Vector3(0, 1, 0))).toBeCloseTo(0.0792, 3);
+    let far = 0;
+    each(cornrows(head, grows, { tail: 0.01 }), (p) => {
+      if (p.y > 0.04) far = Math.max(far, p.length() - head.reach(p.clone().normalize()));
+    });
+    expect(far).toBeLessThan(0.008);
+  });
+
+  it('stops hanging braids at the shoulders', () => {
+    const floor = () => -0.1;
+    each(boxBraids(surface, grows, { floor }), (p) => expect(p.y).toBeGreaterThan(-0.101));
+    const under = shouldersUnder([0.1, -0.2, 0, 0.1, -0.25, 0, 0, 0.05, 0], centre);
+    expect(under(0.1, 0)).toBe(-0.2);
+    expect(under(0, 0)).toBe(-Infinity);
+  });
+
+  it('parts the scalp between braids, not under them', () => {
+    // A row runs down the middle, and so does the middle of a section at the back.
+    expect(rowParting(new THREE.Vector3(0, 1, 0))).toBeGreaterThan(0.005);
+    const across = Array.from({ length: 200 }, (_, i) => new THREE.Vector3(Math.sin(i / 200), Math.cos(i / 200), 0));
+    for (const parting of [rowParting, boxParting]) {
+      const all = across.map(parting);
+      expect(Math.min(...all)).toBeLessThan(0.0005);
+      expect(all.every((d) => d >= 0)).toBe(true);
+    }
   });
 });

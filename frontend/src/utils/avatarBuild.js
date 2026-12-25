@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import {
-  baseById, faceShare, hairPlan, isEar, isScalp, mixFaces, sameSpots, paintPartings, scalpShare, shadeScalp, swapScalp, tintAreas,
+  ageFace, baseById, faceShare, hairPlan, isEar, isScalp, mixFaces, sameSpots, paintPartings, scalpShare, shadeScalp, swapScalp, tintAreas,
 } from './avatarMaker';
 import {
   boxBraids, boxParting, coilyHair, cornrows, drawBraid, drawCoils, headSurface, rowParting, scalpPatch, shouldersUnder,
 } from './hairShapes';
+import { isChanged, reshape } from './bodyShapes';
 
 /** The 3D side of utils/avatarMaker.js: builds what a look describes. */
 
@@ -105,13 +106,23 @@ export function prepareHead(model, other, part = 'face') {
   };
 }
 
-/** Takes the hair off one head and fits another's, hung from the head bone. */
-export function wearHair(model, other) {
+/**
+ * Takes the hair off one head and fits another's, hung from the head bone.
+ * `old` is where that bone stood before the body changed age, and `onto` takes
+ * a spot of the head it had to the one it has.
+ */
+export function wearHair(model, other, old, onto) {
   const mine = parts(model);
   const theirs = parts(other);
   if (!theirs.hair || !mine.bones.Head) return;
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(fromHead(theirs.hair, theirs.bones.Head), 3));
+  const place = fromHead(theirs.hair, theirs.bones.Head);
+  if (onto) {
+    const back = mine.bones.Head.matrixWorld.clone().invert();
+    const v = new THREE.Vector3();
+    for (let i = 0; i < place.length; i += 3) onto(v.fromArray(place, i).applyMatrix4(old)).applyMatrix4(back).toArray(place, i);
+  }
+  geometry.setAttribute('position', new THREE.BufferAttribute(place, 3));
   geometry.setAttribute('uv', new THREE.BufferAttribute(spots(theirs.hair), 2));
   geometry.setIndex(theirs.hair.geometry.index.clone());
   geometry.computeVertexNormals();
@@ -358,10 +369,11 @@ export function preparePaint(model, { areas, face, scalp, shaded, partings }) {
   if (shaded) shadeScalp(skin, marks, SIZE);
   partings?.(skin, marks);
   meshes.filter(isHair).forEach((m) => add([m], m.material.map, new Uint8Array(SIZE * SIZE).fill(4)));
-  return ({ faceMix = 0, ...colors }) => {
+  return ({ faceMix = 0, age, ...colors }) => {
     for (const { ctx, texture, original, marks: marked } of sheets) {
       const picture = new ImageData(new Uint8ClampedArray(original.data), SIZE, SIZE);
       if (theirs && marked === marks) mixFaces(picture.data, theirs, marked, SIZE, faceMix);
+      if (marked === marks) ageFace(picture.data, marked, SIZE, age);
       tintAreas(picture.data, marked, SIZE, colors);
       ctx.putImageData(picture, 0, 0);
       texture.needsUpdate = true;
@@ -383,10 +395,14 @@ export async function buildLook(look, { load, loadImage }) {
   for (const g of [gltf, face, wig, bare]) g?.scene.updateMatrixWorld(true);
   const { scene } = gltf;
   if (bare) prepareHead(scene, bare.scene, 'scalp')(1);
-  const setMix = face ? prepareHead(scene, face.scene) : () => {};
-  setMix(look.faceMix);
+  const mixFace = face ? prepareHead(scene, face.scene) : () => {};
+  mixFace(look.faceMix);
+  // Before the hair and the accessories, which are measured on the head they go on.
+  const old = parts(scene).bones.Head.matrixWorld.clone();
+  const shape = isChanged(look) ? reshape(scene, look) : null;
+  const setMix = shape && face ? (mix) => { mixFace(mix); shape.again(); } : mixFace;
   if (!plan.keep) parts(scene).hair?.removeFromParent();
-  if (wig) wearHair(scene, wig.scene);
+  if (wig) wearHair(scene, wig.scene, old, shape?.head);
   const partings = plan.made ? growHair(scene, plan.made) : null;
   const paint = preparePaint(scene, {
     areas, face: face?.scene, scalp: bare && { model: bare.scene, areas: bareAreas }, shaded: plan.made === 'afro' || plan.made === 'coils', partings,

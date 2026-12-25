@@ -33,7 +33,7 @@ export const CLOTHES_COLORS = ['#e8e6e1', '#5f6670', '#23262e', '#b83a3a', '#e09
 export const ACCESSORIES = ['glasses', 'hearing', 'headphones'];
 
 export const NEW_LOOK = {
-  base: 'gray-tshirt', face: '', faceMix: 0.5, hairStyle: '', skin: '', shirt: '', trousers: '', hair: '', accessories: [],
+  base: 'gray-tshirt', face: '', faceMix: 0.5, hairStyle: '', skin: '', shirt: '', trousers: '', hair: '', accessories: [], age: 'adult', build: 'medium',
 };
 
 /**
@@ -230,7 +230,7 @@ const HEAD_SIDE = (v) => {
 };
 
 /** Where hair can be: all of the head that is not face, ears or neck. */
-export const isScalp = (u, v) => u < HEAD_SIDE(v) && v < 0.42 && fromFace(u, v) > 1.02 && !(u < 0.09 && v < 0.09);
+export const isScalp = (u, v) => !isEar(u, v) && u < HEAD_SIDE(v) && v < 0.42 && fromFace(u, v) > 1.02 && !(u < 0.09 && v < 0.09);
 
 /**
  * How much of another head's scalp a spot takes: whole over the crown, none by
@@ -361,6 +361,139 @@ export function paintPartings(px, areas, size, uv, index, parting) {
         [40, 34, 29].forEach((ink, n) => { px[o * 4 + n] = px[o * 4 + n] * (1 - hair * 0.92) + ink * grain * hair * 0.92; });
         if (hair > 0.6) areas[o] = AREA.hair;
       }
+    }
+  }
+}
+
+const GREY = '#a7a7a7';
+
+/** Another age. Hair goes grey with it, unless a colour was chosen. */
+export function withAge(look, age) {
+  let { hair } = look;
+  if (age === 'elder' && !hair) hair = GREY;
+  if (age !== 'elder' && look.age === 'elder' && hair === GREY) hair = '';
+  return { ...look, age, hair };
+}
+
+// The lines of an older face, on the left half of the picture: the right is its
+// mirror. [darkness, width, ...where it passes].
+const LINES = [
+  [0.5, 0.0022, [0.262, 0.121], [0.295, 0.117], [0.325, 0.119]],
+  [0.6, 0.0024, [0.25, 0.137], [0.285, 0.132], [0.325, 0.135]],
+  [0.5, 0.0022, [0.262, 0.152], [0.292, 0.148], [0.325, 0.151]],
+  [0.35, 0.002, [0.314, 0.166], [0.312, 0.181], [0.315, 0.193]],
+  [0.5, 0.0018, [0.212, 0.208], [0.197, 0.2], [0.186, 0.196]],
+  [0.55, 0.0018, [0.211, 0.214], [0.195, 0.214], [0.181, 0.217]],
+  [0.5, 0.0018, [0.212, 0.22], [0.198, 0.229], [0.188, 0.238]],
+  [0.65, 0.0032, [0.291, 0.223], [0.27, 0.237], [0.243, 0.239], [0.222, 0.231]],
+  [0.35, 0.0028, [0.281, 0.24], [0.262, 0.251], [0.238, 0.253]],
+  [0.8, 0.0036, [0.286, 0.281], [0.268, 0.3], [0.254, 0.326], [0.247, 0.35], [0.248, 0.366]],
+  [0.35, 0.003, [0.256, 0.38], [0.252, 0.392], [0.252, 0.408]],
+  [0.35, 0.0016, [0.3, 0.326], [0.299, 0.338]],
+  [0.35, 0.0016, [0.312, 0.324], [0.312, 0.335]],
+  [0.5, 0.0034, [0.2, 0.452], [0.26, 0.472], [0.325, 0.477]],
+];
+const MIDDLE = 0.325;
+
+const alongLine = (u, v, points) => {
+  let best = Infinity;
+  let where = 0;
+  for (let i = 0; i + 1 < points.length; i += 1) {
+    const [[a, b], [c, d]] = [points[i], points[i + 1]];
+    const t = Math.min(1, Math.max(0, ((u - a) * (c - a) + (v - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2)));
+    const far = Math.hypot(u - a - (c - a) * t, v - b - (d - b) * t);
+    if (far < best) { best = far; where = (i + t) / (points.length - 1); }
+  }
+  return [best, where];
+};
+
+/** How much darker (above 0) or lighter a spot of an older face is. */
+export function lineAt(u, v) {
+  const x = MIDDLE - Math.abs(u - MIDDLE);
+  let dark = 0;
+  for (const [strength, width, ...points] of LINES) {
+    const [far, where] = alongLine(x, v, points);
+    if (far > width * 5) continue;
+    // Fades at its ends, except where it meets its mirror.
+    const ends = Math.min(1, where * 5, points.at(-1)[0] === MIDDLE ? 1 : (1 - where) * 5);
+    // A fold: dark in the crease, a little light on the skin that turns beside it.
+    dark += strength * ends * (0.34 * Math.exp(-((far / width) ** 2)) - 0.09 * Math.exp(-(((far - width * 2.6) / width) ** 2)));
+  }
+  return dark;
+}
+
+const oval = (u, v, x, y, a, b) => Math.hypot((u - x) / a, (v - y) / b);
+const fade = (d, from, to) => Math.min(1, Math.max(0, (to - d) / (to - from)));
+const inBrow = (u, v) => fade(oval(MIDDLE - Math.abs(u - MIDDLE), v, 0.245, 0.178, 0.062, 0.03), 0.8, 1);
+
+/**
+ * Ages the skin of the face in the picture: lines and greying brows, or, toward
+ * a child, no lines, no beard and lighter brows.
+ */
+export function ageFace(px, areas, size, age) {
+  if (age !== 'child' && age !== 'teen' && age !== 'elder') return;
+  const [x0, x1, y0, y1] = [0.1, 0.55, 0.1, 0.5].map((k) => Math.floor(k * size));
+  if (age === 'elder') {
+    for (let y = y0; y < y1; y += 1) {
+      for (let x = x0; x < x1; x += 1) {
+        const o = y * size + x;
+        if (areas[o] !== AREA.skin) continue;
+        const [u, v] = [(x + 0.5) / size, (y + 0.5) / size];
+        const dark = lineAt(u, v);
+        if (dark) for (let c = 0; c < 3; c += 1) px[o * 4 + c] *= 1 - dark * (c ? 1 : 0.88);
+      }
+    }
+  }
+  // Even skin: the average of what is around, worked out on a coarse grid.
+  const step = Math.max(1, Math.round(size / 256));
+  const [w, h] = [Math.ceil((x1 - x0) / step) + 1, Math.ceil((y1 - y0) / step) + 1];
+  const sums = new Float64Array((w + 1) * (h + 1) * 4);
+  for (let j = 0; j < h; j += 1) {
+    for (let i = 0; i < w; i += 1) {
+      const o = Math.min(size - 1, y0 + j * step) * size + Math.min(size - 1, x0 + i * step);
+      const [u, v] = [(x0 + i * step) / size, (y0 + j * step) / size];
+      // Not what is no bare skin: lips, nostrils, eyes, brows, beard.
+      const bare = areas[o] === AREA.skin && oval(u, v, MIDDLE, 0.375, 0.115, 0.085) > 1 && oval(u, v, MIDDLE, 0.295, 0.05, 0.022) > 1
+        && oval(MIDDLE - Math.abs(u - MIDDLE), v, 0.25, 0.195, 0.075, 0.05) > 1 && fromFace(u, v) < 0.95 && v < 0.42;
+      const s = (j + 1) * (w + 1) + i + 1;
+      for (let c = 0; c < 4; c += 1) {
+        const here = bare ? (c < 3 ? px[o * 4 + c] : 1) : 0;
+        sums[s * 4 + c] = here + sums[(s - 1) * 4 + c] + sums[(s - w - 1) * 4 + c] - sums[(s - w - 2) * 4 + c];
+      }
+    }
+  }
+  const around = (x, y, reach, out) => {
+    const [i, j] = [Math.round((x - x0) / step), Math.round((y - y0) / step)];
+    for (let r = reach; r < w; r *= 2) {
+      const [a, b, c, d] = [Math.max(0, i - r), Math.max(0, j - r), Math.min(w, i + r + 1), Math.min(h, j + r + 1)];
+      const sum = (k) => sums[(d * (w + 1) + c) * 4 + k] - sums[(b * (w + 1) + c) * 4 + k] - sums[(d * (w + 1) + a) * 4 + k] + sums[(b * (w + 1) + a) * 4 + k];
+      const n = sum(3);
+      if (n > 12) { for (let k = 0; k < 3; k += 1) out[k] = sum(k) / n; return true; }
+    }
+    return false;
+  };
+  const even = [0, 0, 0];
+  const much = { child: 1, teen: 0.5, elder: 0 }[age];
+  for (let y = y0; y < y1; y += 1) {
+    for (let x = x0; x < x1; x += 1) {
+      const o = y * size + x;
+      if (areas[o] !== AREA.skin) continue;
+      const [u, v] = [(x + 0.5) / size, (y + 0.5) / size];
+      const brow = inBrow(u, v);
+      const face = fade(fromFace(u, v), 0.75, 1.0);
+      if (!much && !brow) continue;
+      const lips = fade(oval(u, v, MIDDLE, 0.358, 0.072, 0.034), 0.85, 1.1);
+      const holes = Math.max(fade(oval(u, v, MIDDLE, 0.296, 0.048, 0.018), 0.8, 1.2), fade(oval(MIDDLE - Math.abs(u - MIDDLE), v, 0.26, 0.21, 0.05, 0.022), 0.9, 1.3));
+      const beard = fade(oval(u, v, MIDDLE, 0.385, 0.18, 0.13), 0.7, 1) * (1 - lips) * (1 - holes);
+      const mix = Math.max(0.97 * beard, 0.5 * face * (1 - lips) * (1 - holes) * (1 - brow), 0.4 * brow) * much;
+      if (!mix && !brow) continue;
+      if (!around(x, y, 6, even)) continue;
+      const own = light(px[o * 4], px[o * 4 + 1], px[o * 4 + 2]);
+      if (age === 'elder') {
+        // Only the hairs, darker than the skin they grow on.
+        const hair = brow * Math.min(1, Math.max(0, (1 - own / light(...even) - 0.12) / 0.25));
+        for (let c = 0; c < 3; c += 1) px[o * 4 + c] += (150 - px[o * 4 + c]) * hair * 0.6;
+      } else for (let c = 0; c < 3; c += 1) px[o * 4 + c] += (even[c] - px[o * 4 + c]) * mix;
     }
   }
 }

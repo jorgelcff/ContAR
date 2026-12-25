@@ -12,7 +12,7 @@ import { optimizeModel } from '../utils/optimizeModel';
 import { faceFrame } from '../utils/syntheticJaw';
 import { defaultVoiceFor } from '../utils/ttsVoices';
 import {
-  ACCESSORIES, BASES, CLOTHES_COLORS, HAIR_COLORS, HAIR_STYLES, NEW_LOOK, SKIN_TONES, ownHair, withBase,
+  ACCESSORIES, BASES, CLOTHES_COLORS, HAIR_COLORS, HAIR_STYLES, NEW_LOOK, SKIN_TONES, ownHair, withAge, withBase,
 } from '../utils/avatarMaker';
 import { buildLook, lookToFile } from '../utils/avatarBuild';
 
@@ -21,6 +21,8 @@ const PRIMARY = 'flex min-h-12 flex-1 items-center justify-center rounded-lg bg-
 const chip = (on) => `min-h-11 min-w-11 rounded-lg px-3 text-sm font-medium ${on ? 'bg-gray-200 text-gray-900' : 'bg-gray-700 text-gray-200 hover:bg-gray-600'}`;
 const LETTERS = { A: 'A', B: 'P · B · M', C: 'E · I', D: 'T · D · N · L', E: 'O', F: 'U', G: 'F · V', H: 'S · CH' };
 const POSES = { idle: 'amPoseStill', wave: 'amPoseWave', point: 'amPosePoint', walk: 'amPoseWalk' };
+const AGE_KEYS = { child: 'amAgeChild', teen: 'amAgeTeen', adult: 'amAgeAdult', elder: 'amAgeElder' };
+const BUILD_KEYS = { slim: 'amBuildSlim', medium: 'amBuildMedium', wide: 'amBuildWide' };
 const ACCESSORY_KEYS = { glasses: 'amGlasses', hearing: 'amHearing', headphones: 'amHeadphones' };
 
 const tools = {
@@ -49,6 +51,15 @@ function Faces({ label, items, value, none, onPick }) {
           <img src={c.picture} alt="" className="h-full w-full object-cover object-top" />
         </button>
       ))}
+    </div>
+  );
+}
+
+function Choices({ label, keys, value, onPick }) {
+  const { t } = useTranslation();
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
+      {Object.entries(keys).map(([id, key]) => <button key={id} aria-pressed={value === id} onClick={() => onPick(id)} className={chip(value === id)}>{t(key)}</button>)}
     </div>
   );
 }
@@ -149,12 +160,12 @@ export default function AvatarMakerPage() {
 
   // Another body, face, hair or accessory is built apart, and takes the stage
   // only when whole; until then the one before stays.
-  const { base, face, hairStyle } = look;
+  const { base, face, hairStyle, age, build } = look;
   const worn = look.accessories.join();
   useEffect(() => {
     let active = true;
     setState('loading');
-    buildLook({ ...live.current.look, base, face, hairStyle, accessories: worn ? worn.split(',') : [] }, tools).then((built) => {
+    buildLook({ ...live.current.look, base, face, hairStyle, age, build, accessories: worn ? worn.split(',') : [] }, tools).then((built) => {
       const on = stage.current;
       if (!active || !on) { disposeObject3D(built.gltf.scene); return; }
       const { scene: model } = built.gltf;
@@ -173,12 +184,12 @@ export default function AvatarMakerPage() {
       setState('ready');
     }).catch((err) => { console.warn('Avatar not built:', err?.message || err); if (active) setState('failed'); });
     return () => { active = false; };
-  }, [base, face, hairStyle, worn, attempt]);
+  }, [base, face, hairStyle, age, build, worn, attempt]);
 
   const { faceMix, skin, shirt, trousers, hair } = look;
   useEffect(() => { live.current.look = look; }, [look]);
   useEffect(() => { stage.current?.built?.setMix(faceMix); }, [faceMix]);
-  useEffect(() => { stage.current?.built?.paint({ skin, shirt, trousers, hair, faceMix }); }, [skin, shirt, trousers, hair, faceMix]);
+  useEffect(() => { stage.current?.built?.paint({ skin, shirt, trousers, hair, faceMix }); }, [skin, shirt, trousers, hair, faceMix, age]);
   useEffect(() => {
     live.current.pose = pose;
     const actor = stage.current?.actor;
@@ -260,6 +271,9 @@ export default function AvatarMakerPage() {
           <Group title={t('amBase')}>
             <Faces label={t('amBase')} items={BASES} value={base} onPick={(id) => { setLook((was) => withBase(was, id)); setSaving({ step: 'idle' }); }} />
           </Group>
+
+          <Group title={t('amAge')}><Choices label={t('amAge')} keys={AGE_KEYS} value={age} onPick={(id) => change(withAge(look, id))} /></Group>
+          <Group title={t('amBuild')}><Choices label={t('amBuild')} keys={BUILD_KEYS} value={build} onPick={(id) => change({ build: id })} /></Group>
 
           <Group title={t('amMix')} note={t('amMixNote')}>
             <Faces label={t('amMix')} items={BASES.filter((b) => b.id !== base)} value={face} none={t('amNobody')} onPick={(id) => change({ face: id })} />

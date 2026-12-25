@@ -1,13 +1,15 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
-  AREA, ageFace, baseById, faceById, hexToRgb, faceShare, hairPlan, isEar, isScalp, mixFaces, sameSpots, paintPartings, scalpShare, shadeScalp, swapScalp, tintAreas,
+  AREA, BODY_ACCESSORIES, ageFace, baseById, faceById, hairHeadById, hexToRgb, faceShare, hairPlan, isEar, isScalp, mixFaces, sameSpots, paintPartings, scalpShare, shadeScalp, swapScalp, tintAreas,
 } from './avatarMaker';
 import {
-  boxBraids, boxParting, coilyHair, cornrows, drawBraid, drawCoils, headSurface, rowParting, scalpPatch, shouldersUnder,
+  boxBraids, boxParting, coilyHair, cornrows, drawBraid, drawCoils, drawLoc, headSurface, puffs, rowParting, scalpPatch, shouldersUnder,
 } from './hairShapes';
 import { artificialLeg, cane, sit, wheelchair } from './aidShapes';
 import { clothSpots, layPrint } from './prints';
+import { canHaveBeard, layBeard, layMarks } from './skinMarks';
+import { cloudAt, drawSunflowers, lanyard, pump, sensor, sensorSpot } from './wearables';
 import { isChanged, reshape } from './bodyShapes';
 import { bareLegs, clothesPlan, isLeg, thinLeg, wearPart } from './outfits';
 import { coatOf } from './coat';
@@ -222,18 +224,24 @@ export function growHair(model, kind) {
     map.flipY = false;
     return map;
   };
-  if (kind === 'coils' || kind === 'afro') {
+  const noEar = (i) => isEar(at[i * 2], at[i * 2 + 1])
+    // The shoulders neither: they pushed the last braids outward.
+    || points[i * 3 + 1] < centre.y - 0.15;
+  if (kind === 'coils' || kind === 'afro' || kind === 'puffs') {
     const patch = scalpPatch(points, at, index, isScalp);
-    const { solid, loose } = coilyHair(patch, centre, kind === 'afro' ? { depth: 0.075, layers: 6 } : { depth: 0.014, layers: 3 });
-    pieces.push([solid, new THREE.MeshStandardMaterial({ map: drawn(drawCoils(SIZE, false)), roughness: 0.95 })]);
-    pieces.push([loose, new THREE.MeshStandardMaterial({ map: drawn(drawCoils(SIZE, true)), roughness: 0.95, alphaTest: 0.5, side: THREE.DoubleSide })]);
+    const full = new THREE.MeshStandardMaterial({ map: drawn(drawCoils(SIZE, false)), roughness: 0.95 });
+    const holed = new THREE.MeshStandardMaterial({ map: drawn(drawCoils(SIZE, true)), roughness: 0.95, alphaTest: 0.5, side: THREE.DoubleSide });
+    const { solid, loose } = coilyHair(patch, centre, { afro: { depth: 0.075, layers: 6 }, coils: { depth: 0.014, layers: 3 }, puffs: { depth: 0.005, layers: 1 } }[kind]);
+    pieces.push([solid, full], [loose, holed]);
+    if (kind === 'puffs') {
+      const two = puffs(headSurface(points, index, centre, noEar));
+      pieces.push([two.solid, full], [two.loose, holed], [two.bands, new THREE.MeshStandardMaterial({ color: '#c0476b', roughness: 0.7 }), 'h_hair_bands']);
+    }
   } else {
     const rows = kind === 'cornrows';
-    const surface = headSurface(points, index, centre, (i) => isEar(at[i * 2], at[i * 2 + 1])
-      // The shoulders neither: they pushed the last braids outward.
-      || points[i * 3 + 1] < centre.y - 0.15);
+    const surface = headSurface(points, index, centre, noEar);
     const grows = growsAt(points, at, index, centre);
-    const geometry = (rows ? cornrows : boxBraids)(surface, grows, { floor: shouldersUnder(points, centre) });
+    const geometry = (rows ? cornrows : boxBraids)(surface, grows, { floor: shouldersUnder(points, centre), ...(kind === 'locs' ? { radius: 0.0056, length: 0.15, round: true } : {}) });
     const [p, q] = [new THREE.Vector3(), new THREE.Vector3()];
     const parting = rows ? rowParting : boxParting;
     partings = (px, areas) => paintPartings(px, areas, SIZE, at, index, (i, j, k, a, b, c) => {
@@ -241,11 +249,11 @@ export function growHair(model, kind) {
       [[i, a], [j, b], [k, c]].forEach(([n, w]) => p.addScaledVector(q.fromArray(points, n * 3), w));
       return parting(p.sub(centre).normalize());
     });
-    pieces.push([geometry, new THREE.MeshStandardMaterial({ map: drawn(drawBraid(256)), roughness: 0.75 })]);
+    pieces.push([geometry, new THREE.MeshStandardMaterial({ map: drawn(kind === 'locs' ? drawLoc(256) : drawBraid(256)), roughness: kind === 'locs' ? 0.92 : 0.75 })]);
   }
-  pieces.forEach(([geometry, material], i) => {
+  pieces.forEach(([geometry, material, name], i) => {
     const mesh = new THREE.Mesh(geometry, material);
-    mesh.name = `h_wig_made_${i}`;
+    mesh.name = name || `h_wig_made_${i}`;
     model.add(mesh);
     model.updateMatrixWorld(true);
     // The cloud is in the world: undo where the model stands, then hang from the head.
@@ -283,6 +291,123 @@ function growsAt(points, at, index, centre) {
   };
 }
 
+/** The round piece an implant's cable goes to, held on the head above and behind the ear. */
+function coilOf(meshes, body, points, mid, side, ear, from, shell, clear) {
+  const heart = new THREE.Vector3(0, 0.025, -0.085);
+  const spot = new THREE.Vector3(side * 0.075, ear.max.y + 0.022, ear.min.z - 0.034);
+  const d = spot.clone().sub(heart).normalize();
+  const v = new THREE.Vector3();
+  const farthest = (see) => {
+    let far = 0;
+    see((q) => { const l = q.sub(heart).length(); if (q.dot(d) / l > 0.996) far = Math.max(far, l); });
+    return far;
+  };
+  const skin = farthest((take) => { for (let i = 0; i < points.length; i += 3) take(v.fromArray(points, i).sub(mid)); });
+  const hair = farthest((take) => { for (const m of meshes.filter(isHair)) for (let i = 0; i < m.geometry.attributes.position.count; i += 1) take(m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld).sub(mid)); });
+  // On short hair, pressed into a big one: it is a magnet under the skin that holds it.
+  const at = heart.clone().addScaledVector(d, Math.max(skin, Math.min(hair, skin + 0.022)) + 0.002);
+  const up = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.0135, 0.015, 0.005, 28).applyQuaternion(up).translate(...at), shell);
+  const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.0056, 20).applyQuaternion(up).translate(...at), clear);
+  const middle = from.clone().lerp(at, 0.5).addScaledVector(d, 0.016).setX(side * (Math.max(Math.abs(from.x), Math.abs(at.x)) + 0.009));
+  const cable = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([from, middle, at.clone().addScaledVector(d, 0.001)]), 20, 0.0014, 8), clear);
+  return [disc, dot, cable];
+}
+
+/** Turns one eye in or out, as in strabismus. Nothing moves the eyes later, so it stays. */
+export function turnEye(model, gaze) {
+  if (!gaze) return;
+  model.updateMatrixWorld(true);
+  const { meshes, bones } = parts(model);
+  const eye = meshes.find((m) => /_L_eye/i.test(m.name));
+  if (!eye?.isSkinnedMesh || !bones.LeftEye) return;
+  const at = eye.skeleton.bones.indexOf(bones.LeftEye);
+  const toWorld = bones.LeftEye.matrixWorld.clone().multiply(eye.skeleton.boneInverses[at]).multiply(eye.bindMatrix);
+  const position = plain(eye.geometry.attributes.position);
+  const box = new THREE.Box3().setFromBufferAttribute(position).applyMatrix4(toWorld);
+  // Its own middle: the front half alone is modelled, so the back of the box is where it turns.
+  const mid = box.getCenter(new THREE.Vector3()).setZ(box.min.z);
+  // The left eye is at x > 0: toward the nose is toward less x.
+  const turn = new THREE.Matrix4().makeTranslation(mid).multiply(new THREE.Matrix4().makeRotationY(gaze === 'in' ? -0.42 : 0.42)).multiply(new THREE.Matrix4().makeTranslation(mid.clone().negate()));
+  position.applyMatrix4(toWorld.clone().invert().multiply(turn).multiply(toWorld));
+  eye.geometry.setAttribute('position', position);
+}
+
+/** What is worn on the body and not on the head (utils/wearables.js). */
+function wearOnBody(model, kind, areas, { over, aid }) {
+  model.updateMatrixWorld(true);
+  const { meshes, body, bones } = parts(model);
+  const points = cloudOf(body);
+  const main = mainBones(body);
+  const { at } = jointsOf(body);
+  const attach = (pieces, bone) => pieces.forEach(([name, geometry, color, roughness]) => {
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness }));
+    mesh.name = `h_${kind}_${name}`;
+    model.add(mesh);
+    mesh.updateMatrixWorld(true);
+    bone.attach(mesh);
+  });
+  if (kind === 'glucose') {
+    const uv = spots(body);
+    const arm = [];
+    for (let i = 0; i < main.length; i += 1) {
+      if (main[i] !== 'LeftArm' && main[i] !== 'LeftForeArm') continue;
+      const area = areas[Math.floor(uv[i * 2 + 1] * SIZE) * SIZE + Math.floor(uv[i * 2] * SIZE)];
+      arm.push({ x: points[i * 3], y: points[i * 3 + 1], z: points[i * 3 + 2], bare: area === AREA.skin });
+    }
+    const spot = over ? null : sensorSpot(arm, at.LeftArm, at.LeftForeArm);
+    if (spot) attach(sensor(spot), bones.LeftArm);
+    return;
+  }
+  // The trunk, and any coat or skirt over it.
+  const trunk = [];
+  const holds = [];
+  for (let i = 0; i < main.length; i += 1) if (/^(Hips|Spine\d?|Neck|(Left|Right)(Shoulder|UpLeg))$/.test(main[i])) { trunk.push(points[i * 3], points[i * 3 + 1], points[i * 3 + 2]); holds.push(i); }
+  const worn = meshes.filter((m) => /h_cloth_(?!head)/.test(m.name)).map((m) => cloudOf(m).filter((_, i, all) => Math.abs(all[i - (i % 3)]) < at.LeftArm.x));
+  const front = cloudAt([trunk, ...worn]);
+  if (kind === 'pump') {
+    let half = 0;
+    for (let i = 0; i < trunk.length; i += 3) if (Math.abs(trunk[i + 1] - at.Spine.y) < 0.03) half = Math.max(half, trunk[i]);
+    // Seated, the thighs would hide it at the belt.
+    attach(pump(front, at.Spine.y + (aid === 'wheelchair' ? 0.06 : 0.01), half), bones.Hips);
+    return;
+  }
+  const size = (at.Neck.y - at.Hips.y) / 0.5;
+  const { band, card, plate } = lanyard(front, { neck: at.Neck, low: at.Neck.y - 0.27 * size, size });
+  const picture = (onCard) => {
+    const map = new THREE.CanvasTexture(drawSunflowers(onCard ? 192 : 64, onCard));
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.wrapT = THREE.RepeatWrapping;
+    return map;
+  };
+  const { skinIndex, skinWeight } = body.geometry.attributes;
+  // Each spot moves as the nearest of the body does, so that it bends with the chest.
+  const follow = (geometry) => {
+    const { position } = geometry.attributes;
+    const bone = [];
+    const weight = [];
+    for (let i = 0; i < position.count; i += 1) {
+      let best = Infinity;
+      let who = 0;
+      for (let k = 0; k < holds.length; k += 1) {
+        const d = (trunk[k * 3] - position.getX(i)) ** 2 + (trunk[k * 3 + 1] - position.getY(i)) ** 2 + (trunk[k * 3 + 2] - position.getZ(i)) ** 2;
+        if (d < best) { best = d; who = holds[k]; }
+      }
+      for (let c = 0; c < 4; c += 1) { bone.push(skinIndex.getComponent(who, c)); weight.push(skinWeight.getComponent(who, c)); }
+    }
+    geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(bone, 4));
+    geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weight, 4));
+    return geometry;
+  };
+  putOn(model, body, follow(band), new THREE.MeshStandardMaterial({ map: picture(false), roughness: 0.8, side: THREE.DoubleSide }), 'h_lanyard_band');
+  attach([['plate', plate, '#dfe3e8', 0.5]], bones.Spine2);
+  const face = new THREE.Mesh(card, new THREE.MeshStandardMaterial({ map: picture(true), roughness: 0.5 }));
+  face.name = 'h_lanyard_card';
+  model.add(face);
+  face.updateMatrixWorld(true);
+  bones.Spine2.attach(face);
+}
+
 /** Glasses, hearing aids or ear defenders, measured on this head and moving with it. */
 export function wearAccessory(model, kind) {
   const { meshes, bones } = parts(model);
@@ -299,25 +424,29 @@ export function wearAccessory(model, kind) {
     if (turn) mesh.rotation.set(...turn);
     group.add(mesh);
   };
-  if (kind === 'glasses') {
+  if (kind === 'glasses' || kind === 'darkglasses') {
+    const dark = kind === 'darkglasses';
     const frame = new THREE.MeshStandardMaterial({ color: '#1b1b1f', roughness: 0.45 });
-    const lens = 0.024;
+    const lens = dark ? 0.027 : 0.024;
+    const tinted = new THREE.MeshStandardMaterial({ color: '#0d0e11', roughness: 0.12, metalness: 0.2 });
     const x = apart + 0.002;
     const temple = x + lens + 0.012;
     for (const side of [-1, 1]) {
       put(new THREE.TorusGeometry(lens, 0.0018, 8, 32), frame, side * x, 0, 0.032);
+      if (dark) put(new THREE.CylinderGeometry(lens, lens, 0.0016, 36), tinted, side * x, 0, 0.032, [Math.PI / 2, 0, 0]);
       put(new THREE.BoxGeometry(0.013, 0.004, 0.003), frame, side * (x + lens + 0.006), 0.004, 0.031);
       put(new THREE.BoxGeometry(0.0025, 0.004, 0.11), frame, side * temple, 0.004, -0.023);
     }
     put(new THREE.BoxGeometry(2 * (x - lens) + 0.003, 0.003, 0.003), frame, 0, 0.005, 0.033);
-  } else if (kind === 'hearing') {
+  } else if (kind === 'hearing' || kind === 'cochlear') {
     // Behind each ear, found by where the ears are drawn in the picture.
     const { body, points } = headCloud(model);
     const at = spots(body);
     const shell = new THREE.MeshStandardMaterial({ color: '#2f6fb0', roughness: 0.4 });
     const clear = new THREE.MeshStandardMaterial({ color: '#d9dde3', roughness: 0.3 });
     const p = new THREE.Vector3();
-    for (const side of [-1, 1]) {
+    // An implant is on one ear here; many people have just the one.
+    for (const side of kind === 'cochlear' ? [1] : [-1, 1]) {
       const ear = new THREE.Box3();
       for (let i = 0; i < at.length / 2; i += 1) {
         if (!isEar(at[i * 2], at[i * 2 + 1])) continue;
@@ -331,6 +460,7 @@ export function wearAccessory(model, kind) {
       const x = side * (Math.min(Math.abs(ear.min.x), Math.abs(ear.max.x)) + 0.008);
       const along = (points3) => new THREE.CatmullRomCurve3(points3.map(([y, z, out = 0]) => new THREE.Vector3(x + side * out, ear.min.y + high * y, ear.min.z + deep * z)));
       group.add(new THREE.Mesh(new THREE.TubeGeometry(along([[0.3, -0.02], [0.6, -0.1], [0.88, 0.02], [1.02, 0.3]]), 20, 0.0048, 10), shell));
+      if (kind === 'cochlear') { group.add(...coilOf(meshes, body, points, mid, side, ear, along([[0.3, -0.02], [0.99, 0.19]]).getPoint(1), shell, clear)); continue; }
       group.add(new THREE.Mesh(new THREE.TubeGeometry(along([[1.02, 0.3], [1.04, 0.62, 0.003], [0.8, 0.92, 0.008], [0.5, 0.78, 0.006]]), 20, 0.0014, 8), clear));
       group.add(new THREE.Mesh(new THREE.SphereGeometry(0.0042, 12, 10), clear));
       group.children.at(-1).position.set(x + side * 0.005, ear.min.y + high * 0.48, ear.min.z + deep * 0.74);
@@ -454,17 +584,36 @@ export function preparePaint(model, { areas, person, face, scalp, shaded, partin
   for (const k of drawn(/Toe/)) marks[k] = 0;
   const findCloth = shirtSpots(model);
   let cloth = null;
-  return ({ faceMix = 0, age, print, printColor, ...colors }) => {
+  const findSkin = skinSpots(model);
+  let bare = null;
+  return ({ faceMix = 0, age, print, printColor, signs, beard, ...colors }) => {
     for (const { ctx, texture, original, marks: marked } of sheets) {
       const picture = new ImageData(new Uint8ClampedArray(original.data), SIZE, SIZE);
       if (theirs && marked === marks) mixFaces(picture.data, theirs, marked, SIZE, faceMix);
       if (marked === marks) ageFace(picture.data, marked, SIZE, age);
       tintAreas(picture.data, marked, SIZE, colors);
+      if (marked === marks) {
+        layMarks(picture.data, marked, SIZE, signs, () => { bare ||= findSkin(); return bare; });
+        if (beard && canHaveBeard(age)) layBeard(picture.data, marked, SIZE, beard, colors.hair ? hexToRgb(colors.hair) : undefined);
+      }
       if (print && marked === marks) layPrint(picture.data, marked, AREA.shirt, cloth ||= findCloth(), print, printColor ? hexToRgb(printColor) : undefined);
       ctx.putImageData(picture, 0, 0);
       texture.needsUpdate = true;
     }
   };
+}
+
+/** Where on the body each spot of the picture is, for a mark to cross its seams unbroken. Measured before any pose. */
+function skinSpots(model) {
+  const { body } = parts(model);
+  const points = cloudOf(body);
+  const main = mainBones(body);
+  const index = body.geometry.index.array;
+  const uv = spots(body);
+  return () => clothSpots({
+    index, uv, around: Infinity, takes: () => true,
+    spot: (i) => [points[i * 3], points[i * 3 + 1], points[i * 3 + 2], /Hand|Finger|Foot|Toe/.test(main[i]) ? 1 : 0, 0],
+  }, SIZE);
 }
 
 /** Where the shirt of this body is, for a print to be laid on it. Measured now, before any pose; worked out when first needed. */
@@ -497,8 +646,8 @@ function shirtSpots(model) {
 export async function buildLook(look, { load, loadImage }) {
   // Under a veil or a turban there is no room for another hair.
   const plan = hairPlan(look.headwear ? { ...look, hairStyle: 'bald' } : look);
-  const model = (id) => (id ? load((faceById(id) || baseById(id)).model) : null);
-  const areasOf = (id) => (id ? loadImage(baseById(id).areas).then(readAreas) : null);
+  const model = (id) => (id ? load((faceById(id) || hairHeadById(id) || baseById(id)).model) : null);
+  const areasOf = (id) => (id ? loadImage((hairHeadById(id) || baseById(id)).areas).then(readAreas) : null);
   const { top, bottom, skirt, calves } = clothesPlan(look);
   const [gltf, areas, face, wig, bare, bareAreas, topOf, topAreas, bottomOf, bottomAreas, calvesOf, who] = await Promise.all([
     model(look.base), areasOf(look.base), model(look.face), model(plan.wig), model(plan.scalp), areasOf(plan.scalp),
@@ -521,14 +670,15 @@ export async function buildLook(look, { load, loadImage }) {
   const partings = plan.made ? growHair(scene, plan.made) : null;
   const dye = wearGarments(scene, { skirt, over: look.over, seated: look.aid === 'wheelchair' });
   const paintSkin = preparePaint(scene, {
-    areas, person: who?.scene, face: face?.scene, scalp: bare && { model: bare.scene, areas: bareAreas }, shaded: plan.made === 'afro' || plan.made === 'coils', partings,
+    areas, person: who?.scene, face: face?.scene, scalp: bare && { model: bare.scene, areas: bareAreas }, shaded: ['afro', 'coils', 'puffs'].includes(plan.made), partings,
     clothes: [topOf && { part: 'top', model: topOf.scene, areas: topAreas }, bottomOf && { part: 'bottom', model: bottomOf.scene, areas: bottomAreas }].filter(Boolean),
     legs: Boolean(skirt),
   });
   const dyeHead = wearOnHead(scene, look.headwear);
   const paint = (colors) => { paintSkin(colors); dye(colors); dyeHead(colors); };
   paint(look);
-  for (const kind of look.accessories) wearAccessory(scene, kind);
+  turnEye(scene, look.gaze);
+  for (const kind of look.accessories) if (BODY_ACCESSORIES.includes(kind)) wearOnBody(scene, kind, topAreas || areas, look); else wearAccessory(scene, kind);
   replaceLimb(scene, look.limb, look.limb === 'leg' ? bottomAreas || areas : topAreas || areas);
   const dyeAid = giveAid(scene, look);
   dyeAid(look);

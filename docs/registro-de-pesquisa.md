@@ -74,6 +74,37 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 25/12/2026 | A mão fecha na bengala pelo contato: cada junta dobra até o dedo encostar no cabo, e a grossura do cabo acompanha a mão. Na bengala branca, o cabo cruza a palma e o polegar fica ao longo dele | Com ângulos escolhidos a olho, o cabo ficava ao lado do punho, o polegar no ar, e a bengala branca atravessava o pulso | Projeto, conferido por imagem de vários ângulos. A pegada precisa ser vista por quem usa bengala |
 | 25/12/2026 | Jaleco e casaco refeitos numa peça só, cortada reta e solta do corpo, com gola; o jaleco com lapelas, bolsos e botões | A versão anterior era o corpo inflado mais uma saia: tinha degrau na cintura, mostrava as dobras da camiseta e bordas serrilhadas | Projeto, a partir do uso |
 | 25/12/2026 | Girar, aproximar e mover o personagem no criador com mouse e dedos, como no editor, e também com botões | Conferir o personagem de todos os lados. Os botões atendem quem usa teclado ou não faz o gesto de pinça | Projeto; não testado com leitor de tela nem celular real |
+| 25/12/2026 | Mais dez rostos (24 no total) e oito cabelos da mesma biblioteca VALID, e dreads e puffs feitos por código (19 no total) | Pedido do autor: faltava variedade. Dos 35 personagens da biblioteca, vários repetem o rosto dentro do mesmo grupo; entraram os que se distinguem à vista, todos comparados num só tom de pele | Projeto; escolha feita a olho |
+| 25/12/2026 | Nove sinais de pele, que podem ser somados: sardas, pintas, vitiligo, mancha de nascença, espinhas e cicatrizes (queimadura, bochecha, sobrancelha, fissura labial). Desenhados por código sobre qualquer rosto e tom, junto das escolhas de rosto e sem falar de saúde | Pedido do autor. Interpretação: "sinais" como marcas na pele. Não vieram de fotos de pessoas | Projeto; os desenhos e os nomes não foram vistos por quem tem essas marcas |
+| 25/12/2026 | Quatro barbas, na cor do cabelo; não aparecem em criança | Diferenciam rostos que na biblioteca são parecidos | Projeto |
+| 25/12/2026 | Implante coclear, óculos escuros, sensor de glicose, bomba de insulina e um olho voltado para dentro ou para fora | A conferência com as 17 diretrizes mostrou a falta: elas pedem ao menos cinco tipos de tecnologia assistiva, com mais de uma opção em cada, e partes do corpo assimétricas | Zhang et al., CHI 2025 |
+| 25/12/2026 | Cordão de girassol e estampas de girassol e de infinito colorido, como roupa e sem explicar para que servem na tela | As diretrizes pedem símbolos para deficiências que não aparecem. O cordão de girassóis é símbolo nacional das deficiências ocultas no Brasil, de uso opcional | Zhang et al., CHI 2025; Lei 14.624/2023 |
+
+### O criador diante das 17 diretrizes de Zhang et al.
+
+Conferência feita pelos próprios autores do sistema, em 25/12/2026, a partir da leitura automática do artigo. Não envolve participantes e **não substitui** a avaliação por pessoas com deficiência.
+
+| Diretriz | Situação | O que há e o que falta |
+|---|---|---|
+| 1.1 Corpo inteiro | Atende | |
+| 1.2 Partes do corpo flexíveis | Em parte | Altura, peso, ombros, rosto, um olho assimétrico, prótese de perna ou de braço. Falta ausência de membro sem prótese e orelhas ou membros assimétricos |
+| 1.3 Avatares humanos por padrão | Atende | |
+| 1.4 Avatares não humanos | Não atende | Escolha de projeto: o narrador precisa de rosto e boca humanos |
+| 2.1 Comportamentos da deficiência, sob controle da pessoa | Não atende | Risco de caricatura; não fazer sem ouvir quem vive isso |
+| 2.2 Expressões do rosto | Não atende | O criador não oferece expressões |
+| 2.3 Mesma capacidade para todos | Atende | Todos falam e fazem as mesmas poses |
+| 3.1 Variedade de tecnologia assistiva | Atende | Mobilidade, prótese, visão, audição e saúde, duas ou mais em cada. Não há cão-guia, andador, muleta nem cadeira motorizada |
+| 3.2 Personalizar a tecnologia | Em parte | Só a cor da cadeira e da bengala de apoio |
+| 3.3 Desenho autêntico | Em parte | Feito por referência; ninguém que usa conferiu |
+| 3.4 Interação com a tecnologia | Em parte | A mão segura a bengala, a branca varre o chão. A cadeira não anda e as rodas não giram |
+| 3.5 Tamanho em relação ao corpo | Em parte | Segue o corpo sozinho, sem ajuste |
+| 4.1 Símbolos | Atende | Cordão e estampa de girassol, infinito colorido. Faltam outros, como a bandeira do orgulho da deficiência |
+| 4.2 Espaço em volta do avatar | Não atende | |
+| 5.1 Dentro das categorias comuns | Atende | Sem uma seção de deficiência |
+| 5.2 Controles contínuos | Atende | |
+| 5.3 Ligar e desligar com facilidade | Em parte | Desfazer e refazer, só no criador |
+
+Antes desta entrega: 5 atendidas, 7 em parte e 5 não. Agora: 7, 6 e 4.
 
 O desenho completo está em [historias-interativas.md](historias-interativas.md), [mediacao.md](mediacao.md) e [sessoes-lgpd.md](sessoes-lgpd.md).
 
@@ -94,6 +125,7 @@ Várias foram lidas só em parte ou por extração automática. **Abra o origina
 | [More Than Killmonger Locs](https://par.nsf.gov/servlets/purl/10637184), Darke, Olander e Kim, SIGGRAPH Courses 2024 | Critica "falhas de careca no lugar das divisões" em jogos; divisão e linha do cabelo importam tanto quanto a trança. Lido em parte, por resumo automático | Preferências de quem usa o ContAR |
 | [Termos do ARASAAC](https://arasaac.org/terms-of-use) | Licença CC BY-NC-SA e crédito obrigatório | Uso comercial |
 | [Zhang et al., Inclusive Avatar Guidelines for People with Disabilities, CHI 2025](https://arxiv.org/abs/2502.09811) | 17 diretrizes para representar deficiência em avatares, a partir de 19 artigos, entrevistas com 60 pessoas com deficiência de 18 a 71 anos (cerca de 12% neurodivergentes) e avaliação por 10 profissionais. Lida por resumo automático, em duas partes | Preferências de crianças; que as escolhas do ContAR agradem a quem representam. O estudo trata de realidade virtual social |
+| [Lei 14.624/2023](https://www2.camara.leg.br/legin/fed/lei/2023/lei-14624-17-julho-2023-794443-publicacaooriginal-168489-pl.html) | O cordão de fita com desenhos de girassóis como símbolo nacional de identificação de pessoas com deficiências ocultas, com uso opcional. Lida só por resultados de busca | Que as pessoas autistas queiram usá-lo ou vê-lo num personagem |
 | [Mei, Mason e Quarles, How 3D Virtual Humans Built by Adolescents with ASD Affect Their 3D Interactions, ASSETS 2015](https://a11y-paradise.onrender.com/reviews/69c833467305f156f448c83e) | Adolescentes autistas que montaram o personagem do jogo acertaram mais (93% contra 86%) e escolheram jogar mais com ele; oito de dez o preferiram. As escolhas mais valorizadas foram idade, estampa da camiseta e forma do corpo. Lida só por uma resenha de terceiros, não pelo artigo | Efeito em habilidades sociais ou em meninas: foram 10 participantes, todos do sexo masculino, de 9 a 18 anos, num jogo de futebol |
 | [Fu et al., Understanding Children's Avatar Making in Social Online Games, CHI 2025](https://arxiv.org/abs/2502.18705) | 48 crianças de 8 a 13 anos: partem de avatares prontos, que costumam achar simples demais, e voltam a um favorito. Recomenda pontos de partida mais variados. Lida por resumo automático | Crianças autistas; criadores fora de jogos comerciais |
 | [Ajuda da Meta, criar um avatar](https://www.meta.com/help/connected-experiences/meta-avatars/create-or-edit-your-meta-avatar/) | Um criador comercial começa por selfie ou manualmente, e o modo manual começa pelo tom de pele. Lida por resumo automático | Que esse começo seja melhor |
@@ -166,6 +198,9 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - Correção de 24/12/2026: este registro dizia que os avatares em uso não têm formas de boca. Vale para o avatar padrão antigo, que usa uma mandíbula sintética. Os dois avatares da história de demonstração têm: um, do Streamoji, com as 52 do ARKit; o outro, do Avaturn, com 72 no rosto, sendo 15 visemas. A compressão no envio as preservou no segundo; o primeiro não foi recomprimido.
 - O avatar padrão antigo não tem olhos modelados nem abertura entre os lábios: a mandíbula sintética só estica o queixo.
 - A pergunta usa a voz padrão do idioma, e o personagem não move a boca enquanto ela é falada.
+- 25/12/2026, criador ampliado, num computador sem GPU com Chromium: 636 testes unitários e 4 de navegador da página passaram. Dois personagens com tudo que é novo somado foram salvos, comprimidos e reabertos com 2,22 e 2,17 MB, iguais ao original à vista. Os 43 desenhos novos de escolha somam 73 KB. O pacote inicial continua em 686 KB.
+- O vitiligo saía riscado: cada ponto da borda de um triângulo era pintado duas vezes. Corrigido, com teste.
+- Não testado: celular real, RA, leitor de tela, voz real com os rostos novos, e todas as combinações entre cabelos, idades e acessórios.
 
 ## Em aberto
 
@@ -181,6 +216,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - [ ] Validar com especialistas os seis personagens prontos
 - [ ] Medir dois personagens em celular real com `/teste/fps`; meta de 30 quadros por segundo. Se não alcançar, `DIALOGUE_ENABLED=false` desliga o segundo
 - [ ] Criador de personagem (`/teste/avatar`): validar as opções e os nomes com especialistas e com pessoas dos grupos representados, que ainda não viram nada; testar em celular real, em RA e com voz real
+- [ ] Desenhos dos sinais de pele, dos cabelos crespos, dos aparelhos e dos símbolos: conferir com quem tem ou usa. O desenho comercial do cordão de girassóis pode ter marca registrada fora do Brasil; o do ContAR é próprio, e isso não foi verificado
+- [ ] Cadeira de rodas: rodas que giram e braços que a empurram
 - [ ] Observar terapeutas e professores usando o criador: se entendem as abas, os controles e os nomes das silhuetas
 - [ ] Levar o criador para dentro do editor e permitir reabrir um personagem salvo para mudar
 - [ ] Detalhes de caimento a melhorar: pontas do véu levantam nos ombros, a barriga passa um pouco da cintura da saia no corpo maior, e um resto de sombra aparece no tornozelo sob a saia
@@ -214,6 +251,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 25/12/2026 | Idades, tipos de corpo, roupas, véu, turbante, cadeira de rodas, bengalas e próteses no criador | `9ffb286` |
 | 25/12/2026 | Dez pessoas prontas, rosto e silhueta separados, controles contínuos, estampas, miniaturas, desfazer e rascunho no criador | `9539037` |
 | 25/12/2026 | Personagem parado de frente, mãos nas bengalas, jaleco e casaco refeitos, girar e aproximar no criador | `7bf0e17` |
+| 25/12/2026 | Mais rostos, cabelos, sinais de pele, barbas, recursos de deficiência e símbolos no criador; conferência com as 17 diretrizes | branch `feat/criador-cabelos-rostos-sinais` |
 
 ## Como manter
 

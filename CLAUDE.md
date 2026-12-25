@@ -135,6 +135,8 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   o desfazer ficam em `utils/makerLooks.js`; as estampas em `utils/prints.js`; as miniaturas em `public/characters/{faces,people,parts}`: opção nova precisa da sua (há teste).
   Idade e tipo de corpo mudam o esqueleto em `utils/bodyShapes.js`; roupas dos cinco em `utils/outfits.js` (pela textura), saias em
   `utils/garments.js`, casaco e jaleco em `utils/coat.js`, véu e turbante em `utils/headwear.js`, cadeira, bengalas e prótese em `utils/aidShapes.js`.
+  Cabelos de outras cabeças da VALID: `HAIR_HEADS`, com a área só do cabelo em `public/characters/areas/hair/`. Sinais de pele e barbas são pintados depois da
+  cor, em `utils/skinMarks.js`; o que se usa no corpo (cordão, sensor, bomba) é feito em `utils/wearables.js`. A situação diante das 17 diretrizes de Zhang et al. está no registro: atualize a tabela ao mudar um recurso de deficiência.
 - **Cadeira de rodas e bengalas**: o arquivo do personagem traz um nó `aid_wheelchair`, `aid_cane` ou `aid_whitecane`; por ele, `utils/bodyAids.js`
   mantém o corpo sentado ou a mão na bengala depois de cada pose (última etapa de `AnimationController.update`). Não renomeie esses nós. Os dedos fecham por contato com o cabo (`utils/handGrip.js`), não por ângulos fixos.
 - **Narração multilíngue**: `utils/narration.js`. Um idioma vale se tem texto

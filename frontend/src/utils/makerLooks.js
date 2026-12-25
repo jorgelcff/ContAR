@@ -6,12 +6,13 @@
 // first too plain (Fu et al., CHI 2025); that is what these are for.
 
 import {
-  ACCESSORIES, BASES, CLOTHES_COLORS, FACES, HAIR_COLORS, HAIR_STYLES, NEW_LOOK, OUTLINES, SKIN_TONES, withAge, withPerson,
+  ACCESSORIES, BASES, CLOTHES_COLORS, FACES, GAZES, HAIR_COLORS, HAIR_STYLES, NEW_LOOK, OUTLINES, SKIN_TONES, toggleAccessory, withAge, withPerson,
 } from './avatarMaker';
 import { AGES, FACE_PARTS } from './bodyShapes';
 import { AIDS } from './bodyAids';
 import { BOTTOMS, HEADWEAR, OVERS, TOPS } from './outfits';
 import { PRINTS } from './prints';
+import { BEARDS, SIGNS } from './skinMarks';
 
 const LIMBS = ['leg', 'arm'];
 const person = (who, outline, rest) => ({ ...withPerson(NEW_LOOK, { who, outline }), ...rest });
@@ -49,7 +50,8 @@ export function randomLook(chance = Math.random) {
     print: some(0.4, ids(PRINTS)), printColor: one(CLOTHES_COLORS), over: some(0.15, ids(OVERS)), overColor: one(CLOTHES_COLORS),
     headwear: some(0.15, ids(HEADWEAR)), headwearColor: one(CLOTHES_COLORS),
     aid: some(0.2, AIDS), aidColor: one(CLOTHES_COLORS), limb: some(0.08, LIMBS),
-    accessories: ACCESSORIES.filter(() => chance() < 0.12),
+    signs: ids(SIGNS).filter(() => chance() < 0.07), beard: some(0.2, ids(BEARDS)), gaze: some(0.05, GAZES),
+    accessories: ACCESSORIES.filter(() => chance() < 0.08).reduce(toggleAccessory, []),
   };
   if (look.printColor === look.shirt) look.printColor = look.shirt === CLOTHES_COLORS[0] ? CLOTHES_COLORS[2] : CLOTHES_COLORS[0];
   const age = one(AGES);
@@ -74,7 +76,8 @@ export function cleanLook(raw) {
     print: oneOf(ids(PRINTS), raw.print), printColor: color(raw.printColor), over: oneOf(ids(OVERS), raw.over), overColor: color(raw.overColor),
     headwear: oneOf(ids(HEADWEAR), raw.headwear), headwearColor: color(raw.headwearColor),
     aid: oneOf(AIDS, raw.aid), aidColor: color(raw.aidColor), limb: oneOf(LIMBS, raw.limb),
-    accessories: ACCESSORIES.filter((a) => Array.isArray(raw.accessories) && raw.accessories.includes(a)),
+    signs: ids(SIGNS).filter((s) => Array.isArray(raw.signs) && raw.signs.includes(s)), beard: oneOf(ids(BEARDS), raw.beard), gaze: oneOf(GAZES, raw.gaze),
+    accessories: ACCESSORIES.filter((a) => Array.isArray(raw.accessories) && raw.accessories.includes(a)).reduce(toggleAccessory, []),
   };
 }
 

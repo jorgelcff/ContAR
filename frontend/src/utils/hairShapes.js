@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { seededNoise } from './avatarMaker';
 
 /**
  * Hair made here, by rule, on whatever head it is given: short coils, an afro,
@@ -122,15 +124,15 @@ const lump = (p, k) => Math.sin(p.x * k + 1.3) * Math.sin(p.y * k * 1.13 + 0.7) 
  * of holes, so that the outline is soft and not a helmet's.
  * @returns {{solid: THREE.BufferGeometry, loose: THREE.BufferGeometry}}
  */
-export function coilyHair(patch, centre, { depth, layers }) {
+export function coilyHair(patch, centre, { depth, layers, all = false }) {
   const top = Math.max(...patch.position.map((p) => p.y));
   const low = Math.min(...patch.position.map((p) => p.y));
   // Above the middle: at the hairline it then stands outward, not straight up.
-  const heart = centre.clone().setY(low + (top - low) * 0.68);
+  const heart = all ? centre : centre.clone().setY(low + (top - low) * 0.68);
   const layer = ({ position, edge }, part) => position.map((p, i) => {
     const out = p.clone().sub(heart).normalize();
     // Longer at the crown than by the ears and nape, and nothing at the hairline.
-    const high = 0.55 + 0.45 * smooth((p.y - low) / (top - low));
+    const high = all ? 1 : 0.55 + 0.45 * smooth((p.y - low) / (top - low));
     const grown = Math.sin(Math.min(1, edge[i] / Math.min(0.05, 0.012 + depth * 0.6)) * Math.PI * 0.5);
     const uneven = 1 + 0.1 * lump(p, 70) + 0.05 * lump(p, 190);
     return p.clone().addScaledVector(out, 0.0015 + depth * high * grown * part * uneven);
@@ -247,7 +249,7 @@ export function headSurface(points, index, centre, skip = () => false) {
  * the braid passes, which way is away from the head, and how thick it is there.
  * The V of the plait is drawn on the side that is seen.
  */
-function braided(paths, { width, height, sides, turn, detail }) {
+function braided(paths, { width, height, sides, turn, detail, wavy }) {
   const xyz = [];
   const uv = [];
   const index = [];
@@ -267,7 +269,9 @@ function braided(paths, { width, height, sides, turn, detail }) {
       out.copy(one.out).lerp(two.out, k % 1);
       out.addScaledVector(along, -out.dot(along)).normalize();
       side.crossVectors(along, out).normalize();
-      const size = (one.size + (two.size - one.size) * (k % 1)) * (i % 2 || detail < 2 ? 1 : 0.84);
+      const size = (one.size + (two.size - one.size) * (k % 1)) * (i % 2 || detail < 2 ? 1 : 0.84)
+        // A loc is never the same width twice.
+        * (wavy ? 0.9 + 0.2 * seededNoise(i * 0.9, start * 0.37, 2) : 1);
       for (let s = 0; s <= sides; s += 1) {
         const w = (s / sides) * Math.PI * 2 - Math.PI;
         const [x, y] = [Math.sin(w) * width * size, Math.cos(w) * height * size];
@@ -403,9 +407,8 @@ export function boxParting(d) {
  * face, all to about the same height. The lowest are laid first and each lies on those
  * already there, so that none floats and none goes through another.
  */
-export function boxBraids(surface, grows, { floor = () => -Infinity, length = 0.2 } = {}) {
+export function boxBraids(surface, grows, { floor = () => -Infinity, length = 0.2, radius = 0.0047, round = false } = {}) {
   const random = seeded(7);
-  const radius = 0.0047;
   const roots = [];
   for (let k = 0; k * RING < 2.6; k += 1) {
     const n = inRing(k);
@@ -456,7 +459,31 @@ export function boxBraids(surface, grows, { floor = () => -Infinity, length = 0.
     const end = surface.centre.y - length - 0.035 * smooth((lands - 2.1) / 0.8) + random() * 0.012;
     return hang(path, surface, last.y - end, { floor, size: radius, inward: 0.08 });
   });
-  return braided(paths, { width: radius, height: radius, sides: 5, turn: 0.012, detail: 0.7 });
+  return braided(paths, { width: radius, height: radius, sides: round ? 6 : 5, turn: 0.012, detail: 0.7, wavy: round });
+}
+
+/**
+ * Two puffs: the hair of each side brought up to a band and let out round.
+ * @returns {{solid: THREE.BufferGeometry, loose: THREE.BufferGeometry, bands: THREE.BufferGeometry}}
+ */
+export function puffs(surface, { size = 0.047 } = {}) {
+  const balls = [-1, 1].map((s) => {
+    const d = new THREE.Vector3(s * 0.78, 0.66, -0.28).normalize();
+    const root = surface.spot(d);
+    const ball = new THREE.IcosahedronGeometry(size, 3);
+    ball.deleteAttribute('uv');
+    ball.deleteAttribute('normal');
+    const welded = mergeVertices(ball);
+    const at = root.clone().addScaledVector(d, size * 0.72);
+    const position = Array.from({ length: welded.attributes.position.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(welded.attributes.position, i).multiplyScalar(0.82).add(at));
+    const faces = Array.from({ length: welded.index.count / 3 }, (_, f) => [0, 1, 2].map((c) => welded.index.getX(f * 3 + c)));
+    // No hairline on a ball: every spot of it is far from one.
+    const puff = coilyHair({ position, faces, spot: position.map(() => [0, 0]), edge: new Float32Array(position.length).fill(1) }, at, { depth: size * 0.34, layers: 4, all: true });
+    const band = new THREE.TorusGeometry(size * 0.5, size * 0.12, 8, 24).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), d)).translate(...root.addScaledVector(d, size * 0.1));
+    return { ...puff, band };
+  });
+  const both = (part) => mergeGeometries(balls.map((b) => b[part]));
+  return { solid: both('solid'), loose: both('loose'), bands: both('band') };
 }
 
 /** The picture for coils: little rings, light over dark, with gaps or without. */
@@ -486,6 +513,35 @@ export function drawCoils(size, gaps) {
       ctx.stroke();
     }
   }
+  return canvas;
+}
+
+/** The picture for a loc: matted hair, its strands wound around. */
+export function drawLoc(size) {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#1b1512';
+  ctx.fillRect(0, 0, size, size);
+  const random = seeded(13);
+  for (let i = 0; i < 620; i += 1) {
+    const [x, y, l] = [random() * size, random() * size, 26 + random() * 50];
+    const [dx, dy] = [size * (0.08 + random() * 0.14), size * (0.03 + random() * 0.1)];
+    ctx.strokeStyle = `rgb(${l + 6},${l},${l - 6})`;
+    ctx.lineWidth = size * (0.004 + random() * 0.008);
+    for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) {
+      ctx.beginPath();
+      ctx.moveTo(x + ox, y + oy);
+      ctx.quadraticCurveTo(x + ox + dx * 0.5, y + oy + dy * 0.1, x + ox + dx, y + oy + dy);
+      ctx.stroke();
+    }
+  }
+  // Dark where one loc meets the next, or many side by side were one curtain.
+  const round = ctx.createLinearGradient(0, 0, size, 0);
+  [[0, 0.85], [0.3, 0.12], [0.5, 0], [0.7, 0.12], [1, 0.85]].forEach(([at, dark]) => round.addColorStop(at, `rgba(8,6,5,${dark})`));
+  ctx.fillStyle = round;
+  ctx.fillRect(0, 0, size, size);
   return canvas;
 }
 

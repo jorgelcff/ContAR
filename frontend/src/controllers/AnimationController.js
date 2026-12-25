@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { AidHold } from '../utils/bodyAids';
 import { isSpeakerPreset, resolveSpeakerStyle, SPEAKER_STYLES } from '../utils/speakerStyles';
-import { retargetRotationTracks, bodyFrame } from '../utils/retarget';
+import { retargetRotationTracks, bodyFrame, squaredUp } from '../utils/retarget';
 import {
   buildNarrationPlan, buildNarrationPlanFromTimeline, variationAt, NEUTRAL_VARIATION,
 } from '../utils/narrationGestures';
@@ -235,7 +235,38 @@ export class AnimationController {
     }
   }
 
+  /**
+   * Someone standing still faces the viewer, whichever way the recording was
+   * turned (see turnedBy in utils/retarget). Only for standing: a walk in
+   * circles or a dance turns on purpose.
+   */
+  _squareStance(clip) {
+    if (!/idle|stand/i.test(clip?.name || '')) return clip;
+    const at = clip.tracks.findIndex((t) => /hips\.quaternion$/i.test(t.name));
+    if (at < 0) return clip;
+    const name = getBoneName(clip.tracks[at].name);
+    const from = clip.userData?.sourceRestPose;
+    let rest = from?.get(name)?.quaternion;
+    const above = new THREE.Quaternion();
+    if (rest) {
+      for (let up = from.get(name).parent; up && from.has(up); up = from.get(up).parent) above.premultiply(from.get(up).quaternion);
+    } else {
+      // The model's own clip: its skeleton is the one here.
+      const hips = this._model.getObjectByName(name);
+      rest = this._restPose?.get(name)?.quaternion;
+      if (!hips || !rest) return clip;
+      for (let up = hips.parent; up && up !== this._model; up = up.parent) above.premultiply(up.quaternion);
+    }
+    const values = squaredUp(clip.tracks[at].values, rest, above, clip.userData?.sourceFrame || (from ? null : this._targetFrame));
+    if (values === clip.tracks[at].values) return clip;
+    const squared = clip.clone();
+    squared.userData = clip.userData;
+    squared.tracks[at] = new THREE.QuaternionKeyframeTrack(clip.tracks[at].name, clip.tracks[at].times, values);
+    return squared;
+  }
+
   _retargetClip(clip) {
+    clip = this._squareStance(clip);
     if (!this._boneMapper) return clip;
 
     // Create a copy of the clip so we don't mutate the original shared GLB data

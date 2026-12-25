@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
-import { retargetRotationTracks, bodyFrame } from './retarget';
+import { retargetRotationTracks, bodyFrame, squaredUp, turnedBy } from './retarget';
 
 // Keyframes are stored in Float32Array, and angleTo()'s acos() amplifies that
 // rounding near dot≈1 by a square root: a ~6e-8 component error surfaces as
@@ -255,5 +255,34 @@ describe('retargeting between characters that face different ways', () => {
       targetFrame: plusZ,
     });
     expect(got(same).angleTo(legForward(1))).toBeLessThan(TOLERANCE);
+  });
+});
+
+describe('squaredUp', () => {
+  const rest = euler(90, 0, 0); // hips as FBX packs leave them
+  const above = euler(-90, 0, 0);
+  /** Standing turned by `turn`, swaying 3° either way. */
+  const standing = (turn) => Float32Array.from([-3, 0, 3, 0].flatMap((sway) => above.clone().invert().multiply(euler(2, turn + sway, 0)).multiply(above).multiply(rest).toArray()));
+
+  it('says how far a recording is turned, the sway aside', () => {
+    expect(THREE.MathUtils.radToDeg(turnedBy(standing(-32), rest, above))).toBeCloseTo(-32, 0);
+  });
+
+  it('faces the front, and still sways', () => {
+    const values = squaredUp(standing(-32), rest, above);
+    expect(THREE.MathUtils.radToDeg(turnedBy(values, rest, above))).toBeCloseTo(0, 1);
+    const [a, b] = [0, 8].map((i) => new THREE.Quaternion().fromArray(values, i));
+    expect(THREE.MathUtils.radToDeg(a.angleTo(b))).toBeCloseTo(6, 0);
+  });
+
+  it('leaves alone one that already faces the front', () => {
+    const values = standing(2);
+    expect(squaredUp(values, rest, above)).toBe(values);
+  });
+
+  it('knows the front of a character that rests facing the other way', () => {
+    const frame = euler(0, 180, 0);
+    const values = Float32Array.from(euler(0, 0, 0).toArray());
+    expect(turnedBy(values, euler(0, 0, 0), euler(0, 0, 0), frame)).toBeCloseTo(0);
   });
 });

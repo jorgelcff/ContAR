@@ -86,14 +86,14 @@ function outlineOf(points, take, y, axis, columns) {
 }
 
 /**
- * A skirt, or the tail of a coat, from the waist down to `hem`: an oval around
+ * A skirt, from the waist down to `hem`: an oval around
  * both legs that only widens on its way down.
  *
  * @param {(i: number) => boolean} take  vertices of the trunk and the legs
- * @param {{from: number, to: number, flare?: number, off?: number, tight?: number, gap?: (y: number) => number}} cut
- *   heights in the world; `gap` is half of the opening in front, in metres
+ * @param {{from: number, to: number, flare?: number, off?: number, tight?: number}} cut
+ *   heights in the world
  */
-export function skirtOf(points, take, joints, { from, to, flare = 0.16, off = 0.012, tight = 0.006, gap = null, folds = 0.05 }) {
+export function skirtOf(points, take, joints, { from, to, flare = 0.16, off = 0.012, tight = 0.006, folds = 0.05 }) {
   const ROWS = 22;
   const COLUMNS = 72;
   const axis = joints.at.Hips.z;
@@ -114,9 +114,8 @@ export function skirtOf(points, take, joints, { from, to, flare = 0.16, off = 0.
     // Close to the body at the waist, whatever its outline there, and its own shape below.
     const free = smooth(t / 0.35);
     const outline = free < 1 && outlineOf(points, take, y, axis, COLUMNS);
-    return Array.from({ length: COLUMNS + (gap ? 1 : 0) }, (_, c) => {
-      const slit = gap ? Math.asin(Math.min(0.9, gap(y) / (s.front + more))) : 0;
-      const a = gap ? slit + ((Math.PI * 2 - 2 * slit) * c) / COLUMNS : (Math.PI * 2 * c) / COLUMNS;
+    return Array.from({ length: COLUMNS }, (_, c) => {
+      const a = (Math.PI * 2 * c) / COLUMNS;
       const wave = 1 + folds * smooth(t * 1.3) * Math.sin(a * 11 + Math.sin(a * 3));
       const deep = Math.cos(a) > 0 ? s.front : s.back;
       // Squarer than an ellipse: two legs side by side do not fit in one.
@@ -139,58 +138,7 @@ export function skirtOf(points, take, joints, { from, to, flare = 0.16, off = 0.
     const up = smooth((p.y - at.Spine.y) / 0.08);
     const by = [[index.Spine, up], [index.Hips, 1 - leg - up], [index.LeftUpLeg, leg * left * (1 - low)], [index.RightUpLeg, leg * (1 - left) * (1 - low)], [index.LeftLeg, leg * left * low], [index.RightLeg, leg * (1 - left) * low]];
     return by.sort((a, b) => b[1] - a[1]);
-  }, { closed: !gap });
-}
-
-/**
- * The part of the body a garment covers, lifted off it: `take` says which
- * vertices, `off` how far in metres, and `trim` may move a spot, to give the
- * cut a straight edge: along the triangles it came out as a saw.
- */
-export function shellOf(mesh, points, take, off, trim = () => {}) {
-  const { skinIndex, skinWeight, normal } = mesh.geometry.attributes;
-  const index = mesh.geometry.index.array;
-  // Vertices that share a spot (seams of the picture) move together, or it splits.
-  const key = (i) => [0, 1, 2].map((k) => Math.round(points[i * 3 + k] * 2e4)).join();
-  const shared = new Map();
-  const n = new THREE.Vector3();
-  const normalMatrix = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);
-  const count = points.length / 3;
-  for (let i = 0; i < count; i += 1) {
-    const k = key(i);
-    n.fromBufferAttribute(normal, i).applyMatrix3(normalMatrix).normalize();
-    if (shared.has(k)) shared.get(k).add(n); else shared.set(k, n.clone());
-  }
-  const place = new Map();
-  const [xyz, facing, uv, joints, weights, faces] = [[], [], [], [], [], []];
-  const p = new THREE.Vector3();
-  const put = (i) => {
-    const k = key(i);
-    if (place.has(k)) return place.get(k);
-    const id = place.size;
-    place.set(k, id);
-    n.copy(shared.get(k)).normalize();
-    p.fromArray(points, i * 3);
-    trim(p);
-    p.addScaledVector(n, off);
-    xyz.push(p.x, p.y, p.z);
-    facing.push(n.x, n.y, n.z);
-    uv.push(Math.atan2(p.x, p.z) / Math.PI, p.y * 2);
-    for (let c = 0; c < 4; c += 1) { joints.push(skinIndex.getComponent(i, c)); weights.push(skinWeight.getComponent(i, c)); }
-    return id;
-  };
-  for (let f = 0; f < index.length; f += 3) {
-    const abc = [index[f], index[f + 1], index[f + 2]];
-    if (abc.every(take)) faces.push(...abc.map(put));
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3));
-  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(facing, 3));
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(joints, 4));
-  geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weights, 4));
-  geometry.setIndex(faces);
-  return geometry;
+  });
 }
 
 /** Woven cloth, light, to be coloured by its material. */

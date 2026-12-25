@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import Header from '../components/ui/Header';
 import { useAuth } from '../auth/AuthContext';
 import { generateTTS, keepCharacter, uploadModel } from '../api/sceneApi';
@@ -25,6 +26,12 @@ const FIELD = 'w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2.5 
 const PRIMARY = 'flex min-h-12 flex-1 items-center justify-center rounded-lg bg-cyan-700 px-4 text-sm font-semibold text-white hover:bg-cyan-600 disabled:opacity-50';
 const chip = (on) => `min-h-11 min-w-11 rounded-lg px-3 text-sm font-medium ${on ? 'bg-gray-200 text-gray-900' : 'bg-gray-700 text-gray-200 hover:bg-gray-600'}`;
 const LETTERS = { A: 'A', B: 'P · B · M', C: 'E · I', D: 'T · D · N · L', E: 'O', F: 'U', G: 'F · V', H: 'S · CH' };
+const LOOKS = [
+  { key: 'amTurnLeft', sign: '↺', move: { turn: Math.PI / 6 } },
+  { key: 'amTurnRight', sign: '↻', move: { turn: -Math.PI / 6 } },
+  { key: 'amFarther', sign: '−', move: { zoom: 1.25 } },
+  { key: 'amNearer', sign: '+', move: { zoom: 0.8 } },
+];
 const POSES = { idle: 'amPoseStill', wave: 'amPoseWave', point: 'amPosePoint', walk: 'amPoseWalk' };
 const AGE_KEYS = { child: 'amAgeChild', teen: 'amAgeTeen', adult: 'amAgeAdult', elder: 'amAgeElder' };
 const OUTLINE_KEYS = { curved: 'amOutlineCurved', straight: 'amOutlineStraight' };
@@ -160,7 +167,10 @@ export default function AvatarMakerPage() {
   const change = (some) => go((was) => step(was, { ...was.look, ...(typeof some === 'function' ? some(was.look) : some) }));
   useEffect(() => { keepDraft({ look, name }); }, [look, name]);
 
-  useEffect(() => { live.current.held = held; live.current.close = close; }, [held, close]);
+  useEffect(() => { live.current.held = held; }, [held]);
+  useEffect(() => { live.current.close = close; stage.current?.reset(); }, [close]);
+  // Pressed again, it goes back to where it started.
+  const seeFrom = (near) => { setClose(near); if (near === close) stage.current?.reset(); };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -173,7 +183,31 @@ export default function AvatarMakerPage() {
     key.position.set(1, 3, 2);
     scene.add(key);
     const camera = new THREE.PerspectiveCamera(26, 1, 0.01, 30);
-    stage.current = { scene, actor: null, view: null };
+    // Turned and brought near as in the editor: drag, wheel, two fingers. The
+    // buttons do the same for who uses a keyboard or cannot pinch.
+    const controls = new OrbitControls(camera, canvas);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.12;
+    controls.minDistance = 0.45;
+    controls.maxDistance = 8;
+    controls.minPolarAngle = 0.35;
+    controls.maxPolarAngle = 1.72; // no looking from under the floor
+    const reset = () => {
+      const { view } = stage.current;
+      if (!view) return;
+      const near = live.current.close;
+      controls.target.copy(near ? view.face : view.middle);
+      camera.position.copy(controls.target).addScaledVector(view.forward, near ? 0.95 : 4.6).addScaledVector(view.left, near ? 0.2 : 0.6);
+      controls.update();
+    };
+    const orbit = ({ turn = 0, zoom = 1 }) => {
+      const way = camera.position.clone().sub(controls.target);
+      way.applyAxisAngle(new THREE.Vector3(0, 1, 0), turn);
+      way.setLength(THREE.MathUtils.clamp(way.length() * zoom, controls.minDistance, controls.maxDistance));
+      camera.position.copy(controls.target).add(way);
+      controls.update();
+    };
+    stage.current = { scene, actor: null, view: null, reset, orbit, tall: '' };
     let raf = 0;
     let last = performance.now();
     const frame = (now) => {
@@ -181,6 +215,11 @@ export default function AvatarMakerPage() {
       const delta = Math.min(0.1, (now - last) / 1000);
       last = now;
       const { actor, view } = stage.current;
+      if (view) {
+        // Moved aside, never away from the character.
+        controls.target.clamp(new THREE.Vector3(-0.5, 0, -0.5), new THREE.Vector3(0.5, view.face.y + 0.1, 0.5));
+        controls.update();
+      }
       const width = canvas.clientWidth;
       const height = canvas.clientHeight;
       const ratio = renderer.getPixelRatio();
@@ -191,10 +230,6 @@ export default function AvatarMakerPage() {
         const sound = live.current.held || (playing ? soundAt(live.current.cues, audio.currentTime) : 'X');
         actor.update(delta);
         actor.say({ sound, level: 1 }, delta);
-        const near = live.current.close;
-        const at = near ? view.face : view.middle;
-        camera.position.copy(at).addScaledVector(view.forward, near ? 0.95 : 4.6).addScaledVector(view.left, near ? 0.2 : 0.6);
-        camera.lookAt(at);
       }
       camera.aspect = width / Math.max(1, height);
       camera.updateProjectionMatrix();
@@ -206,6 +241,7 @@ export default function AvatarMakerPage() {
       cancelAnimationFrame(raf);
       const { actor } = stage.current;
       if (actor) { actor.dispose(); disposeObject3D(actor.model); }
+      controls.dispose();
       stage.current = null;
       if (kept.url) URL.revokeObjectURL(kept.url);
       renderer.dispose();
@@ -240,6 +276,8 @@ export default function AvatarMakerPage() {
           const view = { forward, left, face: head.clone().add(new THREE.Vector3(0, 0.05, 0)), middle: head.clone().setY(head.y * 0.56) };
           if (on.actor) { on.scene.remove(on.actor.model); on.actor.dispose(); disposeObject3D(on.actor.model); }
           Object.assign(on, { actor, view, built });
+          // From where it was being looked at; a child's face is not where an adult's was.
+          if (on.tall !== head.y.toFixed(2)) { on.tall = head.y.toFixed(2); on.reset(); }
           on.scene.add(model);
           // Chosen while this was being built.
           built.setMix(live.current.look.faceMix);
@@ -322,10 +360,19 @@ export default function AvatarMakerPage() {
 
         <div className="sticky top-0 z-10 -mx-4 flex min-w-0 flex-col gap-2 self-start bg-gray-950 px-4 pb-2 lg:top-4 lg:mx-0 lg:px-0">
           <div className="relative">
-            <canvas ref={canvasRef} className="block h-[38dvh] w-full rounded-lg bg-gray-800 lg:h-[62dvh]" />
+            <canvas ref={canvasRef} className="block h-[38dvh] w-full rounded-lg bg-gray-800 lg:h-[62dvh] cursor-grab touch-none active:cursor-grabbing" />
             <div className="pointer-events-none absolute inset-x-2 top-2 flex justify-between">
               <button onClick={() => go(undo)} disabled={!steps.past.length} className={`pointer-events-auto ${chip(false)} disabled:opacity-50`}>{t('amUndo')}</button>
               <button onClick={() => go(redo)} disabled={!steps.next.length} className={`pointer-events-auto ${chip(false)} disabled:opacity-50`}>{t('amRedo')}</button>
+            </div>
+            <div role="group" aria-label={t('amLook')} className="pointer-events-none absolute inset-x-2 bottom-2 flex justify-between">
+              {[LOOKS.slice(0, 2), LOOKS.slice(2)].map((pair) => (
+                <span key={pair[0].key} className="flex gap-2">
+                  {pair.map(({ key, sign, move }) => (
+                    <button key={key} aria-label={t(key)} title={t(key)} onClick={() => stage.current?.orbit(move)} className={`pointer-events-auto text-lg ${chip(false)}`}><span aria-hidden="true">{sign}</span></button>
+                  ))}
+                </span>
+              ))}
             </div>
             {loading && <p role="status" className="absolute inset-x-0 bottom-3 text-center text-sm">{t('amBuilding')}</p>}
           </div>
@@ -336,8 +383,8 @@ export default function AvatarMakerPage() {
             </div>
           )}
           <div className="flex gap-2">
-            <button aria-pressed={close} onClick={() => setClose(true)} className={`flex-1 ${chip(close)}`}>{t('amFace')}</button>
-            <button aria-pressed={!close} onClick={() => setClose(false)} className={`flex-1 ${chip(!close)}`}>{t('amWhole')}</button>
+            <button aria-pressed={close} onClick={() => seeFrom(true)} className={`flex-1 ${chip(close)}`}>{t('amFace')}</button>
+            <button aria-pressed={!close} onClick={() => seeFrom(false)} className={`flex-1 ${chip(!close)}`}>{t('amWhole')}</button>
             <button onClick={speak} disabled={!isAuthenticated || voice === 'busy' || state !== 'ready'} className={`flex-1 ${chip(false)} disabled:opacity-50`}>
               {voice === 'busy' ? t('dlgMakingAudio') : t('mouthSpeak')}
             </button>

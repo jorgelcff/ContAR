@@ -7,12 +7,12 @@
 // the name of a node in the file, so it holds wherever the character is shown.
 
 import * as THREE from 'three';
+import { gripOn, turnTo } from './handGrip';
 
 export const AIDS = ['wheelchair', 'cane', 'whitecane'];
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const LOWER = ['Hips', 'LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg', 'LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase'];
-const FINGERS = ['Index', 'Middle', 'Ring', 'Pinky'];
 const smooth = (t) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
 
 /** Which aid a model carries, from the node that holds it. */
@@ -50,8 +50,14 @@ export function gripOf(kind, { shoulder, elbow, wrist }) {
   const arm = shoulder.distanceTo(elbow) + elbow.distanceTo(wrist);
   return kind === 'cane'
     ? V(shoulder.x + 0.2 * arm, shoulder.y - 1.187 * arm, shoulder.z + 0.1 * arm)
-    : V(shoulder.x - 0.02 * arm, shoulder.y - 0.86 * arm, shoulder.z + 0.62 * arm);
+    : V(shoulder.x - 0.02 * arm, shoulder.y - 0.98 * arm, shoulder.z + 0.5 * arm);
 }
+
+/** Which way a white cane goes from the hand: ahead, down, and to the middle. */
+export const caneWay = (grip) => V(-grip.x * 0.9, -grip.y + 0.015, grip.y * 0.95);
+
+// A handle is held across the palm; a white cane, aslant, the thumb along it.
+const HOLDS = { cane: { slant: 0, thumb: 'around' }, whitecane: { slant: 1, thumb: 'along' } };
 
 /** Holds a body to its aid. Made while the model is as it came in its file. */
 export class AidHold {
@@ -70,6 +76,10 @@ export class AidHold {
       this.rest[name] = { local: bone.quaternion.clone(), spot: bone.position.clone(), turn: this.turnOf(bone), at: this.placeOf(bone) };
     }
     this.stand = this.node.position.clone();
+    if (!this.seated) {
+      const hand = Object.fromEntries(Object.entries(this.rest).filter(([n]) => n.startsWith('LeftHand')).map(([n, r]) => [n.slice(8) || 'Hand', r.at]));
+      this.grip = gripOn(hand, HOLDS[this.kind]);
+    }
   }
 
   get seated() { return this.kind === 'wheelchair'; }
@@ -146,27 +156,34 @@ export class AidHold {
       this.node.rotation.y = THREE.MathUtils.clamp(step * 0.8, -0.35, 0.35);
       this.node.position.copy(this.stand).add(grip).sub(grip.clone().applyEuler(this.node.rotation));
     }
+    if (!this.grip) {
+      // No fingers to close: the hand itself goes there.
+      this.reach('Left', grip, V(0.5, 0, -0.85), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -Math.PI / 2)), 1);
+      return;
+    }
+    // The palm comes down on a handle from the outside, and is beside a white cane.
     const hold = this.kind === 'cane'
-      ? new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -Math.PI / 2))
-      : new THREE.Quaternion().setFromUnitVectors(V(0, -1, 0), V(0, -0.72, 0.69)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -Math.PI / 2)));
-    // The palm, not the wrist, is what is on it.
-    const palm = this.rest.LeftHandMiddle1 ? this.rest.LeftHandMiddle1.at.clone().sub(at('LeftHand')) : V(0.08, 0, 0);
-    const wrist = grip.clone().sub(palm.add(V(0, -0.02, 0)).applyQuaternion(hold));
+      ? turnTo(this.grip, V(0, 0, 1), V(-0.77, -0.64, 0))
+      : turnTo(this.grip, caneWay(grip).applyEuler(this.node.rotation), V(-0.9, -0.3, 0));
+    // The bar goes where the hand closes, not where the wrist is.
+    const wrist = grip.clone().sub(this.grip.centre.clone().sub(at('LeftHand')).applyQuaternion(hold));
     this.reach('Left', wrist, V(0.5, 0, -0.85), hold, 1);
     this.closeHand('Left');
   }
 
+  /** Each joint as worked out in utils/handGrip.js, whatever the pose did with the fingers. */
   closeHand(side) {
-    const bend = new THREE.Quaternion();
-    const turn = (name, axis, angle) => {
-      const bone = this.bones[name];
-      if (!bone) return;
-      const { local, turn: rest } = this.rest[name];
-      bend.setFromAxisAngle(axis, angle);
-      bone.quaternion.copy(local).multiply(rest.clone().invert().multiply(bend).multiply(rest));
-    };
-    for (const finger of FINGERS) for (const [k, angle] of [[1, 1.15], [2, 1.35], [3, 0.8]]) turn(`${side}Hand${finger}${k}`, V(0, 0, 1), -angle);
-    turn(`${side}HandThumb1`, V(0, 0, 1), -0.7);
-    turn(`${side}HandThumb2`, V(0, 1, 0), 0.5);
+    const still = new THREE.Quaternion();
+    for (const finger of ['Index', 'Middle', 'Ring', 'Pinky', 'Thumb']) {
+      for (const k of [1, 2, 3]) {
+        const name = `${side}Hand${finger}${k}`;
+        const turn = this.grip.turns[`${finger}${k}`];
+        const bone = this.bones[name];
+        if (!bone || !turn) continue;
+        const above = k > 1 ? this.grip.turns[`${finger}${k - 1}`] : still;
+        const parent = above.clone().multiply(this.rest[bone.parent.name]?.turn || this.turnOf(bone.parent));
+        bone.quaternion.copy(parent.invert().multiply(turn.clone().multiply(this.rest[name].turn)));
+      }
+    }
   }
 }

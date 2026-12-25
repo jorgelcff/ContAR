@@ -4,7 +4,8 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { gripOf } from './bodyAids';
+import { caneWay, gripOf } from './bodyAids';
+import { barFor, handSize } from './handGrip';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const plain = (g) => (g.index ? g.toNonIndexed() : g);
@@ -108,19 +109,27 @@ export function wheelchair(at, { half, back, thigh }) {
 /** A support cane, or the long white one of a blind person, where the left hand holds it. */
 export function cane(kind, at) {
   const grip = gripOf(kind, { shoulder: at.LeftArm, elbow: at.LeftForeArm, wrist: at.LeftHand });
+  const size = at.LeftHandMiddle1 ? handSize(at.LeftHand, at.LeftHandMiddle1) : 0.09;
+  const r = barFor(size);
+  const ball = (p, k = r) => new THREE.SphereGeometry(k, 14, 10).translate(p.x, p.y, p.z);
   if (kind === 'cane') {
     const { x, y, z } = grip;
+    // Straight where the hand is, with rounded ends; the shaft comes out between two fingers.
+    const ends = [V(x, y - 0.12 * size, z - 0.72 * size), V(x, y - 0.1 * size, z + 0.78 * size)];
+    const foot = z + 0.21 * size;
     return group('aid_cane', [
-      ['colour', join([tube([V(x, y, z - 0.055), V(x, y + 0.004, z), V(x, y - 0.002, z + 0.05), V(x, y - 0.03, z + 0.068)], 0.012), tube([V(x, y, z + 0.005), V(x, 0.02, z + 0.005)], 0.0095, false)]), matte(PAINT.wood, 0.5)],
-      ['tip', new THREE.CylinderGeometry(0.012, 0.017, 0.035, 14).translate(x, 0.0175, z + 0.005), matte(PAINT.tyre, 0.9)],
+      ['colour', join([tube([ends[0], V(x, y, z - 0.4 * size), V(x, y, z), V(x, y, z + 0.45 * size), ends[1]], r), ...ends.map((p) => ball(p)), tube([V(x, y - r * 0.4, foot), V(x, 0.02, foot)], r * 0.72, false)]), matte(PAINT.wood, 0.5)],
+      ['tip', new THREE.CylinderGeometry(0.012, 0.017, 0.035, 14).translate(x, 0.0175, foot), matte(PAINT.tyre, 0.9)],
     ]);
   }
-  const way = V(-grip.x * 0.9, -grip.y + 0.015, grip.y * 0.95);
+  const way = caneWay(grip);
   const on = (t) => grip.clone().addScaledVector(way, t);
+  // The grip ends just past the hand: longer, it went through the wrist.
+  const [top, low] = [-0.75 * size / way.length(), 1.7 * size / way.length()];
   return group('aid_whitecane', [
-    ['white', tube([on(0.08), on(0.74)], 0.0075, false), matte(PAINT.white, 0.45)],
+    ['white', tube([on(low), on(0.74)], 0.0075, false), matte(PAINT.white, 0.45)],
     ['red', tube([on(0.74), on(0.97)], 0.0076, false), matte(PAINT.red, 0.5)],
-    ['tip', join([new THREE.SphereGeometry(0.017, 14, 10).translate(...on(0.985)), tube([on(-0.13), on(0.08)], 0.0125, false)]), matte(PAINT.tyre, 0.9)],
+    ['tip', join([ball(on(0.985), 0.017), ball(on(top)), tube([on(top), on(low)], r, false)]), matte(PAINT.tyre, 0.9)],
   ]);
 }
 

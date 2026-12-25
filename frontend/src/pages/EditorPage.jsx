@@ -1031,8 +1031,10 @@ export default function EditorPage() {
         </div>
       </div>
       {/* The bottom bar is fixed over the page; without this room it covered the
-          caption under the narrator. */}
-      <div className={`flex flex-1 overflow-hidden ${isGuest ? '' : ROOM_FOR_NAV}`}>
+          caption under the narrator. A guest's room is under the invitation at
+          the end of the page, and leaves with it while a character is chosen:
+          the drawer then covered 64 px of the stage, feet included. */}
+      <div className={`flex flex-1 overflow-hidden ${isGuest && !stageShared ? '' : ROOM_FOR_NAV}`}>
         <LeftPanel
           onAddCurrentSceneToStory={guard('save', handleAddCurrentSceneToStory)}
           onDuplicateScene={guard('save', handleDuplicateScene)}
@@ -1109,7 +1111,9 @@ export default function EditorPage() {
                   animSpeed={animSpeed}
                   animLoopOnce={animLoopOnce}
                   vrmExpression={vrmExpression}
-                  textDisplayMode={textDisplayMode}
+                  // Not while a character is chosen on a phone: in half a stage
+                  // the words were cut at the top, and they are not what is looked at.
+                  textDisplayMode={stageShared ? 'none' : textDisplayMode}
                   showRigTools
                   onAvatarClips={setAvatarClips}
                   onJawApi={setJawApi}

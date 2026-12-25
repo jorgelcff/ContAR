@@ -19,6 +19,25 @@ test.describe('Trying the editor without an account', () => {
     await expect(box).not.toHaveValue('');
   });
 
+  // The drawer covered the feet, and what the narrator says was cut in half.
+  test('choosing a character on a phone leaves the whole stage in view', async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.goto('/experimentar');
+    const stage = page.locator('[data-tour="scene-canvas"]');
+    await stage.waitFor({ timeout: 20000 });
+    const words = page.getByTestId('narration-bubble');
+    await expect(words).toBeVisible({ timeout: 20000 });
+    const nav = page.locator('nav').last();
+    await nav.getByRole('button', { name: /personagens/i }).click();
+    await expect(words).toHaveCount(0);
+    const drawer = page.getByRole('button', { name: 'Fechar painel' });
+    const gap = async () => { const s = await stage.boundingBox(); return (await drawer.boundingBox()).y - s.y - s.height; };
+    await expect.poll(gap).toBeGreaterThanOrEqual(-6);
+    await drawer.click();
+    await expect(words).toBeVisible();
+  });
+
   test('the words can be changed and played without signing in', async ({ page }) => {
     test.setTimeout(60_000);
     await page.goto('/experimentar');

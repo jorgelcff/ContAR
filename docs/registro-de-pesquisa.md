@@ -85,6 +85,7 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 25/12/2026 | Entram 12 dos 115: oito pessoas com roupa de trabalho e as quatro crianças, em dois grupos com título. Os nomes descrevem a roupa, não a profissão nem a origem | Histórias sociais costumam ter médico, dentista, bombeiro. O mesmo jaleco serve a mais de uma profissão. Ficaram de fora policiais, militares e quem tem o rosto coberto. Oito é pouco para representar bem: entre os adultos escolhidos, três têm pele escura | Projeto; a escolha não foi vista por especialistas |
 | 25/12/2026 | Avatar que vem com os braços em diagonal tem os braços abertos ao carregar, antes de qualquer movimento | Os movimentos contam a partir de braços na horizontal; sem isso os braços iam para trás do corpo. Vale para qualquer avatar enviado, menos VRM | Medido e visto em imagem |
 | 25/12/2026 | Boca do Rocketbox com receita própria, mais fechada nas vogais | Com os pesos usados nos outros avatares, todo "a" parecia um grito | Ajustado à vista |
+| 25/12/2026 | No celular, com a lista de personagens aberta, o balão de fala some e volta ao fechar a lista; para quem usa sem conta, o painel deixa de cobrir os pés do personagem | Em meia tela o balão saía cortado no topo, e ali se olha o personagem, não o texto. O painel cobria 64 pixels do palco | Visto no site em iPhone emulado; medido em três tamanhos de tela |
 
 ### O criador diante das 17 diretrizes de Zhang et al.
 
@@ -269,6 +270,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 25/12/2026 | Mais rostos, cabelos, sinais de pele, barbas, recursos de deficiência e símbolos no criador; conferência com as 17 diretrizes | `bf37618` |
 | 25/12/2026 | Pesquisa de fontes de personagem e texto das licenças no site | `29cd29c` |
 | 25/12/2026 | Doze personagens do Rocketbox e braços de avatares em diagonal | `29cd29c` |
+| 25/12/2026 | Palco inteiro à vista ao escolher personagem no celular | branch `fix/palco-escolhendo-personagem` |
 
 ## Como manter
 

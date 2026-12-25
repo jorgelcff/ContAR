@@ -103,6 +103,9 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   apresentador). Clipes do `public/animations/manifest.json` são baixados **sob
   demanda** por `utils/animationLibrary.js` — só a pose em uso, mais `idle`.
   Nome exato de preset vence palavra-chave (`"disagree"` contém `"agree"`).
+- **Poses por código**: `utils/staticPoses.js` (onde vai cada mão, medido no corpo do personagem; `BEATS` diz como se move, sempre curto e com pausa).
+  Quem as move é `_updateLiving` no `AnimationController`. A emoção no rosto está em `utils/faceMood.js` (qual pose tem qual); rostos só com visemas
+  ganham sobrancelha e sorriso em `utils/syntheticMood.js`. A lista do editor é `utils/poseMenu.js`: pose nova entra lá, nos quatro idiomas (há teste).
 - **Retarget** alinha a orientação dos corpos (`bodyFrame` em `utils/retarget.js`):
   o `run.glb` tem o personagem virado para −Z.
   `idle_calm.glb` (e o clipe próprio dos avatares do Avaturn) foi gravado virado 32° para o lado: `_squareStance` tira o giro médio de clipes de parado.
@@ -198,8 +201,8 @@ Base: `origin/main` em `fe13a5b`. Para o que mudou depois, use `git log`.
 - **Pronto:** player com preferências, sessões com consentimento, grupos e
   mediação, sessão mediada por QR code, histórias interativas (parte 1),
   dois personagens em turnos (parte 2).
-- **Falta medir:** dois personagens em celular real, em `/teste/fps`; meta de
-  pelo menos 30 fps. Se não alcançar, `DIALOGUE_ENABLED=false`.
+- **Falta medir:** dois personagens num Android intermediário, em `/teste/fps`; meta de
+  pelo menos 30 fps (o iPhone 13 fez 60 em 25/12). Se não alcançar, `DIALOGUE_ENABLED=false`.
 - **Só proposta, não implementar sem pedido:** biblioteca própria de avatares
   inclusivos, com licença e crédito.
 - **Não decida sozinho:** pergunta de pesquisa, CEP, controlador dos dados e

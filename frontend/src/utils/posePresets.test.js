@@ -143,8 +143,12 @@ describe('static poses', () => {
     pose(rig, 'present');
     const left = direction(rig.bones, 'LeftArm', 'LeftForeArm');
     const right = direction(rig.bones, 'RightArm', 'RightForeArm');
-    expect(left.z).toBeGreaterThan(0.2);
-    expect(right.z).toBeGreaterThan(0.2);
+    // Elbows near the ribs, forearms reaching ahead and out: shoulder-high, it
+    // was taken for a T-pose.
+    expect(left.y).toBeLessThan(-0.5);
+    expect(right.y).toBeLessThan(-0.5);
+    expect(direction(rig.bones, 'LeftForeArm', 'LeftHand').z).toBeGreaterThan(0.4);
+    expect(direction(rig.bones, 'RightForeArm', 'RightHand').z).toBeGreaterThan(0.4);
     expect(position(rig.bones, 'LeftHand').z).toBeGreaterThan(chestZ);
     expect(position(rig.bones, 'RightHand').z).toBeGreaterThan(chestZ);
   });

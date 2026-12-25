@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { AidHold } from '../utils/bodyAids';
+import { trunkOf } from '../utils/staticPoses';
 import { isSpeakerPreset, resolveSpeakerStyle, SPEAKER_STYLES } from '../utils/speakerStyles';
 import { retargetRotationTracks, bodyFrame, squaredUp } from '../utils/retarget';
 import {
@@ -20,6 +21,23 @@ const FULL_RETARGET_MIN_BONES = 3;
 const CALM_PACE = 0.6;
 const CALM_GESTURE_GAIN = 0.35;
 const CALM_EASE_SECONDS = 1.5;
+const CALM_LIFE = 0.4;
+
+/**
+ * The little that anyone moves while standing still, in degrees at a moment in
+ * seconds: the chest breathes, the weight shifts, the head is never fixed. The
+ * periods share no multiple, so it does not read as a loop. It used to be a
+ * quarter of a degree of chest alone, and measured on the hands over four
+ * seconds that came to nothing.
+ */
+const swing = (t, period, phase = 0) => Math.sin((2 * Math.PI * t) / period + phase);
+const LIFE = {
+  spine: (t) => [0, 1.1 * swing(t, 9.1, 1), 0.8 * swing(t, 7.3)],
+  chest: (t) => [-1.1 * swing(t, 4.6), 0, 0],
+  leftShoulder: (t) => [0, 0, 1.1 * swing(t, 4.6)],
+  rightShoulder: (t) => [0, 0, -1.1 * swing(t, 4.6)],
+  head: (t) => [0.8 * swing(t, 4.6) + 0.7 * swing(t, 6.1, 2), 1.7 * swing(t, 11.3, 0.5) - 1.1 * swing(t, 9.1, 1), 0.9 * swing(t, 8.2, 4)],
+};
 
 const getBoneName = (trackName) => trackName.split('.')[0];
 const getProperty = (trackName) => trackName.split('.')[1];
@@ -75,7 +93,7 @@ export const POSE_CLIP_MAX_SECONDS = 0.2;
 /**
  * Turns a pose that was exported as a two-frame animation into a held pose.
  *
- * sad_pose.glb and sneak_pose.glb are 0.07 seconds long, and their two frames
+ * sad_pose.glb (since replaced) and sneak_pose.glb are 0.07 seconds long, and their two frames
  * sit 40° and 54° apart at the arm. The mixer loops every clip, so the
  * character snapped between the two about fourteen times a second — which read
  * as "moving much too fast" rather than as a pose. Holding the last frame is
@@ -170,8 +188,9 @@ export class AnimationController {
 
     // ── Breathing ────────────────────────────────────────────
     this._breathTimer = 0;
-    this._chestBone = undefined;
-    this._shoulderBones = undefined; // { left, right }
+    this._chestBase = null;
+    this._living = null;
+    this._lifeBones = null;
 
     // ── Speaker gestures ─────────────────────────────────────
     this._proceduralMode = 'default';
@@ -704,6 +723,8 @@ export class AnimationController {
 
   stopAll() {
     this._mixer.stopAllAction();
+    this._living = null;
+    this._chestBase = null;
     this._currentAction = null;
     // Restore hips bind-pose Y so static poses display correctly after animation stops.
     if (typeof this._hipsRestY === 'number') {
@@ -828,6 +849,7 @@ export class AnimationController {
     this._groundClamp();
     this._updateCircularMotion(paced);
     this._updateBlink(delta);
+    this._updateLiving(paced);
     this._updateBreathing(delta);
     this._updateSpeakerGestures(paced);
     // Last, so no layer above moves a hand off its cane or a leg off its chair.
@@ -1044,53 +1066,76 @@ export class AnimationController {
 
   // ── Breathing ─────────────────────────────────────────────────────────────
 
-  _updateBreathing(delta) {
-    // Only apply breathing when no clip animation is driving the skeleton.
-    // During walk/run/dance/idle clips the mixer already animates the chest;
-    // applying our own rotation on top fights the clip and looks wrong.
-    if (this._currentAction !== null) return;
-
-    if (this._chestBone === undefined) {
-      const mapped = this._boneMapper?.get('chest') ?? this._boneMapper?.get('spine') ?? null;
-      if (mapped) {
-        this._chestBone = mapped;
-        if (!mapped.userData.__breathBaseQuat) {
-          mapped.userData.__breathBaseQuat = mapped.quaternion.clone();
-        }
-      } else {
-        let chest = null;
-        this._model.traverse((node) => {
-          if (!chest && node.isBone && /spine(?:0?[12])?|chest/i.test(String(node.name ?? ''))) {
-            chest = node;
-            chest.userData.__breathBaseQuat = chest.quaternion.clone();
-          }
-        });
-        this._chestBone = chest ?? null;
-      }
+  /**
+   * What a pose made in code needs to be more than a photograph: the two ends
+   * of its movement and how it goes between them (utils/staticPoses.js).
+   */
+  setLiving({ from, to, beat }) {
+    const moving = [...from].filter(([bone, a]) => Math.abs(a.dot(to.get(bone))) < 0.9999999);
+    const bones = new Map(moving.map(([bone, a]) => [bone, { a, b: to.get(bone) }]));
+    // Read before any breath is added, so a pose never inherits the last one's
+    // chest: it did, and a bow after another pose came out upright.
+    for (const { bone } of this._alive()) {
+      if (!bones.has(bone)) bones.set(bone, { a: bone.quaternion.clone(), b: null });
     }
+    this._living = { bones: [...bones].map(([bone, ends]) => ({ bone, ...ends })), beat, time: 0 };
+  }
 
-    if (!this._chestBone) return;
-
-    // Ensure base is captured (once per static-pose entry)
-    if (!this._chestBone.userData.__breathBaseQuat) {
-      this._chestBone.userData.__breathBaseQuat = this._chestBone.quaternion.clone();
+  /** The bones LIFE moves, on this skeleton: see trunkOf. */
+  _alive() {
+    if (!this._lifeBones) {
+      const trunk = trunkOf(this._boneMapper);
+      this._lifeBones = Object.entries(LIFE)
+        .map(([name, move]) => ({ bone: name === 'spine' ? trunk : this._boneMapper?.get(name), move }))
+        .filter(({ bone, move }) => bone?.parent && (move === LIFE.spine || bone !== trunk));
     }
+    return this._lifeBones;
+  }
 
+  _updateLiving(delta) {
+    const live = this._living;
+    if (!live) return;
+    live.time += delta * this._timeScale;
     this._breathTimer += delta;
+    const { beat } = live;
+    let share = 0;
+    if (beat) {
+      const over = this._loopOnce && live.time >= beat.period;
+      share = this._calm || over ? beat.rest : THREE.MathUtils.clamp(beat.at(live.time % beat.period), 0, 1);
+      if (live.share !== undefined) {
+        // From wherever it was: calm mode turned on halfway through a wave.
+        share = live.share + (share - live.share) * (1 - Math.exp(-delta / 0.05));
+      }
+      live.share = share;
+    }
+    for (const { bone, a, b } of live.bones) {
+      bone.quaternion.copy(a);
+      if (b) bone.quaternion.slerp(b, share);
+    }
+
     const t = this._breathTimer;
+    const amount = this._calm ? CALM_LIFE : 1;
+    const model = this._model.getWorldQuaternion(new THREE.Quaternion());
+    const parent = new THREE.Quaternion();
+    const turn = new THREE.Quaternion();
+    for (const { bone, move } of this._alive()) {
+      const [x, y, z] = move(t).map((deg) => THREE.MathUtils.degToRad(deg * amount));
+      turn.setFromEuler(new THREE.Euler(x, y, z)).premultiply(model).multiply(model.clone().invert());
+      bone.parent.getWorldQuaternion(parent);
+      bone.quaternion.premultiply(parent.clone().invert().multiply(turn).multiply(parent));
+    }
+  }
 
-    // Asymmetric breath: two incommensurable frequencies (φ = golden ratio)
-    const breathCycle = 0.22 * Math.PI; // ~12 breaths/min
-    const breathRaw = Math.sin(t * breathCycle) * 0.7 + Math.sin(t * breathCycle * 1.618) * 0.3;
-    const breathVal = Math.pow((breathRaw + 1) / 2, 1.6); // asymmetric ease
-
-    // SET relative to captured rest — never accumulates
-    const offset = new THREE.Quaternion().setFromEuler(
-      new THREE.Euler((breathVal - 0.5) * 0.018, 0, 0)
-    );
-    this._chestBone.quaternion
-      .copy(this._chestBone.userData.__breathBaseQuat)
-      .multiply(offset);
+  _updateBreathing(delta) {
+    // Clips already move the chest, and a pose made in code breathes in
+    // _updateLiving: this is for the presenter, whose gestures leave it alone.
+    if (this._currentAction !== null || this._living) return;
+    const chest = this._boneMapper?.get('chest');
+    if (!chest || chest === this._boneMapper?.get('spine')) return;
+    if (!this._chestBase) this._chestBase = chest.quaternion.clone();
+    this._breathTimer += delta;
+    const breath = Math.sin(this._breathTimer * 0.44 * Math.PI) * 0.009;
+    chest.quaternion.copy(this._chestBase).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(breath, 0, 0)));
   }
 
   // ── Speaker gestures ──────────────────────────────────────────────────────

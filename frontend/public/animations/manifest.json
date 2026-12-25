@@ -1,6 +1,6 @@
 {
   "_comment": "Drop Mixamo GLB files (Without Skin, 30fps, No Reduction) in this folder and list them here.",
-  "_presets": "idle | walk | walk_circle | slow_run | run | dance | dance_samba | speaker | agree | disagree | sad | sneak — tags must include at least one of these keywords",
+  "_presets": "idle | walk | walk_circle | slow_run | run | dance | dance_samba | speaker | agree | disagree | sneak — tags must include at least one of these keywords",
   "animations": [
     {
       "name": "idle",
@@ -89,14 +89,6 @@
         "disagree",
         "headshake",
         "no"
-      ]
-    },
-    {
-      "name": "sad",
-      "file": "sad_pose.glb",
-      "preset": "sad",
-      "tags": [
-        "sad"
       ]
     },
     {

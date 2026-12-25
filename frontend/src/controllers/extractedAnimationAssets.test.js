@@ -15,7 +15,6 @@ const EXTRACTED_CLIPS = [
   { file: 'run.glb', clipName: 'Run' },
   { file: 'agree.glb', clipName: 'agree' },
   { file: 'head_shake.glb', clipName: 'headShake' },
-  { file: 'sad_pose.glb', clipName: 'sad_pose' },
   { file: 'sneak_pose.glb', clipName: 'sneak_pose' },
   { file: 'dance_samba.glb', clipName: 'SambaDance' },
 ];

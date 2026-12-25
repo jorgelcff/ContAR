@@ -10,6 +10,7 @@ import { clothSpots, layPrint } from './prints';
 
 /** Puts together the measured body (utils/human.js), in 3D. */
 
+const HAIR = '#2a1d16';
 const FROM = `${import.meta.env?.BASE_URL || '/'}characters/human/`;
 const files = new Map();
 /** Each file once: moving a slider builds the body again, from what is already here. */
@@ -100,7 +101,6 @@ function facing(points, index, same) {
   return out;
 }
 
-const HAIR = '#2a1d16';
 const cloth = (image, { repeat = false, color = '#ffffff', ...rest } = {}) => {
   const map = new THREE.Texture(image);
   map.colorSpace = THREE.SRGBColorSpace;
@@ -320,6 +320,9 @@ function layHair(model, hair, image) {
   const place = hair.get('place');
   const lift = hair.get('lift');
   const out = new Float32Array(place.length);
+  // Between two points of this coarse hair the skin bulges out, and at the
+  // temples it came through in steps.
+  const clear = hair.more.painted ? 0.0036 : 0.0013;
   const [p, d, near] = [0, 0, 0].map(() => new THREE.Vector3());
   // How much wider or longer than the other head this one is, over its hair.
   const reach = (x, y, z) => surface.around(new THREE.Vector3(x, y, z).normalize());
@@ -329,12 +332,12 @@ function layHair(model, hair, image) {
     d.copy(p).normalize();
     p.multiply(scale);
     const skin = surface.around(d);
-    near.copy(d).multiplyScalar(skin + Math.max(0.0014, lift[i] * size));
+    near.copy(d).multiplyScalar(skin + Math.max(clear, lift[i] * size));
     // Down the neck there is no head to keep to.
     const t = Math.min(1, Math.max(0, (lift[i] - 0.012) / 0.03, (-0.085 - place[i * 3 + 1]) / 0.03));
     near.lerp(p, t * t * (3 - 2 * t));
     // Never under the skin, however it was carried.
-    if (near.y > -0.09 * size && near.length() < 0.16) { d.copy(near).normalize(); near.setLength(Math.max(near.length(), surface.around(d) + 0.0012)); }
+    if (near.y > -0.09 * size && near.length() < 0.16) { d.copy(near).normalize(); near.setLength(Math.max(near.length(), surface.around(d) + clear)); }
     near.add(centre).toArray(out, i * 3);
   }
   const geometry = new THREE.BufferGeometry();
@@ -348,6 +351,9 @@ function layHair(model, hair, image) {
     for (let i = 0; i < face.length / 2; i += 1) if (isEar(face[i * 2], face[i * 2 + 1])) ears.push(i * 3);
     const over = new Uint8Array(lift.length);
     for (let i = 0; i < over.length; i += 1) over[i] = Number(ears.some((e) => (points[e] - out[i * 3]) ** 2 + (points[e + 1] - out[i * 3 + 1]) ** 2 + (points[e + 2] - out[i * 3 + 2]) ** 2 < 0.0032 ** 2));
+    // Nor sideburns, which came loose from the hair and lay on the cheek.
+    const [top, ahead] = [Math.max(...ears.map((e) => points[e + 1])) - 0.006, Math.max(...ears.map((e) => points[e + 2])) - 0.026];
+    for (let i = 0; i < over.length; i += 1) if (out[i * 3 + 1] < top && out[i * 3 + 2] > ahead) over[i] = 1;
     kept = [];
     for (let f = 0; f < locks.length; f += 3) if (!over[locks[f]] && !over[locks[f + 1]] && !over[locks[f + 2]]) kept.push(locks[f], locks[f + 1], locks[f + 2]);
   }
@@ -383,13 +389,14 @@ function skull(points, of, from) {
   return top * 0.125;
 }
 
+const smooth = (t) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x); };
+
 /** Lays a print on the top, in a picture of its own: the cloth's is shared by everyone who wears it. */
 function printer(dyed, list) {
   const at = Object.fromEntries(list.map((b) => [b.name, b.to]));
-  const [arm, chest] = [at.LeftArm, at.Spine2];
+  const [arm, elbow] = [at.LeftArm, at.LeftForeArm];
   const span = arm.x * 0.52;
   const high = arm.y - 0.7 * arm.x;
-  const round = 0.15;
   const tops = dyed.filter((d) => d.dye === 'top').map((d) => ({ ...d, plain: d.material.map, spots: null }));
   return ({ print, printColor, ...look }) => {
     for (const top of tops) {
@@ -398,13 +405,45 @@ function printer(dyed, list) {
       // A woven cloth repeats: there is nowhere on it for one drawing.
       if (top.tiled) continue;
       const points = cloudOf(top.mesh);
+      // Around the body as it is, wider than deep: about the bone of the chest,
+      // which is near the back, a dot there came out a third as wide as in front.
+      const trunk = { x: 0.01, front: -1, back: 1 };
+      for (let i = 0; i < points.length; i += 3) {
+        if (Math.abs(points[i]) > arm.x * 0.8 || points[i + 1] > arm.y - 0.1) continue;
+        trunk.x = Math.max(trunk.x, Math.abs(points[i]));
+        trunk.front = Math.max(trunk.front, points[i + 2]);
+        trunk.back = Math.min(trunk.back, points[i + 2]);
+      }
+      const [middle, deep] = [(trunk.front + trunk.back) / 2, Math.max(0.01, (trunk.front - trunk.back) / 2)];
+      const round = (trunk.x + deep) / 2;
       top.spots ||= clothSpots({
         index: geometry.index.array, uv: geometry.attributes.uv.array, around: Math.PI * 2 * round, takes: () => true,
-        sleeve: (a, b, c) => Math.abs(points[a * 3] + points[b * 3] + points[c * 3]) / 3 > arm.x * 1.04,
+        // The sleeve, or which half of the body: they meet on the shoulder, at its seam.
+        sleeve: (a, b, c) => {
+          const mid = (k) => (points[a * 3 + k] + points[b * 3 + k] + points[c * 3 + k]) / 3;
+          // Wide hips stand out past the shoulder too, but far below the arm.
+          const out = Math.abs(mid(0));
+          if (out > arm.x * 1.04 && mid(1) > arm.y - 1.2 * out) return 1;
+          return mid(1) > arm.y - 0.04 && mid(2) < arm.z ? 2 : 0;
+        },
         spot: (i, sleeve) => {
           const [x, y, z] = [points[i * 3], points[i * 3 + 1], points[i * 3 + 2]];
-          const on = sleeve ? [Math.atan2(y - arm.y, z - arm.z) * 0.06, Math.abs(x)] : [Math.atan2(x, z - chest.z) * round, y];
-          return [...on, x / span, (y - high) / span, !sleeve && z > chest.z ? 1 : 0];
+          const front = !sleeve && z > middle ? 1 : 0;
+          if (sleeve === 1) {
+            // Around the arm where it is, the way around starting again underneath.
+            const along = (Math.abs(x) - arm.x) / (elbow.x - arm.x);
+            const [cy, cz] = [arm.y + (elbow.y - arm.y) * along, arm.z + (elbow.z - arm.z) * along];
+            return [Math.atan2(z - cz, y - cy) * 0.06, Math.abs(x), 0, 0, 0];
+          }
+          // On top of the shoulders height stops growing, and a stripe measured
+          // by it spread into one wide smear: there the cloth is measured along
+          // the way it runs, from the chest (or the back) up to the seam.
+          const flat = smooth((y - arm.y + 0.05) / 0.07);
+          const back = sleeve === 2 || (!front && z < arm.z);
+          const turn = Math.atan2(x / trunk.x, (z - middle) / deep) * round;
+          const u = back ? (x < 0 ? -1 : 1) * Math.PI * round - x : x;
+          const run = Math.max(0, back ? z - arm.z + 0.08 : arm.z + 0.08 - z);
+          return [turn + (u - turn) * flat, y + run * flat, x / span, (y - high) / span, front];
         },
       }, SIZE);
       const { canvas, ctx } = canvasOf(top.image);

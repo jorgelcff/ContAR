@@ -13,7 +13,6 @@ const MANIFEST = [
   { file: 'talking.glb', preset: 'speaker', tags: ['speaker', 'talk', 'talking'] },
   { file: 'agree.glb', preset: 'agree', tags: ['agree', 'nod', 'yes'] },
   { file: 'head_shake.glb', preset: 'disagree', tags: ['disagree', 'headshake', 'no'] },
-  { file: 'sad_pose.glb', preset: 'sad', tags: ['sad'] },
   { file: 'sneak_pose.glb', preset: 'sneak', tags: ['sneak', 'tiptoe'] },
 ];
 const files = (presets, manifest = MANIFEST) => entriesForPresets(manifest, presets).map((e) => e.file).sort();

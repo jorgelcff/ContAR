@@ -11,17 +11,8 @@ import { keepCharacter, uploadModel } from '../../api/sceneApi';
 import { canonicalModelUrl } from '../../utils/modelUrl';
 import { modelSource } from '../../utils/modelSource';
 import { fileTitle, MAX_MODEL_MB, MAX_PICKED_MB, optimizeModel } from '../../utils/optimizeModel';
+import { TALKING_GROUPS } from '../../utils/poseMenu';
 import { placementPreset, PLACEMENTS, presetFor } from '../../utils/dialoguePlacement';
-
-// The poses that read as part of a conversation; the full list stays with the
-// first character.
-const SECOND_POSES = [
-  ['idle', 'poseIdle'], ['speaker', 'poseSpeaker'], ['speaker_calm', 'poseSpeakerCalm'],
-  ['speaker_excited', 'poseSpeakerExcited'], ['agree', 'poseAgree'], ['disagree', 'poseDisagree'],
-  ['wave', 'poseWave'], ['think', 'poseThink'], ['point', 'posePoint'], ['shrug', 'poseShrug'],
-  ['hands_on_hips', 'poseHandsOnHips'], ['arms_crossed', 'poseArmsCrossed'], ['sad', 'poseSad'],
-  ['celebrate', 'poseCelebrate'], ['present', 'posePresent'], ['bow', 'poseBow'],
-];
 
 /**
  * The second character of a dialogue: who it is, its pose and where it stands.
@@ -159,7 +150,11 @@ export default function SecondCharacterPanel({ view, onView, onRemoved, onWriteL
             <label className="flex flex-col gap-2">
               <span className={HEADING}>{t('dlgPose')}</span>
               <select value={second.posePreset} onChange={(e) => setSecond({ posePreset: e.target.value })} className={FIELD}>
-                {SECOND_POSES.map(([value, key]) => <option key={value} value={value}>{t(key)}</option>)}
+                {TALKING_GROUPS.map(({ label, poses }) => (
+                  <optgroup key={label} label={t(label)}>
+                    {poses.map(([id, key]) => <option key={id} value={id}>{t(key)}</option>)}
+                  </optgroup>
+                ))}
               </select>
             </label>
 

@@ -23,7 +23,7 @@ What comes out (public/characters/human) is read by src/utils/humanPack.js:
 """
 import gzip, io, json, os, struct, sys
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage as nd
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
@@ -199,7 +199,12 @@ core.add('body.place', MID[mh], .0001)
 # all of the gum as it comes, so it goes a fifth of the way.
 SHAPES = {'eye-left-closure': ['eyeBlinkLeft'], 'eye-right-closure': ['eyeBlinkRight'], 'mouth-open': ['jawOpen'], 'mouth-corner-puller': ['mouthSmileLeft', 'mouthSmileRight'],
           'mouth-depression-retraction': ['mouthLowerDownLeft', 'mouthLowerDownRight'], 'mouth-elevation': ['mouthUpperUpLeft', 'mouthUpperUpRight'], 'mouth-compression': ['mouthPressLeft', 'mouthPressRight'],
-          'mouth-pursing': ['mouthPucker'], 'mouth-protusion': ['mouthFunnel'], 'mouth-retraction': ['mouthStretchLeft', 'mouthStretchRight'], 'mouth-parling': ['mouthRollLower', 'mouthRollUpper']}
+          'mouth-pursing': ['mouthPucker'], 'mouth-protusion': ['mouthFunnel'], 'mouth-retraction': ['mouthStretchLeft', 'mouthStretchRight'], 'mouth-parling': ['mouthRollLower', 'mouthRollUpper'],
+          # And those of a feeling (src/utils/faceMood.js). One side each, as they come.
+          'mouth-depression': ['mouthFrownLeft', 'mouthFrownRight'],
+          **{f'{unit.format(side)}': [name + side.capitalize()] for side in ('left', 'right') for unit, name in (
+              ('eyebrows-{}-down', 'browDown'), ('eyebrows-{}-inner-up', 'browInnerUp'), ('eyebrows-{}-extern-up', 'browOuterUp'),
+              ('eye-{}-opened-up', 'eyeWide'), ('eye-{}-slit', 'eyeSquint'), ('nose-{}-elevation', 'noseSneer'))}}
 LESS = {'mouth-depression-retraction': .2, 'mouth-elevation': .55, 'mouth-retraction': .55, 'mouth-parling': .5}
 for unit in SHAPES:
     d = np.mean([target(f'expression/units/{o}/{unit}') for o in ORIGINS], 0) * .1 * LESS.get(unit, 1)
@@ -307,7 +312,7 @@ for wid, (proxy, pieces, cut) in WORN.items():
         else: lo, hi = np.clip(u.min(0) - .006, 0, 1), np.clip(u.max(0) + .006, 0, 1)
         p.table[name + '.uv']['from'] = lo.round(5).tolist(); p.table[name + '.uv']['size'] = (hi - lo).round(5).tolist()
         size = lum.shape[0]; x0, y0, x1, y1 = [int(round(z * size)) for z in (*lo, *hi)]
-        used = Image.new('L', (size, size)); from PIL import ImageDraw
+        used = Image.new('L', (size, size))
         draw = ImageDraw.Draw(used); T2 = t[take[t].all(1)]
         for f in T2: draw.polygon([tuple(A['TEXCOORD_0'][i].astype(float) * size) for i in f], fill=255)
         used = np.asarray(used) > 0
@@ -369,11 +374,20 @@ for f in sorted(x for x in os.listdir(sys.argv[5]) if x.endswith('.json')):
     lo, hi = np.clip(u.min(0) - .004, 0, 1), np.clip(u.max(0) + .004, 0, 1)
     p = Pack(); p.add('place', np.array(hair_['places']).reshape(-1, 3), .00002); p.add('lift', np.array(hair_['lift']), .00002); p.add('uv', (u - lo) / (hi - lo), 1 / 30000); p.add('index', hair_['index'])
     p.more = dict(painted=hair_['painted']); p.save('hair-' + hid)
-    solid = alpha > 100
-    if hair_['painted']: lum = lum[tuple(nd.distance_transform_edt(~solid, return_distances=False, return_indices=True))]
+    solid = drawn = alpha > 100
+    if hair_['painted']:
+        # Its edge came out in steps, with slivers before the ear that were patches on another cheek: rounded off,
+        # but not along the seams of the picture, where hair goes on past the edge.
+        cover = Image.new('1', solid.shape[::-1]); draw = ImageDraw.Draw(cover)
+        for t in np.array(hair_['index']).reshape(-1, 3): draw.polygon([tuple(q) for q in u[t] * 1024], fill=1)
+        near = nd.distance_transform_edt(~np.asarray(cover), return_distances=False, return_indices=True)
+        wide = np.pad(solid[tuple(near)], 40, mode='edge'); R = 13
+        grow = lambda m: nd.distance_transform_edt(~m) <= R
+        solid = (~grow(~grow(grow(~grow(~wide)))))[40:-40, 40:-40]
+    if hair_['painted']: lum = lum[tuple(nd.distance_transform_edt(~drawn, return_distances=False, return_indices=True))]
     # Painted nearly black with bright streaks: at full strength, fair hair came out striped.
-    lum = np.clip(190 * (np.maximum(lum, 4) / lum[solid].mean()) ** .6, 30, 255)
-    a = nd.gaussian_filter(solid.astype('f4'), 6) * 255 if hair_['painted'] else alpha
+    lum = np.clip(190 * (np.maximum(lum, 4) / lum[drawn].mean()) ** .6, 30, 255)
+    a = nd.gaussian_filter(solid.astype('f4'), 5) * 255 if hair_['painted'] else alpha
     x0, y0, x1, y1 = [int(round(z * 1024)) for z in (*lo, *hi)]
     webp(Image.fromarray(np.dstack([lum] * 3 + [a]).astype('u1')[y0:y1, x0:x1]).resize((512, 512), Image.LANCZOS), 'hair-' + hid, 80)
 print('total', sum(os.path.getsize(OUT + f) for f in os.listdir(OUT)) // 1024, 'KB')

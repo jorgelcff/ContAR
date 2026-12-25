@@ -5,6 +5,8 @@ import { applyPosePreset, pickAnimationClip } from '../../utils/posePresets';
 import { loadClipsForPresets, presetMapFrom } from '../../utils/animationLibrary';
 import { injectSyntheticJaw } from '../../utils/syntheticJaw';
 import { MouthShapes } from '../../utils/mouthShapes';
+import { FaceMood, MOOD_OF } from '../../utils/faceMood';
+import { injectMood } from '../../utils/syntheticMood';
 import { headTurnToward } from '../../utils/dialogue';
 import { openArms } from '../../utils/openArms';
 import * as THREE from 'three';
@@ -57,7 +59,10 @@ export class AvatarActor {
 
     // The mouth first, so a synthetic jaw is skinned against the rest pose,
     // before any clip has moved the head.
+    injectMood(model, this.boneMapper);
     this.lipSync = new LipSyncController(model);
+    this.mood = new FaceMood(this.lipSync._morphTargets);
+    this.talking = false;
     this.syntheticJaw = null;
     this.shapes = null;
     this.saysSounds = false;
@@ -121,6 +126,7 @@ export class AvatarActor {
 
   apply(preset) {
     this.preset = preset || 'idle';
+    this.mood.set(MOOD_OF[this.preset.toLowerCase()]);
     applyPosePreset(this.model, this.controller, this.idleClip, this.avatarClips, this.preset, this.boneMapper, this.externalClips);
   }
 
@@ -169,6 +175,13 @@ export class AvatarActor {
    */
   say({ sound, level }, delta) {
     if (!this.lipSync?.hasMouth) return;
+    this.talking = sound === null ? level > 0.02 : sound !== 'X';
+    this.mood.lift();
+    this._speak(sound, level, delta);
+    this.mood.lay();
+  }
+
+  _speak(sound, level, delta) {
     const bySound = sound !== null;
     if (bySound !== this.saysSounds) {
       this.saysSounds = bySound;
@@ -190,6 +203,7 @@ export class AvatarActor {
       this.headSaved = null;
     }
     this.controller?.update(delta);
+    this.mood.update(delta, this.talking);
     if (head) this._turnHead(head, delta);
   }
 
@@ -215,6 +229,7 @@ export class AvatarActor {
     this.disposed = true;
     this.controller?.dispose?.();
     this.controller = null;
+    this.mood.lift();
     this.lipSync?.dispose?.();
     if (this.model?.userData?.__avatarActor === this) delete this.model.userData.__avatarActor;
   }

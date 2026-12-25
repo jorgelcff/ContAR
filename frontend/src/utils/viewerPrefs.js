@@ -62,7 +62,7 @@ export function captionMode(captions, authored) {
 }
 
 // Exported as animations, but each is a single held pose (see holdPoseClip).
-const STILL_CLIPS = ['sad', 'sneak'];
+const STILL_CLIPS = ['sneak'];
 
 /**
  * The quietest version of a pose. A presenter still presents, with barely any

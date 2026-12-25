@@ -25,7 +25,7 @@ describe('captionMode', () => {
 
 describe('calmPreset', () => {
   it('leaves nothing that travels, dances or gestures widely', () => {
-    for (const preset of ANIMATED_PRESETS.filter((p) => p !== 'sad' && p !== 'sneak')) {
+    for (const preset of ANIMATED_PRESETS.filter((p) => p !== 'sneak')) {
       expect(calmPreset(preset)).toBe('idle');
     }
     expect(calmPreset('clip:3')).toBe('idle');

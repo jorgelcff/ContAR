@@ -35,7 +35,7 @@ const LOOKS = [
   { key: 'amFarther', sign: '−', move: { zoom: 1.25 } },
   { key: 'amNearer', sign: '+', move: { zoom: 0.8 } },
 ];
-const POSES = { idle: 'amPoseStill', wave: 'amPoseWave', point: 'amPosePoint', walk: 'amPoseWalk' };
+const POSES = { idle: 'amPoseStill', wave: 'amPoseWave', walk: 'amPoseWalk', happy: 'poseHappy', sad: 'poseSad', surprised: 'poseSurprised', angry: 'poseAngry', listen: 'poseListen' };
 const AGE_KEYS = { child: 'amAgeChild', teen: 'amAgeTeen', adult: 'amAgeAdult', elder: 'amAgeElder' };
 const OUTLINE_KEYS = { curved: 'amOutlineCurved', straight: 'amOutlineStraight' };
 const partOf = (id, labelKey) => ({ id, labelKey, picture: `/characters/parts/${labelKey.slice(2).toLowerCase()}.webp` });

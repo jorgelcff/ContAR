@@ -90,6 +90,11 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 25/12/2026 | No corpo novo, idade em anos (5 a 85) com a estatura mediana de cada idade, e silhueta contínua em vez de duas | Uma criança deixa de ser um adulto reduzido, e não é preciso escolher entre dois corpos. São decisões de projeto, a validar com especialistas |
 | 25/12/2026 | Os doze rostos novos aparecem por número e no mesmo tom de pele. As divisões por origem que existem nos dados do MakeHuman não são mostradas nem ligadas a um tom | O mesmo motivo do criador atual: não amarrar traço, pele e cabelo num estereótipo |
 | 25/12/2026 | O tronco da textura de pele é apagado em todos os corpos, e o personagem está sempre vestido | As texturas de origem trazem desenho do corpo, e há crianças entre os personagens |
+| 25/12/2026 | Refazer as poses feitas por código a partir do corpo de cada personagem (peito, queixo, comprimento do braço), com mãos que abrem e fecham | Os ângulos fixos falhavam: braços cruzados não cruzavam, a continência não chegava à testa, o punho não fechava. Vale também para histórias já publicadas | Comparação em imagem de 20 poses em 7 personagens |
+| 25/12/2026 | Toda pose tem respiração e um leve balanço; acenar, bater palmas e outras têm um movimento curto seguido de pausa. No modo calmo fica só a respiração, menor | 14 poses ficavam imóveis, e "Aceno" não acenava. Movimento curto com pausa, e nunca contínuo, para não cansar nem assustar | Decisão de projeto, a validar com especialistas |
+| 25/12/2026 | Poses de emoção e de conversa: alegria, tristeza, surpresa, raiva, preocupação, escutar, polegar para cima e bater palmas, com expressão no rosto | A proposta pede situações sociais, e havia uma só emoção, sem rosto. As expressões são desenho do projeto: **não foram validadas** e não se afirma que alguém as reconheça | Decisão de projeto. A escolha de quais emoções importam é de especialistas |
+| 25/12/2026 | Falando, a boca da expressão cede: o sorriso cai a menos da metade e a boca aberta da surpresa some | Com o sorriso inteiro, os lábios não se encontravam em P, B e M | Teste automático e imagem |
+| 25/12/2026 | No editor, as poses são agrupadas pelo que dizem (conversa, emoções, apresentação, movimento), e não por "animadas" e "estáticas" | Todas se movem agora, e os dois nomes, só em português, não ajudavam a achar um cumprimento | Projeto; falta observar quem usa |
 
 ### O criador diante das 17 diretrizes de Zhang et al.
 
@@ -102,7 +107,7 @@ Conferência feita pelos próprios autores do sistema, em 25/12/2026, a partir d
 | 1.3 Avatares humanos por padrão | Atende | |
 | 1.4 Avatares não humanos | Não atende | Escolha de projeto: o narrador precisa de rosto e boca humanos |
 | 2.1 Comportamentos da deficiência, sob controle da pessoa | Não atende | Risco de caricatura; não fazer sem ouvir quem vive isso |
-| 2.2 Expressões do rosto | Não atende | O criador não oferece expressões |
+| 2.2 Expressões do rosto | Em parte | Oito expressões acompanham as poses, em qualquer personagem com formas de rosto. Ainda não se escolhe a expressão separada da pose |
 | 2.3 Mesma capacidade para todos | Atende | Todos falam e fazem as mesmas poses |
 | 3.1 Variedade de tecnologia assistiva | Atende | Mobilidade, prótese, visão, audição e saúde, duas ou mais em cada. Não há cão-guia, andador, muleta nem cadeira motorizada |
 | 3.2 Personalizar a tecnologia | Em parte | Só a cor da cadeira e da bengala de apoio |
@@ -229,6 +234,12 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - Defeitos conhecidos do corpo novo: borda do cabelo curto recortada na testa e junto à orelha, listras e bolinhas esticadas no ombro, roupa mais lisa. O vestido do MakeHuman rasgava em corpo largo e foi trocado por camiseta com a saia do ContAR.
 - Não testado no corpo novo: celular real, RA, voz real, leitor de tela, e opinião de especialistas ou de pessoas dos grupos representados.
 - Limites do teste das duas fontes: semelhança e qualidade foram julgadas a olho, por imagem parada; nada foi visto em celular, em RA ou com voz real, nem por especialistas.
+- 25/12/2026, poses e expressões, branch `feat/makehuman-acabamento`, computador sem GPU com Chromium, imagem parada e deslocamento em 4 s. Sete personagens: padrão, um da VALID, os dois corpos do criador (um deles criança) e dois do Rocketbox (um deles criança). **Antes:** as 29 poses eram reconhecíveis em todos e ninguém ficava em T, mas 14 não tinham nenhum deslocamento do corpo. **Depois:** todas as feitas por código se movem, os pés não saem do lugar (menos na reverência, em até 1,5% da altura) e a bengala continua na mão.
+- Mesmo teste, fala: os oito sons em cada um dos sete. A boca fecha em P, B e M e abre em A e O em todos; o "U" é pouco arredondado nos do Rocketbox. No corpo novo, som por som, e **não com voz real**.
+- Mesmo teste, personagem do corpo novo salvo, comprimido e reaberto com as expressões: 3,25 e 3,30 MB (duas pessoas). A primeira pose levou 10 a 14 ms e cada quadro da animação 0,03 a 0,04 ms, sem contar o desenho.
+- Defeito achado no caminho: a respiração guardava a postura da primeira pose, e uma reverência depois de outra pose saía com o peito reto. Corrigido, com teste.
+- Estampas do corpo novo medidas ao longo do tecido no ombro e em volta do tronco como ele é: listras e bolinhas deixaram de esticar. Cabelo curto: a nuca ficou reta e sumiram as manchas junto à orelha; **a borda na têmpora ainda sai em degraus**.
+- Não testado: as poses e expressões em celular real e em RA, se as pessoas reconhecem cada emoção, e a mão atravessando a saia longa ao andar e dançar, que continua. O avatar antigo (`default_model.glb`) não tem formas de rosto: nele só o corpo mostra a emoção.
 
 ## Em aberto
 
@@ -252,6 +263,9 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - [ ] Em RA, um personagem criança sozinho aparece do mesmo tamanho que um adulto; com dois, a diferença se mantém
 - [ ] Personagens do Rocketbox: ver em celular real, em RA e com voz real; validar com especialistas quais profissões faltam. O capacete de bombeiro e alguns uniformes são de fora do Brasil
 - [ ] Decidir qual corpo fica no criador, o atual (VALID) ou o do MakeHuman, e retirar o outro
+- [ ] Validar com especialistas quais emoções oferecer e se as expressões e os gestos são reconhecidos, inclusive por pessoas autistas
+- [ ] Escolher a expressão do rosto separada da pose
+- [ ] Mão que atravessa a saia longa ao andar e dançar; borda do cabelo curto na têmpora no corpo novo
 
 ## Histórico de entregas
 
@@ -285,7 +299,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 25/12/2026 | Doze personagens do Rocketbox e braços de avatares em diagonal | `29cd29c` |
 | 25/12/2026 | Palco inteiro à vista ao escolher personagem no celular | `c11a6ba` |
 | 25/12/2026 | Primeiro teste do MakeHuman ao lado do criador atual, só registro | `eb2c208`, na branch |
-| 25/12/2026 | Criador sobre o MakeHuman, ao lado do atual, na página de teste | branch `feat/criador-makehuman`, não publicada |
+| 25/12/2026 | Criador sobre o MakeHuman, ao lado do atual, na página de teste | `9444053` |
+| 25/12/2026 | Poses refeitas, com movimento e expressão no rosto; estampas e cabelo curto do corpo novo | branch `feat/makehuman-acabamento` |
 
 ## Como manter
 

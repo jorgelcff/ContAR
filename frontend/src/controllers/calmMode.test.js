@@ -92,7 +92,8 @@ describe('calm mode', () => {
       root.updateMatrixWorld(true);
       return hand.getWorldPosition(new THREE.Vector3());
     };
-    expect(end(true).distanceTo(end(false))).toBeLessThan(0.002);
+    // Breathing goes on in both, by different amounts: a hand moves about a centimetre.
+    expect(end(true).distanceTo(end(false))).toBeLessThan(0.012);
   });
 
   it('never eases the first pose out of the T-pose', () => {

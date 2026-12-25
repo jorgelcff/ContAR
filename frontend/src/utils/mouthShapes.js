@@ -27,10 +27,11 @@ const RECIPES = {
     G: { jawOpen: 0.08, mouthRollLower: 0.55, mouthUpperUpLeft: 0.25, mouthUpperUpRight: 0.25 },
     H: { jawOpen: 0.06, mouthStretchLeft: 0.3, mouthStretchRight: 0.3, mouthLowerDownLeft: 0.3, mouthLowerDownRight: 0.3, mouthUpperUpLeft: 0.2, mouthUpperUpRight: 0.2 },
   },
-  // VALID's own phonemes; the teeth mesh has a t_ copy of each.
+  // VALID's own phonemes; the teeth mesh has a t_ copy of each. A and E at
+  // about full weight are a shout: the jaw drops to the neck.
   valid: {
-    A: { AE_AA: 0.85 }, B: { MPB_Up: 0.8, MPB_Down: 0.8, MPB: 0.8 }, C: { Ax_E: 0.8 }, D: { TD_I: 0.8 },
-    E: { AO_a: 0.9 }, F: { UW_U: 0.9 }, G: { FV: 0.9 }, H: { S: 0.8 },
+    A: { AE_AA: 0.55 }, B: { MPB_Up: 0.8, MPB_Down: 0.8, MPB: 0.8 }, C: { Ax_E: 0.8 }, D: { TD_I: 0.8 },
+    E: { AO_a: 0.6 }, F: { UW_U: 0.9 }, G: { FV: 0.9 }, H: { S: 0.8 },
   },
 };
 

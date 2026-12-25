@@ -9,15 +9,15 @@ const FAQ = [
     items: [
       {
         q: 'Como adiciono meu próprio avatar?',
-        a: 'Clique em "Criar Avatar" na aba Avatar. O criador de avatares é gratuito — você pode criar um personagem do zero ou usar uma selfie para gerar um avatar parecido com você. Ao terminar, clique em "Exportar" e ele aparece automaticamente no editor.',
+        a: 'Clique em "Criar Avatar" na aba Personagens. O criador de avatares é gratuito — você pode criar um personagem do zero ou usar uma selfie para gerar um avatar parecido com você. Ao terminar, clique em "Exportar" e ele aparece automaticamente no editor.',
       },
       {
         q: 'Posso usar um arquivo GLB do meu computador?',
-        a: 'Sim! Clique em "GLB / VRM" na aba Avatar e selecione o arquivo. Formatos aceitos: .glb e .vrm.',
+        a: 'Sim! Clique em "GLB / VRM" na aba Personagens e selecione o arquivo. Formatos aceitos: .glb e .vrm.',
       },
       {
         q: 'Por que o avatar aparece muito pequeno ou deslocado?',
-        a: 'Na aba Avatar, clique em "Configurações avançadas" e ajuste os sliders de Escala e Posição. Arraste o slider de Escala para a direita para aumentar o tamanho.',
+        a: 'Na aba Personagens, clique em "Configurações avançadas" e ajuste os sliders de Escala e Posição. Arraste o slider de Escala para a direita para aumentar o tamanho.',
       },
     ],
   },
@@ -87,7 +87,7 @@ const GUIDES = [
   {
     title: 'Criar sua primeira cena (5 min)',
     steps: [
-      'Na aba Avatar, clique em "Criar Avatar" e crie ou escolha um personagem.',
+      'Na aba Personagens, clique em "Criar Avatar" e crie ou escolha um personagem.',
       'Na aba Fala, escreva o que o avatar vai dizer.',
       'Clique em "Gerar Voz (TTS)" e aguarde a voz ser criada.',
       'Clique em Play para ver o avatar falar.',

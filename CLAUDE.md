@@ -131,7 +131,8 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
 - **Enquadramento** (`utils/stageFraming.js`): a imagem desce sob as marcas de cena e,
   numa pergunta, mostra os personagens da cintura para cima, acima das respostas. Com dois
   personagens que não cabem lado a lado, recua e desliza só o necessário (`fitAcross`).
-- **Editor no celular**: nas abas em que se escolhe ou posiciona personagem, o palco fica acima
+- **Editor**: a aba Personagens escolhe e posiciona os dois; a aba Fala só tem vozes e falas.
+- **Editor no celular**: na aba Personagens, o palco fica acima
   do painel (`sharesStage` em `LeftPanel.jsx`, 46dvh também em `EditorPage.jsx`: mude os dois).
 - **Visualizador** (`pages/StoryViewerPage.jsx`): cena e áudio esperam o avatar
   da cena estar pronto (prontidão por URL); visitante sem o idioma da história

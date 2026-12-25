@@ -107,7 +107,7 @@ for (const theme of ['light', 'dark']) {
       await setup.getByRole('button', { name: /camiseta branca/i }).click();
       violations = await contrastViolations(authedPage);
       expect(violations, `second character: ${describe(violations)}`).toEqual([]);
-      await setup.getByRole('button', { name: /voltar/i }).click();
+      await setup.getByRole('button', { name: /escrever as falas/i }).click();
       await panel.getByRole('button', { name: /personagem 1 fala/i }).click();
       await panel.getByRole('button', { name: /personagem 2 fala/i }).click();
       await panel.getByTestId('dialogue-line').nth(1).locator('textarea').fill('Uma fala');

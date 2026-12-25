@@ -3,9 +3,10 @@ import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
 import AvatarCreatorModal from './AvatarCreatorModal';
 import ReadyCharacters from './ReadyCharacters';
-import { FIELD, HEADING, LINK, SECONDARY, TONE } from './dialogueStyles';
+import { FIELD, HEADING, LINK, PRIMARY, SECONDARY } from './dialogueStyles';
 import { useSceneStore } from '../../store/useSceneStore';
 import { useToast } from '../../context/ToastContext';
+import { useDialogueEnabled } from '../../hooks/useAppConfig';
 import { keepCharacter, uploadModel } from '../../api/sceneApi';
 import { canonicalModelUrl } from '../../utils/modelUrl';
 import { modelSource } from '../../utils/modelSource';
@@ -13,7 +14,7 @@ import { fileTitle, MAX_MODEL_MB, MAX_PICKED_MB, optimizeModel } from '../../uti
 import { placementPreset, PLACEMENTS, presetFor } from '../../utils/dialoguePlacement';
 
 // The poses that read as part of a conversation; the full list stays with the
-// first character, in the Avatar tab.
+// first character.
 const SECOND_POSES = [
   ['idle', 'poseIdle'], ['speaker', 'poseSpeaker'], ['speaker_calm', 'poseSpeakerCalm'],
   ['speaker_excited', 'poseSpeakerExcited'], ['agree', 'poseAgree'], ['disagree', 'poseDisagree'],
@@ -24,15 +25,16 @@ const SECOND_POSES = [
 
 /**
  * The second character of a dialogue: who it is, its pose and where it stands.
- * Takes the whole side panel over, with a way back. Inside its card, under
- * three levels of indentation, the sliders had no room and their numbers were
- * cut off.
+ * Beside the first one's, in the Characters tab: it used to open from the
+ * Speech tab, where nobody looked for a character. Not in a card: indented, the
+ * sliders had no room and their numbers were cut off.
  *
  * @param view  'choose' (which model) or 'adjust' (pose and place)
  */
-export default function SecondCharacterPanel({ view, onView, onBack, uploading, setUploading }) {
+export default function SecondCharacterPanel({ view, onView, onRemoved, onWriteLines, uploading, setUploading }) {
   const { t } = useTranslation();
   const { addToast } = useToast();
+  const enabled = useDialogueEnabled();
   const { avatarUrl, transform, setTransform, second, setSecond, setSecondTransform } = useSceneStore();
   const [pickingMine, setPickingMine] = useState(false);
   const [address, setAddress] = useState('');
@@ -133,7 +135,7 @@ export default function SecondCharacterPanel({ view, onView, onBack, uploading, 
   const metres = (v) => `${(Math.round(v * 100) / 100 || 0).toFixed(2)} m`;
 
   return (
-    <section data-testid="second-setup" data-model-url={second?.modelUrl || ''} aria-label={t('dlgSecondShort')} className="flex min-h-0 flex-1 flex-col">
+    <section data-testid="second-setup" data-model-url={second?.modelUrl || ''} aria-label={t('dlgSecondShort')} className="flex flex-col gap-5">
       <input ref={fileRef} type="file" accept=".glb,.vrm,model/gltf-binary,model/vrm" onChange={pickModel} className="hidden" />
       {pickingMine && (
         <AvatarCreatorModal
@@ -143,18 +145,7 @@ export default function SecondCharacterPanel({ view, onView, onBack, uploading, 
         />
       )}
 
-      <header className="flex shrink-0 items-center gap-2 border-b border-gray-700 px-2 py-2">
-        <button autoFocus onClick={onBack} className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium text-gray-200 hover:bg-gray-700">
-          <Icon name="arrow-left" className="h-4 w-4" />
-          {t('dlgBack')}
-        </button>
-        <span className="ml-auto flex items-center gap-2 pr-2 text-sm font-semibold text-white">
-          <span aria-hidden className={`h-3 w-3 rounded-full ${TONE[1].dot}`} />
-          {t('dlgSecondShort')}
-        </span>
-      </header>
-
-      <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-4">
+      {!enabled && <p role="note" className="rounded-lg bg-amber-900/40 px-3 py-2 text-xs text-amber-100">{t('dlgOff')}</p>}
         {view === 'choose' || !second ? chooser : (
           <>
             <div className="flex items-center gap-2">
@@ -196,15 +187,15 @@ export default function SecondCharacterPanel({ view, onView, onBack, uploading, 
               ].map(slider)}
             </div>
 
+            <button onClick={onWriteLines} className={PRIMARY}>{t('dlgWriteLines')}</button>
             <button
-              onClick={() => { if (window.confirm(t('dlgRemoveSecondConfirm'))) { setSecond(null); onBack(); } }}
+              onClick={() => { if (window.confirm(t('dlgRemoveSecondConfirm'))) { setSecond(null); onRemoved(); } }}
               className={`${LINK} self-start text-red-300`}
             >
               {t('dlgRemoveSecond')}
             </button>
           </>
         )}
-      </div>
     </section>
   );
 }

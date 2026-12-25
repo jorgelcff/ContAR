@@ -129,6 +129,10 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   Black power, crespo curto e tranças são feitos por código em `utils/hairShapes.js`, sobre o couro cabeludo de cada um; para isso a cabeça com cabelo pintado
   recebe antes o couro cabeludo de outra (`hairPlan`). As tranças seguem a superfície exata da cabeça (`headSurface`), e as divisões
   pintadas na pele (`rowParting`, `boxParting`) usam a mesma conta das tranças: mude as duas juntas.
+  Idade e tipo de corpo mudam o esqueleto em `utils/bodyShapes.js`; roupas dos cinco em `utils/outfits.js` (pela textura), saias e casacos em
+  `utils/garments.js`, véu e turbante em `utils/headwear.js`, cadeira, bengalas e prótese em `utils/aidShapes.js`.
+- **Cadeira de rodas e bengalas**: o arquivo do personagem traz um nó `aid_wheelchair`, `aid_cane` ou `aid_whitecane`; por ele, `utils/bodyAids.js`
+  mantém o corpo sentado ou a mão na bengala depois de cada pose (última etapa de `AnimationController.update`). Não renomeie esses nós.
 - **Narração multilíngue**: `utils/narration.js`. Um idioma vale se tem texto
   **ou** áudio próprio; nunca empresta áudio nem texto de outro.
 - **Player**: a lógica de reprodução é uma só para 2D e AR

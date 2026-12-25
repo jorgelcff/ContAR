@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AREA, BASES, HAIR_STYLES, NEW_LOOK, SKIN_TONES, faceShare, hairPlan, isEar, isScalp, mixFaces, ownHair, paintPartings, sameSpots, scalpShare,
-  shadeScalp, skinBase, swapScalp, tintAreas, withBase,
+  AREA, ageFace, BASES, HAIR_STYLES, NEW_LOOK, SKIN_TONES, faceShare, hairPlan, isEar, isScalp, lineAt, mixFaces, ownHair, paintPartings, sameSpots, scalpShare,
+  shadeScalp, skinBase, swapScalp, tintAreas, withAge, withBase,
 } from './avatarMaker';
 
 const picture = (...colors) => Uint8ClampedArray.from(colors.flatMap((c) => [...c, 255]));
@@ -18,6 +18,13 @@ describe('choosing', () => {
     const look = { ...NEW_LOOK, face: 'gray-polo', hairStyle: 'afro', skin: SKIN_TONES[6] };
     expect(withBase(look, 'gray-polo')).toMatchObject({ base: 'gray-polo', face: '', hairStyle: 'afro', skin: SKIN_TONES[6] });
     expect(withBase(look, 'blue-shirt')).toMatchObject({ face: 'gray-polo', hairStyle: 'afro' });
+  });
+
+  it('turns the hair grey with age, but never a colour that was chosen', () => {
+    const old = withAge(NEW_LOOK, 'elder');
+    expect(old.hair).not.toBe('');
+    expect(withAge(old, 'child')).toMatchObject({ age: 'child', hair: '' });
+    expect(withAge({ ...NEW_LOOK, hair: '#4a2f22' }, 'elder').hair).toBe('#4a2f22');
   });
 
   it('gives any head any hair, taking off the painted ones first', () => {
@@ -154,5 +161,39 @@ describe('another scalp', () => {
     expect(at(px, inHair)[0]).toBeLessThan(80);
     expect(at(px, parted)).toEqual([150, 110, 90]);
     expect(areas[parted]).toBe(AREA.skin);
+  });
+});
+
+describe('the skin of a face at another age', () => {
+  const size = 256;
+  const flat = () => picture(...Array.from({ length: size * size }, () => [150, 110, 90]));
+  const spot = (u, v) => Math.floor(v * size) * size + Math.floor(u * size);
+
+  it('draws the same lines on both sides, and none over the cheeks', () => {
+    expect(lineAt(0.268, 0.3)).toBeGreaterThan(0.1);
+    expect(lineAt(0.382, 0.3)).toBeCloseTo(lineAt(0.268, 0.3), 8);
+    expect(lineAt(0.21, 0.3)).toBe(0);
+  });
+
+  it('darkens only skin, and leaves an adult alone', () => {
+    const areas = new Uint8Array(size * size).fill(AREA.skin);
+    const o = spot(0.268, 0.3);
+    const adult = flat();
+    ageFace(adult, areas, size, 'adult');
+    expect(at(adult, o)).toEqual([150, 110, 90]);
+    const old = flat();
+    ageFace(old, areas, size, 'elder');
+    expect(at(old, o)[0]).toBeLessThan(140);
+    const teeth = flat();
+    ageFace(teeth, new Uint8Array(size * size), size, 'elder');
+    expect(at(teeth, o)).toEqual([150, 110, 90]);
+  });
+
+  it('takes the beard off a child, and not off an adult', () => {
+    const areas = new Uint8Array(size * size).fill(AREA.skin);
+    const px = flat();
+    for (let y = 0; y < size; y += 1) for (let x = 0; x < size; x += 1) if (y / size > 0.4 && y / size < 0.45 && Math.abs(x / size - 0.325) < 0.08) px.set([70, 50, 40], (y * size + x) * 4);
+    ageFace(px, areas, size, 'child');
+    expect(at(px, spot(0.325, 0.42))[0]).toBeGreaterThan(135);
   });
 });

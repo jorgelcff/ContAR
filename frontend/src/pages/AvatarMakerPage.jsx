@@ -12,8 +12,9 @@ import { optimizeModel } from '../utils/optimizeModel';
 import { faceFrame } from '../utils/syntheticJaw';
 import { defaultVoiceFor } from '../utils/ttsVoices';
 import {
-  ACCESSORIES, BASES, CLOTHES_COLORS, HAIR_COLORS, HAIR_STYLES, NEW_LOOK, SKIN_TONES, ownHair, withBase,
+  ACCESSORIES, BASES, CLOTHES_COLORS, HAIR_COLORS, HAIR_STYLES, NEW_LOOK, SKIN_TONES, ownHair, withAge, withBase,
 } from '../utils/avatarMaker';
+import { BOTTOMS, HEADWEAR, OVERS, TOPS, ownBottom } from '../utils/outfits';
 import { buildLook, lookToFile } from '../utils/avatarBuild';
 
 const FIELD = 'w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2.5 text-base text-white focus:border-cyan-500 focus:outline-none sm:text-sm';
@@ -21,6 +22,13 @@ const PRIMARY = 'flex min-h-12 flex-1 items-center justify-center rounded-lg bg-
 const chip = (on) => `min-h-11 min-w-11 rounded-lg px-3 text-sm font-medium ${on ? 'bg-gray-200 text-gray-900' : 'bg-gray-700 text-gray-200 hover:bg-gray-600'}`;
 const LETTERS = { A: 'A', B: 'P · B · M', C: 'E · I', D: 'T · D · N · L', E: 'O', F: 'U', G: 'F · V', H: 'S · CH' };
 const POSES = { idle: 'amPoseStill', wave: 'amPoseWave', point: 'amPosePoint', walk: 'amPoseWalk' };
+const AGE_KEYS = { child: 'amAgeChild', teen: 'amAgeTeen', adult: 'amAgeAdult', elder: 'amAgeElder' };
+const BUILD_KEYS = { slim: 'amBuildSlim', medium: 'amBuildMedium', wide: 'amBuildWide' };
+const AID_KEYS = { wheelchair: 'amAidWheelchair', cane: 'amAidCane', whitecane: 'amAidWhiteCane' };
+const LIMB_KEYS = { leg: 'amLimbLeg', arm: 'amLimbArm' };
+const PARTS = { body: 'amPartBody', head: 'amPartHead', clothes: 'amPartClothes' };
+const keysOf = (list) => Object.fromEntries(list.map((c) => [c.id, c.labelKey]));
+const [TOP_KEYS, BOTTOM_KEYS, OVER_KEYS, HEADWEAR_KEYS] = [TOPS, BOTTOMS, OVERS, HEADWEAR].map(keysOf);
 const ACCESSORY_KEYS = { glasses: 'amGlasses', hearing: 'amHearing', headphones: 'amHeadphones' };
 
 const tools = {
@@ -53,6 +61,16 @@ function Faces({ label, items, value, none, onPick }) {
   );
 }
 
+function Choices({ label, keys, value, none, onPick }) {
+  const { t } = useTranslation();
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
+      {none && <button aria-pressed={!value} onClick={() => onPick('')} className={chip(!value)}>{none}</button>}
+      {Object.entries(keys).map(([id, key]) => <button key={id} aria-pressed={value === id} onClick={() => onPick(id)} className={chip(value === id)}>{t(key)}</button>)}
+    </div>
+  );
+}
+
 function Colors({ label, colors, value, onPick }) {
   const { t } = useTranslation();
   return (
@@ -78,7 +96,8 @@ export default function AvatarMakerPage() {
   const [state, setState] = useState('loading'); // loading | ready | failed
   const [attempt, setAttempt] = useState(0);
   const [pose, setPose] = useState('idle');
-  const [close, setClose] = useState(true);
+  const [close, setClose] = useState(false);
+  const [part, setPart] = useState('body'); // body | head | clothes
   const [held, setHeld] = useState('');
   const [name, setName] = useState('');
   const [voice, setVoice] = useState('idle'); // idle | busy | failed
@@ -86,7 +105,7 @@ export default function AvatarMakerPage() {
   const canvasRef = useRef(null);
   const audioRef = useRef(null);
   const stage = useRef(null);
-  const live = useRef({ held: '', close: true, cues: [], look, pose: 'idle' });
+  const live = useRef({ held: '', close: false, cues: [], look, pose: 'idle' });
   const spoken = useRef({ of: '', url: '' });
   const language = baseLanguage(i18n.language);
 
@@ -149,12 +168,12 @@ export default function AvatarMakerPage() {
 
   // Another body, face, hair or accessory is built apart, and takes the stage
   // only when whole; until then the one before stays.
-  const { base, face, hairStyle } = look;
+  const { base, face, hairStyle, age, build, top, bottom, over, headwear, aid, limb } = look;
   const worn = look.accessories.join();
   useEffect(() => {
     let active = true;
     setState('loading');
-    buildLook({ ...live.current.look, base, face, hairStyle, accessories: worn ? worn.split(',') : [] }, tools).then((built) => {
+    buildLook({ ...live.current.look, base, face, hairStyle, age, build, top, bottom, over, headwear, aid, limb, accessories: worn ? worn.split(',') : [] }, tools).then((built) => {
       const on = stage.current;
       if (!active || !on) { disposeObject3D(built.gltf.scene); return; }
       const { scene: model } = built.gltf;
@@ -173,12 +192,12 @@ export default function AvatarMakerPage() {
       setState('ready');
     }).catch((err) => { console.warn('Avatar not built:', err?.message || err); if (active) setState('failed'); });
     return () => { active = false; };
-  }, [base, face, hairStyle, worn, attempt]);
+  }, [base, face, hairStyle, age, build, top, bottom, over, headwear, aid, limb, worn, attempt]);
 
-  const { faceMix, skin, shirt, trousers, hair } = look;
+  const { faceMix, skin, shirt, trousers, hair, overColor, headwearColor, aidColor } = look;
   useEffect(() => { live.current.look = look; }, [look]);
   useEffect(() => { stage.current?.built?.setMix(faceMix); }, [faceMix]);
-  useEffect(() => { stage.current?.built?.paint({ skin, shirt, trousers, hair, faceMix }); }, [skin, shirt, trousers, hair, faceMix]);
+  useEffect(() => { stage.current?.built?.paint({ skin, shirt, trousers, hair, faceMix, age, overColor, headwearColor, aidColor }); }, [skin, shirt, trousers, hair, faceMix, age, overColor, headwearColor, aidColor]);
   useEffect(() => {
     live.current.pose = pose;
     const actor = stage.current?.actor;
@@ -257,38 +276,72 @@ export default function AvatarMakerPage() {
         </div>
 
         <div className="flex flex-col gap-6">
-          <Group title={t('amBase')}>
-            <Faces label={t('amBase')} items={BASES} value={base} onPick={(id) => { setLook((was) => withBase(was, id)); setSaving({ step: 'idle' }); }} />
-          </Group>
+          <div role="group" aria-label={t('amParts')} className="flex gap-2">
+            {Object.entries(PARTS).map(([id, key]) => <button key={id} aria-pressed={part === id} onClick={() => { setPart(id); setClose(id === 'head'); }} className={`flex-1 ${chip(part === id)}`}>{t(key)}</button>)}
+          </div>
 
-          <Group title={t('amMix')} note={t('amMixNote')}>
-            <Faces label={t('amMix')} items={BASES.filter((b) => b.id !== base)} value={face} none={t('amNobody')} onPick={(id) => change({ face: id })} />
-            {face && (
-              <label className="flex flex-col gap-1 text-sm">
-                {t('amHowMuch', { percent: Math.round(faceMix * 100) })}
-                <input type="range" min="0" max="1" step="0.05" value={faceMix} onChange={(e) => change({ faceMix: Number(e.target.value) })} className="h-11 w-full accent-cyan-500" />
-              </label>
-            )}
-          </Group>
+          {part === 'body' && (
+            <>
+              <Group title={t('amBase')}>
+                <Faces label={t('amBase')} items={BASES} value={base} onPick={(id) => { setLook((was) => withBase(was, id)); setSaving({ step: 'idle' }); }} />
+              </Group>
+              <Group title={t('amAge')}><Choices label={t('amAge')} keys={AGE_KEYS} value={age} onPick={(id) => change(withAge(look, id))} /></Group>
+              <Group title={t('amBuild')}><Choices label={t('amBuild')} keys={BUILD_KEYS} value={build} onPick={(id) => change({ build: id })} /></Group>
+              <Group title={t('amSkin')}><Colors label={t('amSkin')} colors={SKIN_TONES} value={skin} onPick={(c) => change({ skin: c })} /></Group>
+              <Group title={t('amAid')}>
+                <Choices label={t('amAid')} keys={AID_KEYS} value={aid} none={t('amNone')} onPick={(id) => change({ aid: id })} />
+                {['wheelchair', 'cane'].includes(aid) && <Colors label={t(AID_KEYS[aid])} colors={CLOTHES_COLORS} value={aidColor} onPick={(c) => change({ aidColor: c })} />}
+              </Group>
+              <Group title={t('amLimb')} note={limb === 'leg' ? t('amLimbNote') : ''}><Choices label={t('amLimb')} keys={LIMB_KEYS} value={limb} none={t('amNone')} onPick={(id) => change({ limb: id })} /></Group>
+            </>
+          )}
 
-          <Group title={t('amSkin')}><Colors label={t('amSkin')} colors={SKIN_TONES} value={skin} onPick={(c) => change({ skin: c })} /></Group>
+          {part === 'head' && (
+            <>
+              <Group title={t('amMix')} note={t('amMixNote')}>
+                <Faces label={t('amMix')} items={BASES.filter((b) => b.id !== base)} value={face} none={t('amNobody')} onPick={(id) => change({ face: id })} />
+                {face && (
+                  <label className="flex flex-col gap-1 text-sm">
+                    {t('amHowMuch', { percent: Math.round(faceMix * 100) })}
+                    <input type="range" min="0" max="1" step="0.05" value={faceMix} onChange={(e) => change({ faceMix: Number(e.target.value) })} className="h-11 w-full accent-cyan-500" />
+                  </label>
+                )}
+              </Group>
+              <Group title={t('amHair')}>
+                <Faces label={t('amHairFrom')} items={HAIR_STYLES} value={hairStyle || ownHair(base)} onPick={(id) => change({ hairStyle: id })} />
+                <Colors label={t('amHair')} colors={HAIR_COLORS} value={hair} onPick={(c) => change({ hair: c })} />
+              </Group>
+              <Group title={t('amHeadwear')} note={headwear ? t('amHeadwearNote') : ''}>
+                <Choices label={t('amHeadwear')} keys={HEADWEAR_KEYS} value={headwear} none={t('amNone')} onPick={(id) => change({ headwear: id })} />
+                {headwear && <Colors label={t(HEADWEAR_KEYS[headwear])} colors={CLOTHES_COLORS} value={headwearColor} onPick={(c) => change({ headwearColor: c })} />}
+              </Group>
+              <Group title={t('amAccessory')}>
+                <div role="group" aria-label={t('amAccessory')} className="flex flex-wrap gap-2">
+                  {ACCESSORIES.map((a) => {
+                    const on = look.accessories.includes(a);
+                    return <button key={a} aria-pressed={on} onClick={() => change({ accessories: on ? look.accessories.filter((x) => x !== a) : [...look.accessories, a] })} className={chip(on)}>{t(ACCESSORY_KEYS[a])}</button>;
+                  })}
+                </div>
+              </Group>
+            </>
+          )}
 
-          <Group title={t('amHair')}>
-            <Faces label={t('amHairFrom')} items={HAIR_STYLES} value={hairStyle || ownHair(base)} onPick={(id) => change({ hairStyle: id })} />
-            <Colors label={t('amHair')} colors={HAIR_COLORS} value={hair} onPick={(c) => change({ hair: c })} />
-          </Group>
-
-          <Group title={t('amShirt')}><Colors label={t('amShirt')} colors={CLOTHES_COLORS} value={shirt} onPick={(c) => change({ shirt: c })} /></Group>
-          <Group title={t('amTrousers')}><Colors label={t('amTrousers')} colors={CLOTHES_COLORS} value={trousers} onPick={(c) => change({ trousers: c })} /></Group>
-
-          <Group title={t('amAccessory')}>
-            <div role="group" aria-label={t('amAccessory')} className="flex flex-wrap gap-2">
-              {ACCESSORIES.map((a) => {
-                const on = look.accessories.includes(a);
-                return <button key={a} aria-pressed={on} onClick={() => change({ accessories: on ? look.accessories.filter((x) => x !== a) : [...look.accessories, a] })} className={chip(on)}>{t(ACCESSORY_KEYS[a])}</button>;
-              })}
-            </div>
-          </Group>
+          {part === 'clothes' && (
+            <>
+              <Group title={t('amShirt')}>
+                <Choices label={t('amShirt')} keys={TOP_KEYS} value={top || base} onPick={(id) => change({ top: id })} />
+                <Colors label={t('amShirt')} colors={CLOTHES_COLORS} value={shirt} onPick={(c) => change({ shirt: c })} />
+              </Group>
+              <Group title={t('amBottom')}>
+                <Choices label={t('amBottom')} keys={BOTTOM_KEYS} value={bottom || ownBottom(base)} onPick={(id) => change({ bottom: id })} />
+                <Colors label={t('amBottom')} colors={CLOTHES_COLORS} value={trousers} onPick={(c) => change({ trousers: c })} />
+              </Group>
+              <Group title={t('amOver')}>
+                <Choices label={t('amOver')} keys={OVER_KEYS} value={over} none={t('amNone')} onPick={(id) => change({ over: id })} />
+                {over && <Colors label={t(OVER_KEYS[over])} colors={CLOTHES_COLORS} value={overColor} onPick={(c) => change({ overColor: c })} />}
+              </Group>
+            </>
+          )}
 
           <Group title={t('amTry')}>
             <div role="group" aria-label={t('amPose')} className="flex flex-wrap gap-1.5">

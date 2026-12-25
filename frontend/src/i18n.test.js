@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { resources } from './i18n';
+import './i18nMaker'; // adds its own to them
+import i18n, { resources } from './i18n';
 
 const languages = Object.keys(resources);
-const texts = (language) => resources[language].translation;
+const texts = (language) => i18n.getResourceBundle(language, 'translation');
 const holes = (text) => (String(text).match(/\{\{\s*\w+\s*\}\}/g) || []).map((h) => h.replace(/\s/g, '')).sort();
 // "_one"/"_other": a language may have more plural forms than another.
 const base = (key) => key.replace(/_(zero|one|two|few|many|other)$/, '');

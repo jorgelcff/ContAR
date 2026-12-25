@@ -91,6 +91,7 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
 - **i18n**: `frontend/src/i18n.js`, quatro blocos (`en`, `pt`, `es`, `fr`).
   Toda chave nova vai nos quatro, com acentos corretos, em NFC. Um script que
   escreveu português sem acentos já chegou à página de privacidade.
+  Exceção: os textos do criador (`am*`) ficam em `src/i18nMaker.js`, fora do pacote inicial, que tem limite de 700 KB.
 - Lógica testável vai em `frontend/src/utils/*.js` com `*.test.js` ao lado.
 - Comentários explicam **por quê** (o bug, a medição, o caso real), não o quê.
 - Commits com corpo explicando causa e evidência.
@@ -129,6 +130,8 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   Black power, crespo curto e tranças são feitos por código em `utils/hairShapes.js`, sobre o couro cabeludo de cada um; para isso a cabeça com cabelo pintado
   recebe antes o couro cabeludo de outra (`hairPlan`). As tranças seguem a superfície exata da cabeça (`headSurface`), e as divisões
   pintadas na pele (`rowParting`, `boxParting`) usam a mesma conta das tranças: mude as duas juntas.
+  O rosto (`person`) e a silhueta (qual base) são escolhas separadas: troque-os sempre por `withPerson`. As dez pessoas prontas, o sorteio, o rascunho e
+  o desfazer ficam em `utils/makerLooks.js`; as estampas em `utils/prints.js`; as miniaturas em `public/characters/{faces,people,parts}`: opção nova precisa da sua (há teste).
   Idade e tipo de corpo mudam o esqueleto em `utils/bodyShapes.js`; roupas dos cinco em `utils/outfits.js` (pela textura), saias e casacos em
   `utils/garments.js`, véu e turbante em `utils/headwear.js`, cadeira, bengalas e prótese em `utils/aidShapes.js`.
 - **Cadeira de rodas e bengalas**: o arquivo do personagem traz um nó `aid_wheelchair`, `aid_cane` ou `aid_whitecane`; por ele, `utils/bodyAids.js`

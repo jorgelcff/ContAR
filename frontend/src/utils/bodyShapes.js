@@ -35,12 +35,28 @@ const BUILD = {
   wide: { limbs: 1.27, wide: 1.24, deep: 1.26, neck: 1.17, shoulders: 1.07, belly: 1, cheeks: 1 },
 };
 
-export const isChanged = ({ age = 'adult', build = 'medium' } = {}) => age !== 'adult' || build !== 'medium';
+/** A build by name, or anywhere between them: -1 is slim, 1 is wide. */
+function buildOf(build) {
+  if (typeof build !== 'number') return BUILD[build] || BUILD.medium;
+  const t = Math.min(1, Math.max(-1, build));
+  const to = t < 0 ? BUILD.slim : BUILD.wide;
+  return Object.fromEntries(Object.entries(BUILD.medium).map(([k, v]) => [k, v + (to[k] - v) * Math.abs(t)]));
+}
+
+/** What can be adjusted on a face, each from -1 to 1. */
+export const FACE_PARTS = ['eyes', 'eyesApart', 'noseWide', 'noseLong', 'mouthWide', 'lips', 'cheeks', 'jaw', 'chin'];
+
+export const isChanged = ({ age = 'adult', build = 'medium', height = 0, shoulders = 0, tune = {} } = {}) => (
+  age !== 'adult' || !['medium', 0].includes(build) || Boolean(height || shoulders) || Object.values(tune).some(Boolean)
+);
 
 /** How much a bone and what hangs on it grows along x (side), y (up) and z (front), in the T pose. */
-export function growthOf(name, { age = 'adult', build = 'medium' } = {}) {
-  const a = AGE[age] || AGE.adult;
-  const b = BUILD[build] || BUILD.medium;
+export function growthOf(name, { age = 'adult', build = 'medium', height = 0, shoulders = 0 } = {}) {
+  // Taller people are mostly longer in the leg; the head hardly changes.
+  const up = (part, k) => [part[0] * (1 + k * height), part[1] * (1 + 0.02 * height)];
+  const base = AGE[age] || AGE.adult;
+  const a = { ...base, legs: up(base.legs, 0.1), arms: up(base.arms, 0.075), trunk: up(base.trunk, 0.06), neck: up(base.neck, 0.05), shoulders: base.shoulders * (1 + 0.1 * shoulders) };
+  const b = buildOf(build);
   if (/^(Head|LeftEye|RightEye)/.test(name)) return [a.head, a.head, a.head];
   if (/^Neck/.test(name)) return [a.neck[1] * b.neck, a.neck[0], a.neck[1] * b.neck];
   if (/Shoulder/.test(name)) return [a.shoulders * b.shoulders, a.trunk[1] * b.neck, a.trunk[1] * b.neck];
@@ -52,13 +68,43 @@ export function growthOf(name, { age = 'adult', build = 'medium' } = {}) {
   if (/Leg/.test(name)) { const k = a.legs[1] * (1 + (b.limbs - 1) * 0.8); return [k, a.legs[0], k]; }
   // Hips and spine. A child's hips are no wider than the waist.
   const hips = name === 'Hips' ? a.hips || 1 : 1;
-  return [a.trunk[1] * b.wide * hips, a.trunk[0], a.trunk[1] * b.deep * hips];
+  const broad = /^Spine[12]/.test(name) ? 1 + 0.06 * shoulders : 1;
+  return [a.trunk[1] * b.wide * hips * broad, a.trunk[0], a.trunk[1] * b.deep * hips];
 }
 
 const smooth = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
 // Which side, without a jump at the middle: a jump there is a tear down the nose.
 const aside = (x) => Math.max(-1, Math.min(1, x / 0.02));
 const near = (x, y, z, r) => Math.exp(-(x * x + y * y + z * z) / (r * r));
+
+/** The fine adjustments of a face, on the same terms as faceOf. */
+function adjust(px, py, pz, front, { eyesApart = 0, noseWide = 0, noseLong = 0, mouthWide = 0, lips = 0, jaw = 0, chin = 0 }, eye) {
+  let [x, y, z] = [px, py, pz];
+  if (eyesApart) {
+    const side = Math.sign(x) || 1;
+    x += side * 0.0058 * eyesApart * near(x - side * eye.x, y, (z - eye.z) * 0.6, 0.027) * smooth(Math.abs(x) / 0.02);
+  }
+  if (noseWide) x += x * 0.36 * noseWide * near(x, y + 0.041, z - 0.045, 0.021);
+  if (noseLong) {
+    const tip = near(x * 1.3, y + 0.041, z - 0.058, 0.02);
+    z += 0.0075 * noseLong * tip;
+    y -= 0.005 * noseLong * tip;
+  }
+  // Teeth and tongue are in reach of these two, so they go along with the lips.
+  if (mouthWide) x += x * 0.3 * mouthWide * near(x * 0.55, y + 0.07, (z - 0.04) * 0.5, 0.022);
+  if (lips) {
+    const on = near(x * 0.6, y + 0.07, z - 0.055, 0.017);
+    y += (y + 0.07) * 0.33 * lips * on;
+    z += 0.004 * lips * on;
+  }
+  if (jaw) x += x * 0.15 * jaw * smooth((-y - 0.035) / 0.05);
+  if (chin) {
+    const on = near(x * 0.7, y + 0.112, (z - 0.03) * 0.7, 0.03);
+    y -= 0.012 * chin * on;
+    z += 0.004 * chin * on * front;
+  }
+  return { x, y, z };
+}
 
 /**
  * Changes a spot of the head, given from the middle of the eyes in metres of
@@ -67,16 +113,22 @@ const near = (x, y, z, r) => Math.exp(-(x * x + y * y + z * z) / (r * r));
  * A child's face is not a small adult's: the forehead is most of it, the jaw
  * and the nose have yet to grow, and the eyes are nearly full size already.
  */
-export function faceOf(p, { child = 0, cheeks = 0, old = 0 }, eye) {
+export function faceOf(p, { child = 0, cheeks = 0, old = 0, tune = null }, eye) {
   let { x, y, z } = p;
   const front = smooth((z + 0.06) / 0.08);
-  if (child) {
+  const wideEyes = 0.34 * child + 0.27 * (tune?.eyes || 0);
+  if (wideEyes) {
     // Around each eye, so that eyeball, lids and lashes stay together.
     const side = Math.sign(x) || 1;
-    const big = 0.34 * child * near(x - side * eye.x, y, (z - eye.z) * 0.6, 0.027) * smooth(Math.abs(x) / 0.02);
+    const big = wideEyes * near(x - side * eye.x, y, (z - eye.z) * 0.6, 0.027) * smooth(Math.abs(x) / 0.02);
     x += (x - side * eye.x) * big;
     y += y * big;
     z += (z - eye.z) * big;
+  }
+  if (tune) {
+    ({ x, y, z } = adjust(x, y, z, front, tune, eye));
+  }
+  if (child) {
     const nose = child * near(x * 1.3, y + 0.036, z - 0.045, 0.024);
     z -= 0.009 * nose;
     x -= x * 0.16 * nose;
@@ -151,7 +203,7 @@ export function reshape(model, look) {
   model.traverse((o) => { if (o.isSkinnedMesh) { meshes.push(o); o.skeleton.bones.forEach((b) => bones.add(b)); } });
   const named = (name) => [...bones].find((b) => b.name === name);
   const age = AGE[look.age] || AGE.adult;
-  const build = BUILD[look.build] || BUILD.medium;
+  const build = buildOf(look.build);
 
   const moves = new Map();
   const follow = (bone, parent) => {
@@ -167,7 +219,8 @@ export function reshape(model, look) {
   const mid = eyes[0].clone().add(eyes[1]).multiplyScalar(0.5);
   const eye = { x: Math.abs(eyes[0].x - mid.x), z: 0 };
   const skull = moves.get(named('Head'));
-  const kind = { child: age.face, cheeks: build.cheeks, old: age.lined || 0 };
+  const tune = look.tune && Object.values(look.tune).some(Boolean) ? look.tune : null;
+  const kind = { child: age.face, cheeks: build.cheeks + 0.8 * (tune?.cheeks || 0), old: age.lined || 0, tune };
   const onHead = (p) => {
     faceOf(p.sub(mid), kind, eye).add(mid);
     return p.sub(skull.from).multiply(skull.by).add(skull.to);

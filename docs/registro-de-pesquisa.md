@@ -63,6 +63,13 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 25/12/2026 | Véu (hijab), turbante e lenço de cabeça, que cobrem o cabelo escolhido | Representar fé, cultura, saúde e gosto. O nome descreve a peça, sem dizer o motivo de quem usa | Projeto. Caimento e nomes precisam ser avaliados por quem usa |
 | 25/12/2026 | Cadeira de rodas leve, sem apoio de braços e na medida do corpo; bengala de apoio; bengala branca; perna e braço protéticos. Ficam junto das outras escolhas de corpo, sem uma seção de deficiência, e a cor da cadeira e da bengala de apoio muda | Zhang et al. (CHI 2025) recomendam oferecer vários tipos de tecnologia assistiva, fiéis aos reais e personalizáveis, que não encubram o corpo, e espalhar as opções pelas categorias comuns; preferem a cadeira manual à de hospital, que a pessoa não controla sozinha | Fonte lida por resumo automático de cerca de cinco sextos do texto. Falta o que ela também recomenda: controles contínuos, adesivos, aparelhos motorizados, implante coclear e cão-guia |
 | 25/12/2026 | O personagem fica sentado, ou com a mão na bengala, em todas as poses, no editor, no player e nas RAs. Sentado, os braços fazem os mesmos gestos, e as mãos que ficariam soltas descansam nas pernas | As poses foram gravadas por pessoas em pé, com as mãos livres. A capacidade de gesticular é a mesma para todos os personagens, como recomendam Zhang et al. A bengala vai com o pé oposto (Bradley e Hernandez, 2011) | A regra está em `utils/bodyAids.js`. "Andar" sentado ainda não gira as rodas |
+| 25/12/2026 | O criador começa por dez pessoas prontas e bem diferentes, ou por "Surpreenda-me", em vez de cinco personagens parecidos. Tudo pode ser mudado depois | Escolher um corpo de origem era uma necessidade do código, não de quem cria. Fu et al. (CHI 2025) relatam crianças partindo de avatares prontos e ajustando | Fonte lida em parte. Quem são as dez pessoas é decisão de projeto, a validar com os grupos representados |
+| 25/12/2026 | Rosto e silhueta viram escolhas separadas. São 14 rostos (nove novos, também da VALID), mostrados todos com o mesmo tom de pele, e a silhueta se chama "mais curva" ou "mais reta" | Qualquer rosto serve em qualquer corpo, pele, cabelo e roupa. O nome descreve a forma e não atribui gênero; o tom único evita que se escolha a cor da pele junto com o rosto sem perceber | Projeto. Os nomes precisam de validação |
+| 25/12/2026 | "Surpreenda-me" sorteia cada característica sem olhar para as outras; recursos assistivos aparecem em cerca de um em cada cinco sorteios | Combinar rosto, pele, cabelo e roupa por grupo repetiria estereótipos | Projeto. A proporção é escolha nossa, não uma taxa da população |
+| 25/12/2026 | Controles contínuos de peso, altura e ombros, e de olhos, nariz, boca, bochechas, mandíbula e queixo, com limites curtos. O sorteio só usa metade do caminho | Zhang et al. recomendam controles contínuos. Com limites maiores, vários controles no extremo formavam uma caricatura, o que seria ofensivo num projeto antirracista | Limites escolhidos por imagem, a validar |
+| 25/12/2026 | Sete estampas desenhadas por código, com cor à escolha. Não há envio de imagem para a camiseta | Interesses ajudam a pessoa a se reconhecer. Sem envio, não entram marca, foto de criança nem conteúdo a moderar | Projeto |
+| 25/12/2026 | Miniaturas no lugar de nomes, desfazer e refazer, e rascunho guardado sozinho só no navegador | Escolher pela imagem pede menos leitura; poder voltar atrás deixa experimentar sem medo de perder. O rascunho não vai para o servidor | Projeto; não testado com terapeutas nem professores |
+| 25/12/2026 | Não criar avatar a partir de selfie | Significaria tratar foto de rosto, inclusive de crianças | Projeto, coerente com o limite de não coletar dados de criança |
 
 O desenho completo está em [historias-interativas.md](historias-interativas.md), [mediacao.md](mediacao.md) e [sessoes-lgpd.md](sessoes-lgpd.md).
 
@@ -141,6 +148,10 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | Altura dos corpos por idade | Criança 1,27 e 1,34 m; adolescente 1,59 e 1,68; adulto 1,72 e 1,81; pessoa idosa 1,68 e 1,77 (bases femininas e masculinas). Mudar o corpo leva de 130 a 240 ms | Chromium sem GPU, `9ffb286`, 25/12/2026 |
 | Cotovelo com a bengala de apoio, na pose parado | 20 graus na base feminina e 33 na masculina, que fica um pouco acima da faixa | Duas bases em idade adulta, Chromium, `9ffb286`, 25/12/2026. A faixa clínica é de 15 a 30 graus |
 | Personagens novos salvos, comprimidos e abertos de novo | 1,79 a 2,06 MB, com boca e pose certas: cadeira, véu, saia longa, casaco e braço protético; bengala, turbante, jaleco e perna protética; bengala branca, lenço e saia | Três combinações conferidas por imagem, Chromium, mesma branch, 25/12/2026. Não testado: celular real, voz real, RA em aparelho, e as combinações restantes |
+| Personagens com rosto separado, estampa e ajustes, salvos, comprimidos e abertos de novo | 1,79, 2,01 e 2,21 MB, com A, P/B/M e E formados e as poses de aceno, apresentação e parado certas | Três combinações conferidas por imagem, Chromium sem GPU, branch `feat/criador-experiencia`, 25/12/2026 |
+| Tempo do "Surpreenda-me" | De 4,5 a 5,7 s até o personagem aparecer, com os arquivos já no computador. Cerca de 60% do tempo fica fora do nosso código (leitura de imagens e desenho 3D sem placa de vídeo) | Chromium sem GPU, mesma branch, 25/12/2026. Não medido em celular nem com rede lenta |
+| Peso das 50 miniaturas do criador | 81 KB somadas | Mesma branch, 25/12/2026 |
+| Testes do criador | 594 unitários passam; os 4 e2e da página passam, com acessibilidade automática (axe) nas quatro abas, nos temas claro e escuro | Mesma branch, 25/12/2026. Não testado: celular real, voz real, RA em aparelho, leitor de tela, e pessoas usando a página |
 
 **Limites conhecidos**
 
@@ -163,6 +174,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - [ ] Validar com especialistas os seis personagens prontos
 - [ ] Medir dois personagens em celular real com `/teste/fps`; meta de 30 quadros por segundo. Se não alcançar, `DIALOGUE_ENABLED=false` desliga o segundo
 - [ ] Criador de personagem (`/teste/avatar`): validar as opções e os nomes com especialistas e com pessoas dos grupos representados, que ainda não viram nada; testar em celular real, em RA e com voz real
+- [ ] Observar terapeutas e professores usando o criador: se entendem as abas, os controles e os nomes das silhuetas
+- [ ] Levar o criador para dentro do editor e permitir reabrir um personagem salvo para mudar
 - [ ] Detalhes de caimento a melhorar: pontas do véu levantam nos ombros, a barriga passa um pouco da cintura da saia no corpo maior, e um resto de sombra aparece no tornozelo sob a saia
 - [ ] Em RA, um personagem criança sozinho aparece do mesmo tamanho que um adulto; com dois, a diferença se mantém
 - [ ] Biblioteca própria de avatares inclusivos: proposta, ainda não decidida
@@ -192,6 +205,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 25/12/2026 | Cabelos crespos e trançados, careca e aparelho auditivo no criador | `ef0ac81` |
 | 25/12/2026 | Tranças que seguem o formato da cabeça, com divisões no couro cabeludo | `199bea9` |
 | 25/12/2026 | Idades, tipos de corpo, roupas, véu, turbante, cadeira de rodas, bengalas e próteses no criador | `9ffb286` |
+| 25/12/2026 | Dez pessoas prontas, rosto e silhueta separados, controles contínuos, estampas, miniaturas, desfazer e rascunho no criador | branch `feat/criador-experiencia` |
 
 ## Como manter
 

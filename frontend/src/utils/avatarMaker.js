@@ -1,5 +1,6 @@
 import { READY_CHARACTERS } from './readyCharacters';
 import { DEFAULT_MODEL } from './defaultModel';
+import { VALID_BASE } from './modelUrl';
 
 /**
  * Making a character out of the ones we have (/teste/avatar).
@@ -33,8 +34,8 @@ export const CLOTHES_COLORS = ['#e8e6e1', '#5f6670', '#23262e', '#b83a3a', '#e09
 export const ACCESSORIES = ['glasses', 'hearing', 'headphones'];
 
 export const NEW_LOOK = {
-  base: 'gray-tshirt', face: '', faceMix: 0.5, hairStyle: '', skin: '', shirt: '', trousers: '', hair: '', accessories: [], age: 'adult', build: 'medium',
-  top: '', bottom: '', over: '', overColor: '', headwear: '', headwearColor: '', aid: '', aidColor: '', limb: '',
+  base: 'gray-tshirt', person: '', face: '', faceMix: 0.5, tune: {}, hairStyle: 'curly', skin: '', shirt: '', trousers: '', hair: '', accessories: [], age: 'adult', build: 0, height: 0, shoulders: 0,
+  top: 'gray-tshirt', bottom: 'gray-tshirt', print: '', printColor: '', over: '', overColor: '', headwear: '', headwearColor: '', aid: '', aidColor: '', limb: '',
 };
 
 /**
@@ -65,12 +66,32 @@ export function hairPlan(look) {
   return { scalp, wig: style.wig || '', made: style.made || '', keep: false };
 }
 
-/** Another base changes who the character is, and keeps what was chosen for it. */
-export function withBase(look, base) {
-  return {
-    ...look, base,
-    face: look.face === base ? '' : look.face,
-  };
+/**
+ * More people whose face can be worn. Only the face is taken: their picture and
+ * its relief, never their clothes, so no areas had to be marked for them.
+ */
+const MORE_FACES = [
+  ['face-6', 'Black/Black_F_1'], ['face-7', 'Black/Black_M_2'], ['face-8', 'Hispanic/Hispanic_F_1'], ['face-9', 'Asian/Asian_M_1'], ['face-10', 'MENA/MENA_F_1'],
+  ['face-11', 'Black/Black_M_1'], ['face-12', 'White/White_F_2'], ['face-13', 'AIAN/AIAN_M_1'], ['face-14', 'Hispanic/Hispanic_M_1'],
+].map(([id, file]) => ({ id, model: `${VALID_BASE}/avatars/${file}_Casual.glb` }));
+
+/** Shown by number and all in one skin tone: what is picked here is a shape. */
+export const FACES = [...BASES.map(({ id, model }) => ({ id, model })), ...MORE_FACES].map((f) => ({ ...f, picture: `/characters/faces/${f.id}.webp` }));
+export const faceById = (id) => FACES.find((f) => f.id === id);
+
+/** The two bodies there are underneath, told by their outline and not by a gender. */
+export const OUTLINES = ['curved', 'straight'];
+const BODY = { curved: 'gray-tshirt', straight: 'gray-polo' };
+export const outlineOf = (look) => (baseById(look.base).wig ? 'curved' : 'straight');
+export const whoIs = (look) => look.person || look.base;
+
+/**
+ * Another face or another outline, the rest as it was. A face comes on its own
+ * body when that has the outline asked for, and is put on another when not.
+ */
+export function withPerson(look, { who = whoIs(look), outline = outlineOf(look) }) {
+  const own = BASES.find((b) => b.id === who && outlineOf({ base: b.id }) === outline);
+  return { ...look, base: own ? who : BODY[outline], person: own ? '' : who, face: look.face === who ? '' : look.face };
 }
 
 export function hexToRgb(hex) {

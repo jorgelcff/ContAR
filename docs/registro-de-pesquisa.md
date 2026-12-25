@@ -120,7 +120,7 @@ Conferência feita pelos próprios autores do sistema, em 25/12/2026, a partir d
 | 5.2 Controles contínuos | Atende | |
 | 5.3 Ligar e desligar com facilidade | Em parte | Desfazer e refazer, só no criador |
 
-Antes desta entrega: 5 atendidas, 7 em parte e 5 não. Agora: 7, 6 e 4.
+Antes dos recursos e símbolos novos: 5 atendidas, 7 em parte e 5 não. Depois deles: 7, 6 e 4. Com as expressões nas poses (25/12/2026): 7, 7 e 3.
 
 O desenho completo está em [historias-interativas.md](historias-interativas.md), [mediacao.md](mediacao.md) e [sessoes-lgpd.md](sessoes-lgpd.md).
 

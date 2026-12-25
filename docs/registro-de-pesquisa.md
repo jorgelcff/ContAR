@@ -36,6 +36,8 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 25/12/2026 | No celular, a prévia fica acima do painel ao escolher ou posicionar personagens, em vez de atrás dele | Só a cabeça ficava visível, e não dava para ver o efeito do ajuste | Telas em 360 e 390 px |
 | 25/12/2026 | Com dois personagens que não cabem lado a lado, a imagem desliza e recua só o necessário, no editor e no player | Metade do personagem 2 ficava fora em tela estreita | Cálculo com testes, e telas em 360 e 390 px |
 | 25/12/2026 | Trocar a animação de parado por uma mais calma (a do avatar padrão), e corrigir a transferência de movimento para esqueletos como o da VALID | A anterior deixava pernas e braços abertos, como em posição de luta. Vale também para histórias já publicadas | Comparação lado a lado com um VALID e o avatar padrão antigo |
+| 25/12/2026 | Escolher e posicionar os dois personagens numa aba só, Personagens (antes Avatar); a aba Fala fica com vozes e falas | O personagem 2 era escolhido dentro da Fala, e isso confundiu quem usa. Substitui a decisão de 24/12 de abrir o personagem 2 por cima do menu | Uso do editor; ainda sem teste com terapeutas ou professores |
+| 25/12/2026 | Abrir menos a boca dos personagens da VALID em A e O | Quase no peso máximo, a mandíbula descia até o pescoço, como num grito | Comparação em imagem parada dos seis personagens prontos |
 | 24/12/2026 | Não testar com crianças por agora | Faltam o CEP e a definição do controlador dos dados | Ética e LGPD |
 | 23/12/2026 | No máximo 3 opções por pergunta | Poucas escolhas por vez | Projeto; o guia Choice Board fala em 2 a 8 |
 | 23/12/2026 | Repetir a pergunta uma vez após 20 s; no modo calmo, não repetir e esperar sem limite | Dar tempo sem pressionar | Projeto; nenhuma fonte lida fixa o tempo |
@@ -107,6 +109,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | Boca com voz real da Azure no site publicado (`fa00787`), com as gravações da página inicial | Som certo em 93 a 100% do tempo de fala, descontado até um quadro de atraso (40 a 80 ms). Com 12 a 14 quadros por segundo, parte dos fechamentos em P, B e M se perdia: 2 de 5 e 5 de 5 em inglês, 4 de 7 em espanhol | Chromium sem GPU, 24/12/2026: navegador em pt, en e es; AR Rápida em pt e en. Em uma medição, com dois testes juntos, o áudio não começou; repetida, funcionou. Falta celular |
 | Fechamentos dos lábios em P, B e M que aparecem com poucos quadros por segundo | Antes: 66% a 10 quadros, 75% a 12, 87% a 15 e 95% a 20. Depois, com o fechamento perdido mostrado no quadro seguinte: 100% em todos | Simulação com os 20 fechamentos das 4 gravações da página inicial, branch `fix/labios-poucos-quadros`, 24/12/2026; não medido em celular |
 | Animação de parado | De 108 KB para 46 KB | Tamanho do arquivo, 25/12/2026 |
+| Formas de boca dos seis personagens prontos | Os cinco da VALID têm todas as formas que o ContAR usa, e o padrão tem os visemas | Leitura dos arquivos e imagem parada de A, P/B/M, O e F/V, 25/12/2026 |
 | Boca de cada personagem numa história com duas falas | Cada um fez só os sons da própria fala, na ordem, no navegador e na AR Rápida. A, P/B/M e O conferidos também por imagem | Chromium sem GPU, tempos de som e áudio simulados, 24/12/2026. Não medido com a voz real da Azure nem em celular; a RA de superfície usa o mesmo código e não foi testada |
 
 **Limites conhecidos**
@@ -150,7 +153,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 24/12/2026 | Prova de conceito da boca som por som, e mandíbula sintética no lugar certo | branch `feat/boca-poc` |
 | 24/12/2026 | Boca som por som nas histórias e nas RAs, e novo avatar padrão | `fa00787` |
 | 25/12/2026 | Lábios fecham em P, B e M com poucos quadros por segundo | `bc5ecc1` |
-| 25/12/2026 | Personagens prontos, editor no celular e animação de parado mais calma | branch `feat/criacao-facil` |
+| 25/12/2026 | Personagens prontos, editor no celular e animação de parado mais calma | `2a49be1` |
+| 25/12/2026 | Personagens numa aba só, e boca mais suave nos da VALID | branch `feat/aba-personagens` |
 
 ## Como manter
 

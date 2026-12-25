@@ -9,8 +9,8 @@ const STEPS = [
     icon: 'avatar',
     title: 'Comece pelo avatar',
     description:
-      'Abra a aba Avatar e clique em "Criar Avatar" ou faça upload de um GLB/VRM. O objetivo aqui é só ter um personagem carregado para testar o fluxo.',
-    hint: 'Painel esquerdo → aba Avatar → "Criar Avatar"',
+      'Abra a aba Personagens e clique em "Criar Avatar" ou faça upload de um GLB/VRM. O objetivo aqui é só ter um personagem carregado para testar o fluxo.',
+    hint: 'Painel esquerdo → aba Personagens → "Criar Avatar"',
   },
   {
     icon: 'speech',

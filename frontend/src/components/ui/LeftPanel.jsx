@@ -6,6 +6,7 @@ import AudioPanel from './AudioPanel';
 import ReadyCharacters from './ReadyCharacters';
 import DialoguePanel from './DialoguePanel';
 import SecondCharacterPanel from './SecondCharacterPanel';
+import { TONE } from './dialogueStyles';
 import Icon from './Icon';
 import StoryQrModal from './StoryQrModal';
 import MobileStoryScenes from './MobileStoryScenes';
@@ -62,6 +63,13 @@ const chip = (selected) => `rounded-lg px-3 py-1.5 text-sm font-medium transitio
 }`;
 
 
+/** The panel's scrolling part. Another tab, or character, starts from its top. */
+function Scroller({ of, children }) {
+  const ref = useRef(null);
+  useEffect(() => { if (ref.current) ref.current.scrollTop = 0; }, [of]);
+  return <div ref={ref} className="flex-1 overflow-y-auto p-4 flex flex-col gap-5">{children}</div>;
+}
+
 /** Everything an author can do without: closed until asked for. */
 function More({ label, children }) {
   const [open, setOpen] = useState(false);
@@ -91,6 +99,7 @@ export default function LeftPanel({
   mobilePanelTab,
   onMobilePanelClose,
   onStageShared,
+  onMobileTab,
   textDisplayMode = 'bubble',
   onTextDisplayModeChange,
   avatarClips = [],
@@ -163,8 +172,8 @@ export default function LeftPanel({
   const [falaChoice, setFalaChoice] = useState({ scene: null, mode: null });
   // A new scene gets its id on the first autosave: the choice made before
   // that goes with it.
-  // The second character's own view, over the whole panel: 'choose', 'adjust'
-  // or none. Of one scene, like the choice above.
+  // Which character the Characters tab is on: '' for the first, or the second's
+  // view, 'choose' or 'adjust'. Of one scene, like the choice above.
   const [secondSetup, setSecondSetup] = useState({ scene: null, view: '' });
   const [secondUploading, setSecondUploading] = useState(false);
   // The ready characters show by themselves while the scene has none. Once one
@@ -416,7 +425,11 @@ export default function LeftPanel({
     return speak(text, ...rest);
   };
   const showReady = readyOpen ?? !avatarUrl;
+  const secondView = secondSetup.scene === currentSceneId ? secondSetup.view : '';
   const openSecond = (view) => setSecondSetup({ scene: currentSceneId, view });
+  // On a phone the open tab belongs to the page's bottom bar.
+  const goToTab = (id) => { setActiveTab(id); if (mobilePanelTab) onMobileTab?.(id); };
+
   const openCreator = (id) => { setSelectedCreator(id); setShowCreatorModal(true); };
 
   // What each tab already has, shown on the tab itself.
@@ -449,7 +462,7 @@ export default function LeftPanel({
             key={tab.id}
             data-tour={`tab-${tab.id}`}
             onClick={() => setActiveTab(tab.id)}
-            className={`relative flex flex-1 flex-col items-center gap-1 border-b-2 py-2.5 text-sm font-medium transition-colors ${
+            className={`relative flex flex-auto flex-col px-1 items-center gap-1 border-b-2 py-2.5 text-sm font-medium transition-colors ${
               activeTab === tab.id
                 ? 'border-cyan-400 text-white'
                 : 'border-transparent text-gray-400 hover:text-gray-200'
@@ -473,10 +486,39 @@ export default function LeftPanel({
   const innerContent = (
     <>
       {/* Tab content */}
-      <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-5">
+      <Scroller of={`${activeTab}|${secondView}`}>
 
         {/* ══ AVATAR TAB ══════════════════════════════════════ */}
         {activeTab === 'avatar' && (
+          <div role="radiogroup" aria-label={t('dlgOnStage')} className="grid grid-cols-2 gap-1 rounded-lg bg-gray-900 p-1">
+            {[0, 1].map((n) => {
+              const on = n === (secondView ? 1 : 0);
+              return (
+                <button
+                  key={n}
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => openSecond(n ? (secondCharacter ? 'adjust' : 'choose') : '')}
+                  className={`flex min-h-11 items-center justify-center gap-2 rounded-md px-1 text-sm font-semibold ${on ? 'bg-gray-200 text-gray-900' : 'text-gray-300 hover:bg-gray-700'}`}
+                >
+                  <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${TONE[n].dot}`} />
+                  {n && !secondCharacter ? '+ ' : ''}{t(n ? 'dlgSecondShort' : 'dlgFirst')}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {activeTab === 'avatar' && secondView && (
+          <SecondCharacterPanel
+            view={secondView}
+            onView={openSecond}
+            onRemoved={() => openSecond('')}
+            onWriteLines={() => { setFalaChoice({ scene: currentSceneId, mode: 'dialogue' }); goToTab('fala'); }}
+            uploading={secondUploading}
+            setUploading={setSecondUploading}
+          />
+        )}
+        {activeTab === 'avatar' && !secondView && (
           <>
             <div className="flex flex-col gap-2">
               <button
@@ -857,7 +899,7 @@ export default function LeftPanel({
               </>)}
             </div>
 
-            {falaMode === 'dialogue' && <DialoguePanel language={editingLanguage} uploading={secondUploading} onSetup={openSecond} />}
+            {falaMode === 'dialogue' && <DialoguePanel language={editingLanguage} uploading={secondUploading} onSetup={(view) => { openSecond(view); goToTab('avatar'); }} />}
 
             {falaMode === 'narration' && audio && (
               <AudioPanel
@@ -1110,32 +1152,23 @@ export default function LeftPanel({
           </div>
         )}
 
-      </div>
+      </Scroller>
     </>
   );
 
-  const setupOpen = activeTab === 'fala' && falaMode === 'dialogue' && secondSetup.scene === currentSceneId && Boolean(secondSetup.view);
   // On a phone, choosing or placing a character is done looking at it: the
   // stage takes the room above the drawer instead of going under it, where
   // only a head was left showing.
-  const sharesStage = Boolean(mobilePanelTab) && (activeTab === 'avatar' || setupOpen);
+  const sharesStage = Boolean(mobilePanelTab) && activeTab === 'avatar';
   useEffect(() => { onStageShared?.(sharesStage); }, [sharesStage, onStageShared]);
-  const secondPanel = setupOpen && (
-    <SecondCharacterPanel
-      view={secondSetup.view}
-      onView={openSecond}
-      onBack={() => openSecond('')}
-      uploading={secondUploading}
-      setUploading={setSecondUploading}
-    />
-  );
 
   // ── Render: sidebar (desktop) + drawer (mobile) ──────────────
   return (
     <>
       {/* Desktop sidebar */}
       <aside data-tour="left-panel" className="hidden md:flex md:w-80 md:shrink-0 md:flex-col bg-gray-800 border-r border-gray-700 overflow-hidden">
-        {secondPanel || <>{tabBar}{innerContent}</>}
+        {tabBar}
+        {innerContent}
       </aside>
 
       {/* Mobile drawer */}
@@ -1150,7 +1183,7 @@ export default function LeftPanel({
             <button onClick={onMobilePanelClose} aria-label={t('lpClosePanel')} className="flex min-h-8 shrink-0 items-center justify-center">
               <div className="w-10 h-1 bg-gray-600 rounded-full" />
             </button>
-            {secondPanel || innerContent}
+            {innerContent}
           </div>
         </>
       )}

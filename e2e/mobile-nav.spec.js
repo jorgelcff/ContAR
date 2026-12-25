@@ -11,10 +11,10 @@ test.describe('Editor — mobile bottom nav', () => {
     await authedPage.goto('/editor');
     const bottomNav = authedPage.locator('nav');
     await bottomNav.waitFor({ timeout: 15000 });
-    await bottomNav.getByText('Avatar').click();
+    await bottomNav.getByText('Personagens').click();
     await expect(authedPage.getByRole('button', { name: /criar avatar/i }).last()).toBeVisible();
 
-    // One tap on "Fala" must open the Fala drawer directly, not just close Avatar's.
+    // One tap on "Fala" must open the Fala drawer directly, not just close the other one.
     await bottomNav.getByText('Fala').click();
     await expect(authedPage.getByPlaceholder(/texto da fala/i).last()).toBeVisible({ timeout: 5000 });
   });

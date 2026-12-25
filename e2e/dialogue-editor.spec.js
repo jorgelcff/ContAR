@@ -31,15 +31,16 @@ test('the editor writes a dialogue the server keeps and gives back', async ({ pa
   await page.getByRole('radio', { name: /^diálogo$/i }).click();
   const panel = page.getByTestId('dialogue-panel');
   await panel.getByRole('button', { name: /adicionar o personagem 2/i }).click();
-  // The second character takes the whole side panel, and gives it back.
+  // Who is on stage is chosen in the Characters tab: the button goes there.
   const setup = page.getByTestId('second-setup');
   await setup.getByTestId('second-chooser').getByRole('button', { name: /camiseta branca/i }).click();
   await expect(panel).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: 'Personagem 2' })).toHaveAttribute('aria-checked', 'true');
   // Nothing is cut off at the panel's edge: the numbers used to be.
-  expect(await setup.locator('> div').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  expect(await setup.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
   await setup.getByRole('button', { name: /frente a frente/i }).click();
   await expect(setup.getByText('-30°')).toBeInViewport();
-  await setup.getByRole('button', { name: /voltar/i }).click();
+  await setup.getByRole('button', { name: /escrever as falas/i }).click();
   await expect(panel.getByTestId('character-2')).toBeVisible();
   await panel.getByRole('button', { name: /personagem 1 fala/i }).click();
   await panel.getByRole('button', { name: /personagem 2 fala/i }).click();

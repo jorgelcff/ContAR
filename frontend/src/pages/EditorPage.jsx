@@ -1051,6 +1051,7 @@ export default function EditorPage() {
           mobilePanelTab={mobilePanelTab}
           onMobilePanelClose={() => setMobilePanelTab(null)}
           onStageShared={setStageShared}
+          onMobileTab={setMobilePanelTab}
           avatarClips={avatarClips}
           jawApi={jawApi}
           lipsyncCapability={lipsyncCapability}

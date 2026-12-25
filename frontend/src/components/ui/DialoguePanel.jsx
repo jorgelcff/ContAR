@@ -13,9 +13,9 @@ import { packCues } from '../../utils/mouthCues';
 
 /**
  * The Fala tab in dialogue mode (docs/historias-interativas.md, section 5):
- * who is on stage, each one's voice, and the lines in turns. Acts on the
+ * each character's voice, and the lines in turns. Acts on the
  * language the tab is pointed at, like the narration. The second character's
- * model, pose and place have a view of their own (SecondCharacterPanel).
+ * model, pose and place are chosen in the Characters tab (SecondCharacterPanel).
  */
 export default function DialoguePanel({ language, uploading, onSetup }) {
   const { t } = useTranslation();

@@ -46,3 +46,23 @@ test.describe('on a phone', () => {
     await expect.poll(async () => (await stage.boundingBox()).height).toBeGreaterThan(300);
   });
 });
+
+test('both characters are chosen in one tab, which leads to their lines', async ({ authedPage: page }) => {
+  test.setTimeout(60_000);
+  await page.goto('/editor');
+  await page.locator('[data-tour="scene-canvas"]').waitFor({ timeout: 20_000 });
+  await page.getByTestId('ready-characters').getByRole('button', { name: 'Camiseta branca' }).click();
+  await page.getByRole('radio', { name: '+ Personagem 2' }).click();
+  await page.getByTestId('second-chooser').getByRole('button', { name: 'Camiseta branca' }).click();
+  await page.getByRole('button', { name: 'Frente a frente' }).click();
+  // Back and forth between the two keeps what was chosen.
+  await page.getByRole('radio', { name: 'Personagem 1' }).click();
+  await expect(page.getByTestId('second-setup')).toHaveCount(0);
+  await page.getByRole('radio', { name: 'Personagem 2' }).click();
+  await expect(page.getByRole('button', { name: 'Frente a frente' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Escrever as falas' }).click();
+  await expect(page.getByTestId('dialogue-panel').getByTestId('character-2')).toBeVisible();
+  // And from the lines back to the character.
+  await page.getByTestId('character-2').getByRole('button', { name: /modelo, pose e lugar/i }).click();
+  await expect(page.getByTestId('second-setup')).toBeVisible();
+});

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { AidHold } from '../utils/bodyAids';
 import { isSpeakerPreset, resolveSpeakerStyle, SPEAKER_STYLES } from '../utils/speakerStyles';
 import { retargetRotationTracks, bodyFrame } from '../utils/retarget';
 import {
@@ -217,6 +218,7 @@ export class AnimationController {
       });
     });
     this._targetFrame = this._computeTargetFrame();
+    this._aid = new AidHold(model);
 
     this.addClips(clips);
   }
@@ -797,6 +799,8 @@ export class AnimationController {
     this._updateBlink(delta);
     this._updateBreathing(delta);
     this._updateSpeakerGestures(paced);
+    // Last, so no layer above moves a hand off its cane or a leg off its chair.
+    this._aid.update();
 
     if (easing) this._drawEasing(easing, delta);
   }
@@ -852,7 +856,8 @@ export class AnimationController {
    * no IK solver needed.
    */
   _groundClamp() {
-    if (!this._currentAction || !this._boneMapper) return;
+    // Whoever is seated is held up by the chair, not by their feet.
+    if (!this._currentAction || !this._boneMapper || this._aid.seated) return;
 
     const hipsBone = this._boneMapper.get('hips');
     if (!hipsBone) { this._hipsRestY = null; return; }

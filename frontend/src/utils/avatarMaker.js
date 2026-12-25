@@ -34,6 +34,7 @@ export const ACCESSORIES = ['glasses', 'hearing', 'headphones'];
 
 export const NEW_LOOK = {
   base: 'gray-tshirt', face: '', faceMix: 0.5, hairStyle: '', skin: '', shirt: '', trousers: '', hair: '', accessories: [], age: 'adult', build: 'medium',
+  top: '', bottom: '', over: '', overColor: '', headwear: '', headwearColor: '', aid: '', aidColor: '', limb: '',
 };
 
 /**

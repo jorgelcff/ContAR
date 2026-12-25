@@ -1,11 +1,16 @@
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
-  ageFace, baseById, faceShare, hairPlan, isEar, isScalp, mixFaces, sameSpots, paintPartings, scalpShare, shadeScalp, swapScalp, tintAreas,
+  AREA, ageFace, baseById, faceShare, hairPlan, isEar, isScalp, mixFaces, sameSpots, paintPartings, scalpShare, shadeScalp, swapScalp, tintAreas,
 } from './avatarMaker';
 import {
   boxBraids, boxParting, coilyHair, cornrows, drawBraid, drawCoils, headSurface, rowParting, scalpPatch, shouldersUnder,
 } from './hairShapes';
+import { artificialLeg, cane, sit, wheelchair } from './aidShapes';
 import { isChanged, reshape } from './bodyShapes';
+import { bareLegs, clothesPlan, isLeg, thinLeg, wearPart } from './outfits';
+import { cloudOf, drawCloth, shellOf, skirtOf } from './garments';
+import { aroundNeck, drawVeil, faceEdge, hijab, knotOf, wrap } from './headwear';
 
 /** The 3D side of utils/avatarMaker.js: builds what a look describes. */
 
@@ -50,9 +55,31 @@ function fromHead(mesh, head) {
   return out;
 }
 
+/** Which bone holds each vertex most. */
+function mainBones(mesh) {
+  const { skinIndex, skinWeight } = mesh.geometry.attributes;
+  return Array.from({ length: skinIndex.count }, (_, i) => {
+    let k = 0;
+    for (let c = 1; c < 4; c += 1) if (skinWeight.getComponent(i, c) > skinWeight.getComponent(i, k)) k = c;
+    return mesh.skeleton.bones[skinIndex.getComponent(i, k)].name;
+  });
+}
+
+/** Where on a leg a vertex is, 0 at the hip, 1 at the knee, 2 at the ankle, and how far from the bone. */
+function alongLeg(bones, side) {
+  const [hip, knee, foot] = ['UpLeg', 'Leg', 'Foot'].map((n) => bones[side + n].getWorldPosition(new THREE.Vector3()));
+  const line = (t) => (t < 1 ? hip.clone().lerp(knee, t) : knee.clone().lerp(foot, t - 1));
+  return {
+    of: (p) => { const t = p.y > knee.y ? (hip.y - p.y) / (hip.y - knee.y) : 1 + (knee.y - p.y) / (knee.y - foot.y); return [t, p.clone().sub(line(t))]; },
+    at: (t, away) => line(t).add(away),
+  };
+}
+
 /**
  * Works out where each vertex would be with all of the other's face (eyes and
- * teeth too) or, for `part` 'scalp', the top of its head. Both models must still
+ * teeth too) or, for `part` 'scalp', the top of its head, or for 'legs' its hems
+ * and shoes, which are modelled on the body ('calves': no shoes, and thinned
+ * from trousers to bare legs). Both models must still
  * be in the pose they came in.
  * @returns {(mix: number) => void}  sets how much, 0 to 1
  */
@@ -65,19 +92,37 @@ export function prepareHead(model, other, part = 'face') {
     const twin = !isHair(mesh) && (part === 'face' || isBody(mesh)) && theirs.meshes.find((m) => m.name === mesh.name);
     if (!twin || !mesh.isSkinnedMesh) continue;
     const at = spots(mesh);
-    const target = fromHead(twin, theirs.bones.Head);
-    const match = sameSpots(at, spots(twin), { from: fromHead(mesh, head), to: target });
+    const low = part === 'legs' || part === 'calves';
+    const target = low ? cloudOf(twin) : fromHead(twin, theirs.bones.Head);
+    const from = low ? cloudOf(mesh) : fromHead(mesh, head);
+    const match = sameSpots(at, spots(twin), { from, to: target });
+    const main = low && mainBones(mesh);
+    const leg = main && ['Left', 'Right'].map((s) => [alongLeg(mine.bones, s), alongLeg(theirs.bones, s)]);
     const { skinIndex, skinWeight } = mesh.geometry.attributes;
     mesh.geometry.setAttribute('position', plain(mesh.geometry.attributes.position));
     const position = mesh.geometry.attributes.position;
+    if (leg) mesh.geometry.setAttribute('normal', plain(mesh.geometry.attributes.normal));
+    const facing = mesh.geometry.attributes.normal;
+    const theirFacing = twin.geometry.attributes.normal;
     const rest = position.array.slice();
     const moves = [];
     const bone = new THREE.Matrix4();
     const blend = new THREE.Matrix4();
     const goal = new THREE.Vector3();
     for (let i = 0; i < position.count; i += 1) {
-      const share = isBody(mesh) ? (part === 'face' ? faceShare : scalpShare)(at[i * 2], at[i * 2 + 1]) : 1;
-      if (match[i] < 0 || share <= 0) continue;
+      let share = 1;
+      if (leg) {
+        if (!/(Leg|Foot|Toe)/.test(main[i]) || (part === 'calves' && !isLeg(at[i * 2], at[i * 2 + 1]))) continue;
+        const [own, other] = leg[main[i].startsWith('Left') ? 0 : 1];
+        const matched = match[i] >= 0;
+        const [t, away] = matched ? other.of(goal.fromArray(target, match[i] * 3)) : own.of(goal.fromArray(from, i * 3));
+        // From above the knee down, where the two begin to differ.
+        share = Math.min(1, Math.max(0, (t - 0.35) / 0.35));
+        if (part === 'calves') { const k = thinLeg(t, Math.hypot(away.x, away.z)); away.x *= k; away.z *= k; }
+        goal.copy(own.at(t, away));
+        if (matched && share > 0) facing.setXYZ(i, ...[0, 1, 2].map((c) => facing.getComponent(i, c) * (1 - share) + theirFacing.getComponent(match[i], c) * share));
+      } else if (isBody(mesh)) share = (part === 'face' ? faceShare : scalpShare)(at[i * 2], at[i * 2 + 1]);
+      if ((match[i] < 0 && !leg) || share <= 0) continue;
       // The skeleton moves a vertex by a blend of its bones; undone here to
       // know where the vertex has to start from to end up at the goal.
       const e = blend.elements.fill(0);
@@ -88,8 +133,8 @@ export function prepareHead(model, other, part = 'face') {
         bone.multiplyMatrices(mesh.skeleton.bones[j].matrixWorld, mesh.skeleton.boneInverses[j]);
         for (let c = 0; c < 16; c += 1) e[c] += bone.elements[c] * w;
       }
-      goal.fromArray(target, match[i] * 3).applyMatrix4(head.matrixWorld)
-        .applyMatrix4(blend.invert()).applyMatrix4(bone.copy(mesh.bindMatrix).invert());
+      if (!leg) goal.fromArray(target, match[i] * 3).applyMatrix4(head.matrixWorld);
+      goal.applyMatrix4(blend.invert()).applyMatrix4(bone.copy(mesh.bindMatrix).invert());
       moves.push([i * 3, (goal.x - rest[i * 3]) * share, (goal.y - rest[i * 3 + 1]) * share, (goal.z - rest[i * 3 + 2]) * share]);
     }
     jobs.push({ position, rest, moves });
@@ -288,7 +333,7 @@ export function wearAccessory(model, kind) {
     // Over the hair, whatever the hair: as wide and as tall as this head is.
     const box = { side: 0, skin: 0, top: 0 };
     const v = new THREE.Vector3();
-    for (const mesh of meshes.filter((m) => isHair(m) || isBody(m))) {
+    for (const mesh of meshes.filter((m) => isHair(m) || isBody(m) || /cloth_head/.test(m.name))) {
       for (let i = 0; i < mesh.geometry.attributes.position.count; i += 1) {
         mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld).sub(mid);
         if (v.z < -0.13 || v.z > -0.05) continue;
@@ -338,13 +383,32 @@ export function readAreas(image) {
   return Uint8Array.from({ length: SIZE * SIZE }, (_, i) => AREA_OF[(data[i * 4] << 16) | (data[i * 4 + 1] << 8) | data[i * 4 + 2]] || 0);
 }
 
+/** The folds of cropped trousers were left showing through long ones: they are in this picture. */
+function layRelief(meshes, body, layers) {
+  const { canvas, ctx } = draw(body.material.normalMap.image);
+  const picture = ctx.getImageData(0, 0, SIZE, SIZE);
+  for (const [worn, map] of layers) {
+    const theirs = map && draw(map.image).ctx.getImageData(0, 0, SIZE, SIZE).data;
+    for (let i = 0; i < worn.length; i += 1) {
+      if (!worn[i]) continue;
+      for (let c = 0; c < 3; c += 1) picture.data[i * 4 + c] = theirs ? theirs[i * 4 + c] : [128, 128, 255][c];
+    }
+  }
+  ctx.putImageData(picture, 0, 0);
+  const texture = body.material.normalMap.clone();
+  texture.source = new THREE.Source(canvas);
+  texture.needsUpdate = true;
+  const { material } = body;
+  for (const mesh of meshes) if (mesh.material === material) mesh.material.normalMap = texture;
+}
+
 /**
  * The pictures of a built character, ready to be painted again and again from
  * the original.
- * @param {{areas: Uint8Array, face?: THREE.Object3D, scalp?: {model: THREE.Object3D, areas: Uint8Array}, shaded?: boolean, partings?: Function}} from
+ * @param {{areas: Uint8Array, face?: THREE.Object3D, scalp?: {model: THREE.Object3D, areas: Uint8Array}, shaded?: boolean, partings?: Function, clothes?: {part: string, model: THREE.Object3D, areas: Uint8Array}[], legs?: boolean}} from
  * @returns {(colors: object) => void}
  */
-export function preparePaint(model, { areas, face, scalp, shaded, partings }) {
+export function preparePaint(model, { areas, face, scalp, shaded, partings, clothes = [], legs }) {
   const { meshes, body } = parts(model);
   const sheets = [];
   const pictureOf = (other) => draw(parts(other).body.material.map.image).ctx.getImageData(0, 0, SIZE, SIZE).data;
@@ -365,6 +429,12 @@ export function preparePaint(model, { areas, face, scalp, shaded, partings }) {
   };
   add(meshes.filter((m) => !isHair(m) && m.material.map && (m.material.map === body.material.map || m.material.name === body.material.name)), body.material.map, marks);
   const skin = sheets[0].original.data;
+  const relief = [];
+  for (const { part, model: other, areas: theirAreas } of clothes) {
+    relief.push([wearPart(skin, marks, { px: pictureOf(other), areas: theirAreas }, part, SIZE), parts(other).body.material.normalMap]);
+  }
+  if (legs) relief.push([bareLegs(skin, marks, SIZE), null]);
+  if (relief.length && body.material.normalMap) layRelief(meshes, body, relief);
   if (scalp) swapScalp(skin, marks, pictureOf(scalp.model), scalp.areas, SIZE);
   if (shaded) shadeScalp(skin, marks, SIZE);
   partings?.(skin, marks);
@@ -386,15 +456,20 @@ export function preparePaint(model, { areas, face, scalp, shaded, partings }) {
  * @returns {Promise<{gltf: object, setMix: (n: number) => void, paint: (colors: object) => void}>}
  */
 export async function buildLook(look, { load, loadImage }) {
-  const plan = hairPlan(look);
+  // Under a veil or a turban there is no room for another hair.
+  const plan = hairPlan(look.headwear ? { ...look, hairStyle: 'bald' } : look);
   const model = (id) => (id ? load(baseById(id).model) : null);
   const areasOf = (id) => (id ? loadImage(baseById(id).areas).then(readAreas) : null);
-  const [gltf, areas, face, wig, bare, bareAreas] = await Promise.all([
+  const { top, bottom, skirt, calves } = clothesPlan(look);
+  const [gltf, areas, face, wig, bare, bareAreas, topOf, topAreas, bottomOf, bottomAreas, calvesOf] = await Promise.all([
     model(look.base), areasOf(look.base), model(look.face), model(plan.wig), model(plan.scalp), areasOf(plan.scalp),
+    model(top), areasOf(top), model(bottom), areasOf(bottom), model(calves),
   ]);
-  for (const g of [gltf, face, wig, bare]) g?.scene.updateMatrixWorld(true);
+  for (const g of [gltf, face, wig, bare, bottomOf, calvesOf]) g?.scene.updateMatrixWorld(true);
   const { scene } = gltf;
   if (bare) prepareHead(scene, bare.scene, 'scalp')(1);
+  if (bottomOf) prepareHead(scene, bottomOf.scene, 'legs')(1);
+  if (calvesOf) prepareHead(scene, calvesOf.scene, 'calves')(1);
   const mixFace = face ? prepareHead(scene, face.scene) : () => {};
   mixFace(look.faceMix);
   // Before the hair and the accessories, which are measured on the head they go on.
@@ -404,12 +479,242 @@ export async function buildLook(look, { load, loadImage }) {
   if (!plan.keep) parts(scene).hair?.removeFromParent();
   if (wig) wearHair(scene, wig.scene, old, shape?.head);
   const partings = plan.made ? growHair(scene, plan.made) : null;
-  const paint = preparePaint(scene, {
+  const dye = wearGarments(scene, { skirt, over: look.over, seated: look.aid === 'wheelchair' });
+  const paintSkin = preparePaint(scene, {
     areas, face: face?.scene, scalp: bare && { model: bare.scene, areas: bareAreas }, shaded: plan.made === 'afro' || plan.made === 'coils', partings,
+    clothes: [topOf && { part: 'top', model: topOf.scene, areas: topAreas }, bottomOf && { part: 'bottom', model: bottomOf.scene, areas: bottomAreas }].filter(Boolean),
+    legs: Boolean(skirt),
   });
+  const dyeHead = wearOnHead(scene, look.headwear);
+  const paint = (colors) => { paintSkin(colors); dye(colors); dyeHead(colors); };
   paint(look);
   for (const kind of look.accessories) wearAccessory(scene, kind);
-  return { gltf, setMix, paint };
+  replaceLimb(scene, look.limb, look.limb === 'leg' ? bottomAreas || areas : topAreas || areas);
+  const dyeAid = giveAid(scene, look);
+  dyeAid(look);
+  return { gltf, setMix, paint: (colors) => { paint(colors); dyeAid(colors); } };
+}
+
+const FABRIC = { trousers: '#39455e', over: '#e09a2f', lab: '#f4f5f6', head: '#3f8f5f' };
+
+/** The bones of a body by name: their number in its skeleton, and where they are. */
+function jointsOf(body) {
+  const joints = { index: {}, at: {} };
+  body.skeleton.bones.forEach((b, i) => { joints.index[b.name] = i; joints.at[b.name] = b.getWorldPosition(new THREE.Vector3()); });
+  return joints;
+}
+
+function putOn(model, body, geometry, material, name) {
+  const mesh = new THREE.SkinnedMesh(geometry, material);
+  mesh.name = name;
+  model.add(mesh);
+  mesh.updateMatrixWorld(true);
+  const { bones } = body.skeleton;
+  mesh.bind(new THREE.Skeleton(bones, bones.map((b) => b.matrixWorld.clone().invert())), new THREE.Matrix4());
+}
+
+/**
+ * A veil, a turban or a scarf (utils/headwear.js).
+ * @returns {(colors: object) => void}  colours it as chosen
+ */
+export function wearOnHead(model, kind) {
+  if (!kind) return () => {};
+  const { body, head, points, mid } = headCloud(model);
+  const main = mainBones(body);
+  const joints = jointsOf(body);
+  const index = body.geometry.index.array;
+  const at = spots(body);
+  // An adult's eyes are 6 cm above the joint of the head.
+  const k = (mid.y - joints.at.Head.y) / 0.054;
+  const centre = mid.clone().add(new THREE.Vector3(0, 0.025, -0.085).multiplyScalar(k));
+  const onHead = (i) => main[i] === 'Head';
+  const material = new THREE.MeshStandardMaterial({ roughness: 0.88, side: THREE.DoubleSide });
+  const rigid = (geometry) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = `h_cloth_head_${kind}`;
+    model.add(mesh);
+    mesh.applyMatrix4(model.matrixWorld.clone().invert());
+    mesh.updateMatrixWorld(true);
+    head.attach(mesh);
+  };
+  if (kind === 'hijab') {
+    const surface = headSurface(points, index, centre, (i) => (!onHead(i) && main[i] !== 'Neck') || isEar(at[i * 2], at[i * 2 + 1]));
+    // The ears are under it, and their tips came through.
+    const kept = [];
+    for (let f = 0; f < index.length; f += 3) if (![0, 1, 2].some((c) => isEar(at[index[f + c] * 2], at[index[f + c] * 2 + 1]))) kept.push(index[f], index[f + 1], index[f + 2]);
+    body.geometry.setIndex(kept);
+    let chin = Infinity;
+    for (let i = 0; i < main.length; i += 1) if (onHead(i) && Math.abs(points[i * 3]) < 0.01 && points[i * 3 + 2] > mid.z - 0.035 * k) chin = Math.min(chin, points[i * 3 + 1]);
+    const face = new THREE.Vector3(0, (mid.y + 0.055 * k + chin) / 2, mid.z);
+    const half = { x: 0.061, y: (mid.y + 0.055 * k - chin) / 2 / k + 0.001 };
+    const neck = aroundNeck(points, (i) => !/Arm|Hand/.test(main[i]), centre);
+    const map = new THREE.CanvasTexture(drawVeil(512, half));
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.flipY = false;
+    const veil = new THREE.MeshStandardMaterial({ map, roughness: 0.88, side: THREE.DoubleSide, alphaTest: 0.5 });
+    const cloth = hijab(surface, neck, { chin, face, neck: joints.at.Neck.y, size: k }, joints);
+    putOn(model, body, cloth, veil, 'h_cloth_head_hijab');
+    rigid(faceEdge(cloth, face, { x: half.x * k, y: half.y * k }, k));
+    return ({ headwearColor }) => { for (const m of [veil, material]) m.color.set(headwearColor || FABRIC.head); };
+  }
+  const surface = headSurface(points, index, centre, (i) => !onHead(i) || isEar(at[i * 2], at[i * 2 + 1]));
+  const { geometry, nape } = wrap(surface, mid, k, kind === 'turban');
+  rigid(geometry);
+  if (kind === 'scarf') knotOf(nape, k).forEach(rigid);
+  return ({ headwearColor }) => { material.color.set(headwearColor || FABRIC.head); };
+}
+
+/**
+ * Puts on what is made here (utils/garments.js).
+ * @returns {(colors: object) => void}  colours it as chosen
+ */
+export function wearGarments(model, { skirt, over, seated }) {
+  const { body } = parts(model);
+  if (!skirt && !over) return () => {};
+  model.updateMatrixWorld(true);
+  const points = cloudOf(body);
+  const joints = jointsOf(body);
+  const main = mainBones(body);
+  const { at } = joints;
+  const pieces = [];
+  const dress = (geometry, name) => {
+    const map = new THREE.CanvasTexture(drawCloth(64));
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.flipY = false;
+    map.wrapS = THREE.RepeatWrapping;
+    map.wrapT = THREE.RepeatWrapping;
+    map.repeat.set(24, 24);
+    const material = new THREE.MeshStandardMaterial({ map, roughness: 0.9, side: THREE.DoubleSide });
+    putOn(model, body, geometry, material, `h_cloth_${name}`);
+    pieces.push([material, name]);
+  };
+  const lower = (i) => /^(Hips|Spine|LeftUpLeg|RightUpLeg|LeftLeg|RightLeg)$/.test(main[i]);
+  const waist = at.Spine.y + 0.02;
+  const trunk = (i) => lower(i) || main[i] === 'Spine1';
+  if (skirt) {
+    const knee = at.LeftLeg.y;
+    // Seated, a short one opens and rides up: it is cut to cover the knees.
+    const short = seated ? knee - 0.14 * (knee - at.LeftFoot.y) / 0.42 : knee + 0.02;
+    dress(skirtOf(points, lower, joints, { from: waist, to: skirt === 'skirt' ? short : at.LeftFoot.y + 0.02, flare: skirt === 'skirt' && !seated ? 0.2 : 0.1 }), 'skirt');
+  }
+  if (over) {
+    const lab = over === 'labcoat';
+    // Seated, a long tail would go through the seat.
+    const end = lab && !seated ? at.LeftLeg.y + 0.1 : at.LeftUpLeg.y - 0.02;
+    const neck = at.Neck.y;
+    // Open in front: a hand's width at the chest, closing to a slit at the waist.
+    const open = (y) => 0.022 + 0.045 * Math.min(1, Math.max(0, (y - waist - 0.05) / (neck - waist - 0.05)));
+    const covers = (i) => {
+      if (!/^(Hips|Spine\d?|(Left|Right)(Shoulder|Arm|ForeArm))$/.test(main[i])) return false;
+      const [x, y, z] = [points[i * 3], points[i * 3 + 1], points[i * 3 + 2]];
+      if (y < waist + 0.02 && Math.abs(x) < at.LeftArm.x) return false;
+      return !(z > at.Spine2.z && Math.abs(x) < open(y) - 0.008);
+    };
+    const trim = (p) => { if (p.z > at.Spine2.z && Math.abs(p.x) < open(p.y) + 0.008) p.x = Math.sign(p.x) * open(p.y); };
+    dress(shellOf(body, points, covers, 0.014, trim), over);
+    dress(skirtOf(points, trunk, joints, { from: waist + 0.05, to: end, flare: 0.1, tight: 0.016, off: skirt ? 0.03 : 0.02, gap: open, folds: 0.02 }), over);
+  }
+  return ({ trousers, overColor }) => {
+    for (const [material, name] of pieces) material.color.set(name === 'skirt' ? trousers || FABRIC.trousers : overColor || (name === 'labcoat' ? FABRIC.lab : FABRIC.over));
+  };
+}
+
+/**
+ * An artificial leg below the right knee, or an artificial left hand and
+ * forearm (just the hand, where a sleeve covers the arm).
+ */
+export function replaceLimb(model, limb, areas) {
+  if (!limb) return;
+  model.updateMatrixWorld(true);
+  const { body, bones } = parts(model);
+  const index = body.geometry.index.array;
+  const points = cloudOf(body);
+  const y = (f) => (points[index[f] * 3 + 1] + points[index[f + 1] * 3 + 1] + points[index[f + 2] * 3 + 1]) / 3;
+  const main = mainBones(body);
+  const at = spots(body);
+  const areaOf = (i) => areas[Math.floor(at[i * 2 + 1] * SIZE) * SIZE + Math.floor(at[i * 2] * SIZE)];
+  const keep = [];
+  if (limb === 'leg') {
+    const { RightLeg: knee, RightFoot: foot } = jointsOf(body).at;
+    const from = knee.y - 0.13 * (knee.y - foot.y);
+    let r = 0;
+    for (let i = 0; i < main.length; i += 1) if (main[i] === 'RightLeg' && Math.abs(points[i * 3 + 1] - from) < 0.012) r = Math.max(r, Math.hypot(points[i * 3] - knee.x, points[i * 3 + 2] - knee.z));
+    for (let f = 0; f < index.length; f += 3) {
+      const calf = /^Right(Leg|Foot)$/.test(main[index[f]]) && y(f) < from && (y(f) > foot.y + 0.06 || areaOf(index[f]) !== 0);
+      if (!calf) keep.push(index[f], index[f + 1], index[f + 2]);
+    }
+    body.geometry.setIndex(keep);
+    const leg = artificialLeg(knee, foot, r || 0.055);
+    model.add(leg);
+    leg.updateMatrixWorld(true);
+    bones.RightLeg.attach(leg);
+    return;
+  }
+  const { LeftForeArm: elbow, LeftHand: wrist } = jointsOf(body).at;
+  const from = elbow.x + 0.2 * (wrist.x - elbow.x);
+  const made = [];
+  for (let f = 0; f < index.length; f += 3) {
+    const i = index[f];
+    const bare = areaOf(i) === AREA.skin;
+    (/^Left(ForeArm|Hand|Finger)/.test(main[i]) && points[i * 3] > from && bare ? made : keep).push(i, index[f + 1], index[f + 2]);
+  }
+  body.geometry.setIndex(keep);
+  const whole = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal', 'skinIndex', 'skinWeight']) whole.setAttribute(name, body.geometry.attributes[name]);
+  whole.setIndex(made);
+  const hand = new THREE.SkinnedMesh(mergeVertices(whole.toNonIndexed()), new THREE.MeshStandardMaterial({ color: '#34373e', roughness: 0.42, metalness: 0.15 }));
+  hand.name = 'h_hand';
+  body.parent.add(hand);
+  hand.position.copy(body.position); hand.quaternion.copy(body.quaternion); hand.scale.copy(body.scale);
+  hand.updateMatrixWorld(true);
+  hand.bind(body.skeleton, body.bindMatrix);
+  // A short sleeve leaves the start of it in sight.
+  if (!made.some((i) => points[i * 3] < from + 0.02)) return;
+  const slice = new THREE.Box3();
+  for (let i = 0; i < main.length; i += 1) if (main[i] === 'LeftForeArm' && Math.abs(points[i * 3] - from) < 0.012) slice.expandByPoint(new THREE.Vector3().fromArray(points, i * 3));
+  const [mid, size] = [slice.getCenter(new THREE.Vector3()), slice.getSize(new THREE.Vector3()).multiplyScalar(0.5)];
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(1.07, 1.03, 0.022, 28, 1, true).rotateZ(Math.PI / 2).scale(1, size.y, size.z).translate(from, mid.y, mid.z), new THREE.MeshStandardMaterial({ color: '#b9bec6', roughness: 0.3, metalness: 0.6, side: THREE.DoubleSide }));
+  cuff.name = 'h_cuff';
+  model.add(cuff);
+  cuff.updateMatrixWorld(true);
+  bones.LeftForeArm.attach(cuff);
+}
+
+/** Puts the body on its chair or beside its cane (utils/bodyAids.js keeps it there). */
+export function giveAid(model, look) {
+  const { aid } = look;
+  if (!aid) return () => {};
+  model.updateMatrixWorld(true);
+  const { body, bones } = parts(model);
+  let node;
+  if (aid === 'wheelchair') {
+    const { at } = jointsOf(body);
+    const points = cloudOf(body);
+    const main = mainBones(body);
+    let half = 0; let back = 0; let thigh = 0;
+    const middle = (at.LeftUpLeg.y + at.LeftLeg.y) / 2;
+    for (let i = 0; i < main.length; i += 1) {
+      const [x, y, z] = [points[i * 3], points[i * 3 + 1], points[i * 3 + 2]];
+      if (/^(Hips|LeftUpLeg)$/.test(main[i])) { half = Math.max(half, x); back = Math.max(back, at.LeftUpLeg.z - z); }
+      if (main[i] === 'LeftUpLeg' && Math.abs(y - middle) < 0.03) thigh = Math.max(thigh, at.LeftUpLeg.z - z);
+    }
+    // Under a skirt the knees come through the cloth once they bend.
+    const hem = look.bottom === 'skirt' ? at.LeftLeg.y - 0.07 : look.bottom === 'longskirt' ? at.LeftFoot.y + 0.12 : Infinity;
+    const { index } = body.geometry;
+    const seen = [];
+    for (let f = 0; f < index.count; f += 3) {
+      const face = [0, 1, 2].map((c) => index.getX(f + c));
+      if (!face.every((i) => /^(Left|Right)(UpLeg|Leg)$/.test(main[i]) && points[i * 3 + 1] > hem && points[i * 3 + 1] < at.LeftUpLeg.y + 0.02)) seen.push(...face);
+    }
+    body.geometry.setIndex(seen);
+    sit(model, bones);
+    node = wheelchair(jointsOf(body).at, { half, back, thigh });
+  } else node = cane(aid, jointsOf(body).at);
+  model.add(node);
+  node.updateMatrixWorld(true);
+  const own = {};
+  node.traverse((m) => { if (/_colour$/.test(m.name)) own[m.uuid] = [m.material, m.material.color.clone()]; });
+  return ({ aidColor }) => { for (const [material, color] of Object.values(own)) if (aidColor) material.color.set(aidColor); else material.color.copy(color); };
 }
 
 /** The character as a file, like one that was picked from the computer. */

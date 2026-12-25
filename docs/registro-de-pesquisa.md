@@ -157,7 +157,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | Criador no site publicado | Página pronta em 7,6 s; "Surpreenda-me" em 5,9 s, baixando os arquivos da rede | iPhone 13 emulado no Chromium sem GPU, `9539037`, uma medida só, 25/12/2026. Não é um celular real |
 | Peso das 50 miniaturas do criador | 81 KB somadas | Mesma branch, 25/12/2026 |
 | Testes do criador | 594 unitários passam; os 4 e2e da página passam, com acessibilidade automática (axe) nas quatro abas, nos temas claro e escuro | Mesma branch, 25/12/2026. Não testado: celular real, voz real, RA em aparelho, leitor de tela, e pessoas usando a página |
-| Giro do corpo na pose parado, antes e depois | Cabeça: de 29 graus para o lado para 3. Peito: de 36 para 4. Na VALID, o quadril estava em 0 com o peito em 36, que é a torção vista | Média de 8 s, avatar padrão, padrão antigo e dois da VALID, Chromium, branch `feat/criador-qualidade`, 25/12/2026. Outras dez poses medidas em dois avatares: nenhuma tinha esse giro |
+| Giro do corpo na pose parado, antes e depois | Cabeça: de 29 graus para o lado para 3. Peito: de 36 para 4. Na VALID, o quadril estava em 0 com o peito em 36, que é a torção vista | Média de 8 s, avatar padrão, padrão antigo e dois da VALID, Chromium, `7bf0e17`, 25/12/2026. Outras dez poses medidas em dois avatares: nenhuma tinha esse giro |
 | Personagens com jaleco e bengala, casaco e bengala branca, salvos e abertos de novo | 1,88 e 2,21 MB, com boca e pose certas | Duas combinações conferidas por imagem, Chromium, mesma branch, 25/12/2026. Não testado: celular real, RA em aparelho |
 
 **Limites conhecidos**
@@ -213,7 +213,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 25/12/2026 | Tranças que seguem o formato da cabeça, com divisões no couro cabeludo | `199bea9` |
 | 25/12/2026 | Idades, tipos de corpo, roupas, véu, turbante, cadeira de rodas, bengalas e próteses no criador | `9ffb286` |
 | 25/12/2026 | Dez pessoas prontas, rosto e silhueta separados, controles contínuos, estampas, miniaturas, desfazer e rascunho no criador | `9539037` |
-| 25/12/2026 | Personagem parado de frente, mãos nas bengalas, jaleco e casaco refeitos, girar e aproximar no criador | branch `feat/criador-qualidade` |
+| 25/12/2026 | Personagem parado de frente, mãos nas bengalas, jaleco e casaco refeitos, girar e aproximar no criador | `7bf0e17` |
 
 ## Como manter
 

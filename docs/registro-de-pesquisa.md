@@ -86,6 +86,10 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 25/12/2026 | Avatar que vem com os braços em diagonal tem os braços abertos ao carregar, antes de qualquer movimento | Os movimentos contam a partir de braços na horizontal; sem isso os braços iam para trás do corpo. Vale para qualquer avatar enviado, menos VRM | Medido e visto em imagem |
 | 25/12/2026 | Boca do Rocketbox com receita própria, mais fechada nas vogais | Com os pesos usados nos outros avatares, todo "a" parecia um grito | Ajustado à vista |
 | 25/12/2026 | No celular, com a lista de personagens aberta, o balão de fala some e volta ao fechar a lista; para quem usa sem conta, o painel deixa de cobrir os pés do personagem | Em meia tela o balão saía cortado no topo, e ali se olha o personagem, não o texto. O painel cobria 64 pixels do palco | Visto no site em iPhone emulado; medido em três tamanhos de tela |
+| 25/12/2026 | Construir o criador também sobre o corpo do MakeHuman e **comparar os dois lado a lado** na página de teste; manter **um só** no fim, ainda não decidido qual | O autor pediu a troca, e depois explicou que esperava somar, não trocar. Como ninguém usou o criador, dois corpos para sempre só dobrariam o trabalho; mas o atual só sai se o novo estiver à altura. A licença não pesa: VALID é MIT, MakeHuman é CC0 |
+| 25/12/2026 | No corpo novo, idade em anos (5 a 85) com a estatura mediana de cada idade, e silhueta contínua em vez de duas | Uma criança deixa de ser um adulto reduzido, e não é preciso escolher entre dois corpos. São decisões de projeto, a validar com especialistas |
+| 25/12/2026 | Os doze rostos novos aparecem por número e no mesmo tom de pele. As divisões por origem que existem nos dados do MakeHuman não são mostradas nem ligadas a um tom | O mesmo motivo do criador atual: não amarrar traço, pele e cabelo num estereótipo |
+| 25/12/2026 | O tronco da textura de pele é apagado em todos os corpos, e o personagem está sempre vestido | As texturas de origem trazem desenho do corpo, e há crianças entre os personagens |
 
 ### O criador diante das 17 diretrizes de Zhang et al.
 
@@ -144,6 +148,7 @@ Várias foram lidas só em parte ou por extração automática. **Abra o origina
 | [HumanForge](https://github.com/abdulrehman043/humanforge) | Que dá para fazer no navegador um criador sobre o MakeHuman. Código MIT, dados CC0. README e parte do código lidos | Crianças: só faz adultos. Projeto novo, sem histórico de manutenção |
 | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) e [versão em glTF](https://github.com/ch-bas/rocketbox-threejs) | 115 pessoas prontas, MIT, com formas de boca. Licença lida; todas vistas em miniatura | Trocar rosto, cabelo ou roupa; variedade: a maioria dos adultos comuns é branca, e há 4 crianças |
 | [Anny, Naver Labs](https://arxiv.org/abs/2511.03589) | Modelo de corpo de todas as idades feito sobre o MakeHuman. Só o resumo lido | Cabelo, roupa e textura |
+| Referência de crescimento da OMS, 5 a 19 anos | Estatura mediana por idade, média entre meninas e meninos, usada para a altura das crianças. Valores transcritos sem reabrir a tabela oficial: conferir antes de citar | Crianças brasileiras em particular |
 
 As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 
@@ -217,6 +222,11 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - 25/12/2026, os 12 do Rocketbox no ContAR, em computador sem GPU com Chromium: arquivos de 0,70 a 1,23 MB, 11 MB no total no servidor; cada história baixa só os que usa. Os sete modelos que já tínhamos à mão (o padrão, o antigo e cinco da VALID) não são alterados pela correção dos braços. Vistos em imagem: seis rostos em cinco sons, os 12 parados, três em nove outras poses e mais três em quatro. No editor, uma pessoa de jaleco e uma criança frente a frente; no celular emulado, a lista e o palco.
 - 25/12/2026, primeiro teste do MakeHuman lado a lado com o criador atual, fora do repositório e do site, em computador sem GPU com Chromium: uma adulta e uma criança de 8 anos, com pele refeita, olhos castanhos e os cabelos feitos por código do ContAR (tranças e puffs). Os nossos cabelos funcionaram na cabeça nova depois de definir onde nasce o cabelo e onde ficam as orelhas. Depois da compressão: adulta com 0,96 MB contra 2,02 da atual; criança com 1,03 contra 2,19. Alturas: 1,11 m na criança do MakeHuman, sem cabelo. Vistos em imagem oito formas de boca e as poses parado e andando.
 - O que esse teste pediu de ajuste: endireitar as pernas ao carregar, descer a língua e os dentes de baixo com a mandíbula, e apagar da textura da pele o desenho do corpo, deixando só rosto, mãos e pés. Falta: divisões do couro cabeludo, sinais de pele, roupas e recursos de deficiência, que hoje dependem do corpo da VALID.
+- 25/12/2026, criador sobre o MakeHuman na página de teste, branch `feat/criador-makehuman`, computador sem GPU com Chromium. As mesmas dez pessoas nos dois corpos, salvas, comprimidas e reabertas: **atual** 1,7 a 2,4 MB, 59 a 100 mil triângulos, 2,8 a 4,7 s para montar e salvar; **novo** 2,7 a 3,2 MB, 35 a 70 mil triângulos, 0,9 a 2,1 s. Uma rodada só, com outra ao mesmo tempo na máquina: os tempos servem para comparar, não como valor absoluto.
+- Mesmo teste: todos os dados do corpo novo somam 4,1 MB no servidor, e abrir o primeiro personagem baixou 1,4 MB, num iPhone 13 emulado. A altura das crianças de 5, 8, 11 e 14 anos ficou a menos de 4 cm da mediana usada (teste automático).
+- Julgado a olho, por imagem: o corpo novo tem proporções de criança e mais variação de corpo; o atual tem pele, rosto e roupa com mais detalhe, porque vêm de fotografias.
+- Defeitos conhecidos do corpo novo: borda do cabelo curto recortada na testa e junto à orelha, listras e bolinhas esticadas no ombro, roupa mais lisa. O vestido do MakeHuman rasgava em corpo largo e foi trocado por camiseta com a saia do ContAR.
+- Não testado no corpo novo: celular real, RA, voz real, leitor de tela, e opinião de especialistas ou de pessoas dos grupos representados.
 - Limites do teste das duas fontes: semelhança e qualidade foram julgadas a olho, por imagem parada; nada foi visto em celular, em RA ou com voz real, nem por especialistas.
 
 ## Em aberto
@@ -240,7 +250,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - [ ] Detalhes de caimento a melhorar: pontas do véu levantam nos ombros, a barriga passa um pouco da cintura da saia no corpo maior, e um resto de sombra aparece no tornozelo sob a saia
 - [ ] Em RA, um personagem criança sozinho aparece do mesmo tamanho que um adulto; com dois, a diferença se mantém
 - [ ] Personagens do Rocketbox: ver em celular real, em RA e com voz real; validar com especialistas quais profissões faltam. O capacete de bombeiro e alguns uniformes são de fora do Brasil
-- [ ] Biblioteca própria de avatares inclusivos: testada em 25/12/2026 sobre o MakeHuman e adiada; serve se faltarem rostos ou crianças
+- [ ] Decidir qual corpo fica no criador, o atual (VALID) ou o do MakeHuman, e retirar o outro
 
 ## Histórico de entregas
 
@@ -272,8 +282,9 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 25/12/2026 | Mais rostos, cabelos, sinais de pele, barbas, recursos de deficiência e símbolos no criador; conferência com as 17 diretrizes | `bf37618` |
 | 25/12/2026 | Pesquisa de fontes de personagem e texto das licenças no site | `29cd29c` |
 | 25/12/2026 | Doze personagens do Rocketbox e braços de avatares em diagonal | `29cd29c` |
-| 25/12/2026 | Palco inteiro à vista ao escolher personagem no celular | branch `fix/palco-escolhendo-personagem` |
-| 25/12/2026 | Primeiro teste do MakeHuman ao lado do criador atual, só registro | branch `docs/makehuman-primeiro-teste` |
+| 25/12/2026 | Palco inteiro à vista ao escolher personagem no celular | `c11a6ba` |
+| 25/12/2026 | Primeiro teste do MakeHuman ao lado do criador atual, só registro | `eb2c208`, na branch |
+| 25/12/2026 | Criador sobre o MakeHuman, ao lado do atual, na página de teste | branch `feat/criador-makehuman`, não publicada |
 
 ## Como manter
 

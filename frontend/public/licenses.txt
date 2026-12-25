@@ -64,3 +64,13 @@ Skin tones: Monk Skin Tone Scale, by Ellis Monk.
 https://skintone.google
 Licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 The colours were adapted to tint each character's own texture.
+
+---------------------------
+
+The measured body of the character maker (frontend/public/characters/human):
+its shapes, skins, eyes, teeth and clothes are data of the MakeHuman project,
+released under CC0 1.0 (public domain). No credit is required; ContAR gives it.
+The hairs in the same folder come from the VALID library, under the MIT License
+above. ContAR changed and packed all of them (frontend/scripts/makehuman.py).
+https://static.makehumancommunity.org/about/license.html
+https://github.com/makehumancommunity/mpfb2

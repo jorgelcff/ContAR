@@ -56,3 +56,32 @@ for (const theme of ['light', 'dark']) {
     });
   });
 }
+
+// The measured body is made of files of this site, so here it is really built.
+test('the other body is built, aged in years, and brought back', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.route('https://cdn.jsdelivr.net/**', (route) => route.abort());
+  await page.goto('/teste/avatar');
+  const main = page.getByTestId('avatar-maker');
+  await expect(main).toHaveAttribute('data-state', 'failed', { timeout: 20_000 });
+  const which = main.getByRole('group', { name: 'Qual corpo' });
+  await which.getByRole('button', { name: 'Novo (MakeHuman)' }).click();
+  await expect(main).toHaveAttribute('data-state', 'ready', { timeout: 45_000 });
+  await main.getByRole('group', { name: 'Idade' }).getByRole('button', { name: 'Criança' }).click();
+  await expect(main.getByText('8 anos')).toBeVisible();
+  await expect(main).toHaveAttribute('data-state', 'ready', { timeout: 45_000 });
+  for (const part of ['Corpo', 'Rosto', 'Cabelo', 'Roupas']) {
+    await main.getByRole('group', { name: 'O que mudar' }).getByRole('button', { name: part }).click();
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+  }
+  await main.getByRole('button', { name: 'Vestido' }).click();
+  await expect(main.getByRole('group', { name: 'Calça ou saia' })).toHaveCount(0);
+  await expect(main).toHaveAttribute('data-state', 'ready', { timeout: 45_000 });
+  await page.reload();
+  await expect(which.getByRole('button', { name: 'Novo (MakeHuman)' })).toHaveAttribute('aria-pressed', 'true');
+  await which.getByRole('button', { name: 'Atual' }).click();
+  await expect(which.getByRole('button', { name: 'Atual' })).toHaveAttribute('aria-pressed', 'true');
+  await main.getByRole('group', { name: 'O que mudar' }).getByRole('button', { name: 'Corpo' }).click();
+  await expect(main.getByRole('group', { name: 'Idade' }).getByRole('button', { name: 'Criança' })).toHaveAttribute('aria-pressed', 'true');
+});

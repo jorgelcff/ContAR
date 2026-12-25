@@ -222,7 +222,7 @@ const cellOf = (d) => [d.x, d.y, d.z].map((c) => Math.floor(c / CELL)).join();
  *
  * @param {(i: number) => boolean} [skip]  vertices that are no place for hair, the ears
  */
-export function headSurface(points, index, centre, skip = () => false) {
+export function headSurface(points, index, centre, skip = () => false, filled = false) {
   const cells = new Map();
   const corners = [];
   const p = [0, 1, 2].map(() => new THREE.Vector3());
@@ -251,7 +251,7 @@ export function headSurface(points, index, centre, skip = () => false) {
     return far;
   };
   const reach = (dir) => {
-    const far = hit(dir);
+    const far = hit(dir) || (filled ? around(dir) : 0);
     // Between an ear left out and the head there is a slit: as far as just before it.
     if (far) last = far;
     return far || last;
@@ -294,7 +294,7 @@ export function headSurface(points, index, centre, skip = () => false) {
       }
       if (found.length > (wide < 0.3 ? 3 : 0)) return found.sort((a, b) => a - b)[Math.floor((found.length - 1) / 2)];
     }
-    return reach(dir);
+    return last;
   };
   return { centre, reach, evenly, around, spot, facing };
 }

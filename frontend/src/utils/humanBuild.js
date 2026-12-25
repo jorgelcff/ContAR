@@ -20,7 +20,10 @@ const once = (name, get) => {
 const pack = (name) => once(name, async () => {
   const answer = await fetch(`${FROM}${name}.bin`);
   if (!answer.ok) throw new Error(`${name}: ${answer.status}`);
-  return readPack(new Uint8Array(await answer.arrayBuffer()));
+  const bytes = new Uint8Array(await answer.arrayBuffer());
+  // A server that answers every address with the page would be read as a broken file.
+  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) throw new Error(`${name}: not a pack`);
+  return readPack(bytes);
 });
 const picture = (name, loadImage) => once(`${name}.webp`, () => loadImage(`${FROM}${name}.webp`));
 
@@ -337,7 +340,18 @@ function layHair(model, hair, image) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(out, 3));
   geometry.setAttribute('uv', new THREE.BufferAttribute(hair.get('uv').slice(), 2));
-  geometry.setIndex(Array.from(hair.get('index')));
+  const locks = hair.get('index');
+  let kept = Array.from(locks);
+  if (hair.more.painted) {
+    // Where that head's ears were there is none of this one's: hair came through them.
+    const ears = [];
+    for (let i = 0; i < face.length / 2; i += 1) if (isEar(face[i * 2], face[i * 2 + 1])) ears.push(i * 3);
+    const over = new Uint8Array(lift.length);
+    for (let i = 0; i < over.length; i += 1) over[i] = Number(ears.some((e) => (points[e] - out[i * 3]) ** 2 + (points[e + 1] - out[i * 3 + 1]) ** 2 + (points[e + 2] - out[i * 3 + 2]) ** 2 < 0.0032 ** 2));
+    kept = [];
+    for (let f = 0; f < locks.length; f += 3) if (!over[locks[f]] && !over[locks[f + 1]] && !over[locks[f + 2]]) kept.push(locks[f], locks[f + 1], locks[f + 2]);
+  }
+  geometry.setIndex(hair.more.painted ? inOnePiece(kept, out) : kept);
   geometry.computeVertexNormals();
   const material = cloth(image, { alphaTest: hair.more.painted ? 0.4 : 0.3, side: THREE.DoubleSide, roughness: 0.75 });
   const mesh = new THREE.Mesh(geometry, material);
@@ -346,6 +360,20 @@ function layHair(model, hair, image) {
   mesh.updateMatrixWorld(true);
   head.attach(mesh);
   return material;
+}
+
+/** Only what hangs together: a lock cut off by the ear floated beside it. */
+export function inOnePiece(faces, points) {
+  const up = new Map();
+  const top = (k) => { let at = k; while (up.get(at) !== at) { up.set(at, up.get(up.get(at))); at = up.get(at); } return at; };
+  // A seam in the picture is not a cut: what is at one spot is one.
+  const names = faces.map((i) => [0, 1, 2].map((c) => Math.round(points[i * 3 + c] * 1e4)).join());
+  for (const k of names) if (!up.has(k)) up.set(k, k);
+  for (let f = 0; f < faces.length; f += 3) { up.set(top(names[f]), top(names[f + 1])); up.set(top(names[f + 1]), top(names[f + 2])); }
+  const many = new Map();
+  for (let f = 0; f < faces.length; f += 3) many.set(top(names[f]), (many.get(top(names[f])) || 0) + 1);
+  const least = 0.1 * Math.max(0, ...many.values());
+  return faces.filter((_, n) => many.get(top(names[n - (n % 3)])) > least);
 }
 
 /** How tall the head is, chin to crown, near enough. */

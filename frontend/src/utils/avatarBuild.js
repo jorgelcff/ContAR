@@ -292,12 +292,12 @@ export function growHair(model, kind) {
     const { solid, loose } = coilyHair(patch, centre, { afro: { depth: 0.075, layers: 6 }, coils: { depth: 0.014, layers: 3 }, puffs: { depth: 0.005, layers: 1 } }[kind]);
     pieces.push([solid, full], [loose, holed]);
     if (kind === 'puffs') {
-      const two = puffs(headSurface(points, index, centre, noEar), { size: 0.047 * size });
+      const two = puffs(headSurface(points, index, centre, noEar, Boolean(body.geometry.userData.face)), { size: 0.047 * size });
       pieces.push([two.solid, full], [two.loose, holed], [two.bands, new THREE.MeshStandardMaterial({ color: '#c0476b', roughness: 0.7 }), 'h_hair_bands']);
     }
   } else {
     const rows = kind === 'cornrows';
-    const surface = headSurface(points, index, centre, noEar);
+    const surface = headSurface(points, index, centre, noEar, Boolean(body.geometry.userData.face));
     const grows = body.geometry.userData.scalp ? growsWithin(points, body.geometry.userData.scalp, centre) : growsAt(points, at, index, centre);
     const geometry = (rows ? cornrows : boxBraids)(surface, grows, { floor: shouldersUnder(points, centre), ...(kind === 'locs' ? { radius: 0.0056, length: 0.15, round: true } : {}) });
     const [p, q] = [new THREE.Vector3(), new THREE.Vector3()];
@@ -814,7 +814,8 @@ export function wearOnHead(model, kind) {
     head.attach(mesh);
   };
   if (kind === 'hijab') {
-    const surface = headSurface(points, index, centre, (i) => (!onHead(i) && main[i] !== 'Neck') || isEar(at[i * 2], at[i * 2 + 1]));
+    slim(model, joints.at, 0.018);
+    const surface = headSurface(points, index, centre, (i) => (!onHead(i) && main[i] !== 'Neck') || isEar(at[i * 2], at[i * 2 + 1]), Boolean(body.geometry.userData.face));
     // The ears are under it, and their tips came through.
     const kept = [];
     for (let f = 0; f < index.length; f += 3) if (![0, 1, 2].some((c) => isEar(at[index[f + c] * 2], at[index[f + c] * 2 + 1]))) kept.push(index[f], index[f + 1], index[f + 2]);
@@ -833,11 +834,27 @@ export function wearOnHead(model, kind) {
     rigid(faceEdge(cloth, face, { x: half.x * k, y: half.y * k }, k));
     return ({ headwearColor }) => { for (const m of [veil, material]) m.color.set(headwearColor || FABRIC.head); };
   }
-  const surface = headSurface(points, index, centre, (i) => !onHead(i) || isEar(at[i * 2], at[i * 2 + 1]));
+  const surface = headSurface(points, index, centre, (i) => !onHead(i) || isEar(at[i * 2], at[i * 2 + 1]), Boolean(body.geometry.userData.face));
   const { geometry, nape } = wrap(surface, mid, k, kind === 'turban');
   rigid(geometry);
   if (kind === 'scarf') knotOf(nape, k).forEach(rigid);
   return ({ headwearColor }) => { material.color.set(headwearColor || FABRIC.head); };
+}
+
+/** A shirt under a coat or a veil lies flat: as it was modelled, its collar and shoulders came through. */
+function slim(model, at, by = 0.009) {
+  for (const top of parts(model).meshes.filter((m) => /^human_wear_(?!sneakers|trousers|cropped)/.test(m.name))) {
+    const spots3 = cloudOf(top);
+    const { position, normal } = top.geometry.attributes;
+    if (top.userData.slim) continue;
+    top.userData.slim = true;
+    for (let i = 0; i < position.count; i += 1) {
+      const [x, y, z] = [Math.abs(spots3[i * 3]), spots3[i * 3 + 1], spots3[i * 3 + 2]];
+      // Not at the opening in front, where it is seen.
+      const k = Math.min(1, Math.max(0, (x - 0.045) / 0.03, (at.Neck.z - 0.01 - z) / 0.03)) * Math.min(1, Math.max(0, (y - at.Spine.y) / 0.1)) * (by > 0.01 ? Math.min(1, Math.max(0, (at.LeftArm.x + 0.1 - x) / 0.06)) : 1);
+      position.setXYZ(i, position.getX(i) - normal.getX(i) * by * k, position.getY(i) - normal.getY(i) * by * k, position.getZ(i) - normal.getZ(i) * by * k);
+    }
+  }
 }
 
 /** The same surface with more points on it, between two heights. */
@@ -904,6 +921,7 @@ export function wearGarments(model, { skirt, over, seated }) {
     dress(skirtOf(dense ? dense.points : points, dense ? dense.take : lower, joints, { from: waist, to: skirt === 'skirt' ? short : at.LeftFoot.y + 0.02, flare: skirt === 'skirt' && !seated ? 0.2 : 0.1 }), 'skirt');
   }
   if (over) {
+    slim(model, at);
     // Seated, a long tail would go through the seat.
     const end = over === 'labcoat' && !seated ? at.LeftLeg.y + 0.1 : at.LeftUpLeg.y - 0.02;
     const under = underCoat(model);

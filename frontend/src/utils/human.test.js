@@ -1,0 +1,104 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { FACES, HAIR_STYLES, SKIN_TONES } from './avatarMaker';
+import { HUMAN_BOTTOMS, HUMAN_FACES, HUMAN_TOPS, YEARS, YEARS_OF, ageOf, agesOf, dyeOf, measuresOf, mixOf, movePiece, placePiece, shapeOf, skinsOf, statureAt, wardrobe } from './human';
+import { HUMAN_PEOPLE, NEW_HUMAN, armHidden, fromHuman, offerOf, randomHuman, toHuman, withYears } from './humanLooks';
+import { readPack } from './humanPack';
+import { PEOPLE, cleanLook } from './makerLooks';
+
+const seeded = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+const open = (name) => readPack(new Uint8Array(readFileSync(`public/characters/human/${name}.bin`)));
+const body = open('body');
+const ages = Object.fromEntries(['baby', 'child', 'young', 'old'].map((a) => [a, open(`age-${a}`)]));
+const made = (look) => shapeOf({ ...NEW_HUMAN, ...look }, body, ages);
+const tall = (points) => { const own = new Set(body.get('body.of')); let top = 0; for (const i of own) top = Math.max(top, points[i * 3 + 1]); return top; };
+
+describe('ages', () => {
+  it('adds up to one person at every age, and names it', () => {
+    for (let y = YEARS.least; y <= YEARS.most; y += 1) expect(Object.values(agesOf(y)).reduce((t, v) => t + v, 0)).toBeCloseTo(1, 6);
+    expect(Object.entries(YEARS_OF).map(([age, y]) => ageOf(y) === age)).toEqual([true, true, true, true]);
+  });
+  it('makes children as tall as children are (WHO medians, within 4 cm)', () => {
+    for (const years of [5, 8, 11, 14]) {
+      const both = [-1, 1].map((figure) => tall(made({ years, figure })));
+      expect(Math.abs((both[0] + both[1]) / 2 - statureAt(years)), `${years}`).toBeLessThan(0.04);
+    }
+  });
+});
+
+describe('a body by its measures', () => {
+  it('stands on the floor, and each choice changes it', () => {
+    const plain = made({});
+    expect(Math.min(...plain.filter((_, i) => i % 3 === 1 && i < body.get('body.of').length))).toBeGreaterThan(-0.05);
+    const far = (look) => made(look).reduce((most, v, i) => Math.max(most, Math.abs(v - plain[i])), 0);
+    for (const look of [{ build: 1 }, { build: -1 }, { height: 1 }, { shoulders: 1 }, { figure: 1 }, { who: 'h4' }, { face: 'h7', faceMix: 1 }]) expect(far(look), JSON.stringify(look)).toBeGreaterThan(0.004);
+    for (const part of offerOf(NEW_HUMAN).parts) for (const v of [-1, 1]) expect(far({ tune: { [part]: v } }), `${part} ${v}`).toBeGreaterThan(0.001);
+  });
+  it('mixes two faces: none at 0, the other at 1', () => {
+    expect(measuresOf({ who: 'h1', face: 'h7', faceMix: 0 }).origin).toEqual(HUMAN_FACES[0].origin);
+    expect(measuresOf({ who: 'h1', face: 'h7', faceMix: 1 }).measures.long).toBeGreaterThan(0);
+  });
+  it('only asks for lists that the files have', () => {
+    for (const who of HUMAN_FACES) for (const years of [6, 14, 40, 80]) for (const s of [-1, 1]) for (const [age, list] of Object.entries(mixOf({ who: who.id, years, figure: s, build: s, height: s }))) for (const [name] of list) expect(ages[age].has(name), `${age} ${name}`).toBe(true);
+  });
+});
+
+describe('clothes', () => {
+  it('has files and a skin for every choice', () => {
+    for (const { id: top } of HUMAN_TOPS) for (const { id: bottom } of HUMAN_BOTTOMS) for (const f of wardrobe({ top, bottom }).files) expect(existsSync(`public/characters/human/wear-${f}.bin`), f).toBe(true);
+    for (const { id: who } of HUMAN_FACES) for (const years of [8, 80]) for (const figure of [-1, 1]) { const { young, old } = skinsOf({ who, years, figure }); for (const s of [young, old].filter(Boolean)) expect(existsSync(`public/characters/human/skin-${s}.webp`), s).toBe(true); }
+    for (const h of HAIR_STYLES.filter((s) => s.wig || s.painted)) expect(existsSync(`public/characters/human/hair-${h.id}.bin`), h.id).toBe(true);
+  });
+  it('crops the trousers over an artificial leg, and dresses in one colour', () => {
+    expect(wardrobe({ top: 'tshirt', bottom: 'trousers', limb: 'leg' }).files).toContain('cropped');
+    expect(wardrobe({ top: 'dress', bottom: 'trousers' })).toEqual({ files: ['tshirt', 'sneakers'], skirt: 'skirt' });
+    expect(dyeOf('skirt', { top: 'dress', shirt: '#123456', trousers: '#ffffff' })).toBe('#123456');
+  });
+  it('keeps a T-shirt close to whoever wears it', () => {
+    const wear = open('wear-tshirt');
+    for (const look of [{ years: 6 }, { build: 1, figure: 1 }, { build: -1, height: 1 }]) {
+      const points = made(look);
+      const { scale } = wear.more.pieces[0];
+      const spots = placePiece(wear, 'p0', scale, points);
+      const refs = wear.get('p0.refs');
+      for (let i = 0; i < spots.length; i += 3) expect(Math.hypot(...[0, 1, 2].map((c) => spots[i + c] - points[refs[i] * 3 + c]))).toBeLessThan(0.15);
+    }
+    expect(movePiece(wear, 'p0', new Map())).toBeNull();
+  });
+});
+
+describe('looks', () => {
+  it('has the same ten people, all of choices that exist, with their pictures', () => {
+    expect(HUMAN_PEOPLE.map((p) => [p.id, p.labelKey])).toEqual(PEOPLE.map((p) => [p.id, p.labelKey]));
+    for (const { look } of HUMAN_PEOPLE) expect(cleanLook(look)).toEqual({ ...look, tune: cleanLook(look).tune });
+    for (const { picture } of [...HUMAN_PEOPLE, ...HUMAN_FACES, ...HUMAN_TOPS, ...HUMAN_BOTTOMS]) expect(existsSync(`public${picture}`), picture).toBe(true);
+  });
+  it('draws only what exists, of every age, and any skin on any face', () => {
+    const chance = seeded(20261225);
+    const many = Array.from({ length: 400 }, () => randomHuman(chance));
+    for (const look of many) expect(cleanLook(look)).toEqual(look);
+    for (const age of Object.keys(YEARS_OF)) expect(many.filter((l) => l.age === age).length).toBeGreaterThan(60);
+    expect(new Set(many.map((l) => `${l.who} ${l.skin}`)).size).toBeGreaterThan(100);
+  });
+  it('goes to the other body and back with what both have', () => {
+    for (const { look } of PEOPLE) {
+      const there = toHuman(look);
+      expect(cleanLook(there)).toEqual({ ...there, tune: cleanLook(there).tune });
+      const home = fromHuman(there);
+      expect(cleanLook(home)).toEqual({ ...home, tune: cleanLook(home).tune });
+      for (const k of ['age', 'skin', 'hairStyle', 'bottom', 'aid', 'limb', 'over', 'headwear', 'print', 'signs', 'accessories']) expect(home[k], k).toEqual(look[k]);
+    }
+    expect(FACES.length).toBeGreaterThan(HUMAN_FACES.length);
+  });
+  it('greys the hair with the years, and only then', () => {
+    expect(withYears(NEW_HUMAN, 74).hair).not.toBe('');
+    expect(withYears(withYears(NEW_HUMAN, 74), 30).hair).toBe('');
+    expect(withYears(NEW_HUMAN, 300).years).toBe(YEARS.most);
+  });
+  it('a broken draft becomes someone whole', () => {
+    const look = cleanLook({ body: 'measured', who: 'x', years: 'old', top: 'gray-tshirt', skin: SKIN_TONES[3], tune: { ears: 9 } });
+    expect(look).toMatchObject({ who: 'h1', years: 32, top: 'tshirt', skin: SKIN_TONES[3] });
+    expect(look.tune.ears).toBe(1);
+    expect(armHidden({ ...look, top: 'shirt' })).toBe(true);
+  });
+});

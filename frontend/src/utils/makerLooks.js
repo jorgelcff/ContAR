@@ -10,6 +10,7 @@ import {
 } from './avatarMaker';
 import { AGES, FACE_PARTS } from './bodyShapes';
 import { AIDS } from './bodyAids';
+import { cleanHuman, isHuman } from './humanLooks';
 import { BOTTOMS, HEADWEAR, OVERS, TOPS } from './outfits';
 import { PRINTS } from './prints';
 import { BEARDS, SIGNS } from './skinMarks';
@@ -66,7 +67,7 @@ export function cleanLook(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const ids = (list) => list.map((c) => c.id);
   const color = (value, list = CLOTHES_COLORS) => oneOf(list, value);
-  return {
+  const look = {
     base: oneOf(ids(BASES), raw.base, NEW_LOOK.base),
     person: oneOf(ids(FACES), raw.person), face: oneOf(ids(FACES), raw.face), faceMix: share(raw.faceMix, 0, NEW_LOOK.faceMix),
     tune: Object.fromEntries(FACE_PARTS.map((part) => [part, share(raw.tune?.[part], -1, 0)])),
@@ -79,6 +80,7 @@ export function cleanLook(raw) {
     signs: ids(SIGNS).filter((s) => Array.isArray(raw.signs) && raw.signs.includes(s)), beard: oneOf(ids(BEARDS), raw.beard), gaze: oneOf(GAZES, raw.gaze),
     accessories: ACCESSORIES.filter((a) => Array.isArray(raw.accessories) && raw.accessories.includes(a)).reduce(toggleAccessory, []),
   };
+  return isHuman(raw) ? cleanHuman(raw, look) : look;
 }
 
 const DRAFT = 'contar:avatar-draft';

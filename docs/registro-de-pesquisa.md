@@ -267,8 +267,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 25/12/2026 | Dez pessoas prontas, rosto e silhueta separados, controles contínuos, estampas, miniaturas, desfazer e rascunho no criador | `9539037` |
 | 25/12/2026 | Personagem parado de frente, mãos nas bengalas, jaleco e casaco refeitos, girar e aproximar no criador | `7bf0e17` |
 | 25/12/2026 | Mais rostos, cabelos, sinais de pele, barbas, recursos de deficiência e símbolos no criador; conferência com as 17 diretrizes | `bf37618` |
-| 25/12/2026 | Pesquisa de fontes de personagem e texto das licenças no site | branch `docs/fontes-de-personagens` |
-| 25/12/2026 | Doze personagens do Rocketbox e braços de avatares em diagonal | branch `feat/personagens-rocketbox` |
+| 25/12/2026 | Pesquisa de fontes de personagem e texto das licenças no site | `29cd29c` |
+| 25/12/2026 | Doze personagens do Rocketbox e braços de avatares em diagonal | `29cd29c` |
 
 ## Como manter
 

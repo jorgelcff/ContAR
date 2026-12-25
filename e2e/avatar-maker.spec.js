@@ -33,6 +33,8 @@ test('a file that is not one of these bodies does not break the page', async ({ 
   await expect(seventh).toHaveAttribute('aria-pressed', 'false');
   await main.getByRole('button', { name: 'Refazer' }).click();
   await expect(seventh).toHaveAttribute('aria-pressed', 'true');
+  // Turning it without a mouse, also while there is nothing to turn.
+  for (const name of ['Girar para a esquerda', 'Girar para a direita', 'Afastar', 'Aproximar']) await main.getByRole('button', { name }).click();
   // Closing the page loses nothing.
   await page.reload();
   await expect(seventh).toHaveAttribute('aria-pressed', 'true');

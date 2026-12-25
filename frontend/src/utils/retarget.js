@@ -241,3 +241,48 @@ export function retargetRotationTracks({
 
   return out;
 }
+
+/** Below this, a stance is taken as the way the person stood, not a turned recording. */
+const SQUARE_MIN = THREE.MathUtils.degToRad(5);
+
+/**
+ * How far a clip keeps its character turned to one side, on average, in
+ * radians around the world's vertical. The idle that came with the Avaturn
+ * avatars was recorded turned 32° to one side: everyone who stood still looked
+ * past the viewer. Rigs that leave the hips at rest had it worse, with the
+ * legs and the chest turned and the hips not, so the body was wrung at the waist.
+ *
+ * @param {ArrayLike<number>} values  the quaternion track of the hips
+ * @param {THREE.Quaternion} rest     the hips at rest, in their parent
+ * @param {THREE.Quaternion} above    the parent, in the world
+ * @param {THREE.Quaternion|null} frame  bodyFrame() of the skeleton
+ */
+export function turnedBy(values, rest, above, frame = null) {
+  const ahead = new THREE.Vector3(0, 0, 1);
+  if (frame) ahead.applyQuaternion(frame);
+  const from = Math.atan2(ahead.x, ahead.z);
+  const back = above.clone().multiply(rest).invert();
+  const q = new THREE.Quaternion();
+  const v = new THREE.Vector3();
+  let [x, z] = [0, 0];
+  for (let i = 0; i + 3 < values.length; i += 4) {
+    q.fromArray(values, i).normalize().premultiply(above).multiply(back);
+    v.copy(ahead).applyQuaternion(q);
+    const a = Math.atan2(v.x, v.z) - from;
+    x += Math.sin(a);
+    z += Math.cos(a);
+  }
+  return Math.atan2(x, z);
+}
+
+/** The hips' track with that turn taken out, the sway kept; the same values when there is none. */
+export function squaredUp(values, rest, above, frame = null) {
+  const turn = turnedBy(values, rest, above, frame);
+  if (Math.abs(turn) < SQUARE_MIN) return values;
+  const undo = above.clone().invert()
+    .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -turn)).multiply(above);
+  const out = new Float32Array(values.length);
+  const q = new THREE.Quaternion();
+  for (let i = 0; i + 3 < values.length; i += 4) q.fromArray(values, i).normalize().premultiply(undo).toArray(out, i);
+  return out;
+}

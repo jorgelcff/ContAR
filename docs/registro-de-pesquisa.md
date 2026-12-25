@@ -70,6 +70,10 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 25/12/2026 | Sete estampas desenhadas por código, com cor à escolha. Não há envio de imagem para a camiseta | Interesses ajudam a pessoa a se reconhecer. Sem envio, não entram marca, foto de criança nem conteúdo a moderar | Projeto |
 | 25/12/2026 | Miniaturas no lugar de nomes, desfazer e refazer, e rascunho guardado sozinho só no navegador | Escolher pela imagem pede menos leitura; poder voltar atrás deixa experimentar sem medo de perder. O rascunho não vai para o servidor | Projeto; não testado com terapeutas nem professores |
 | 25/12/2026 | Não criar avatar a partir de selfie | Significaria tratar foto de rosto, inclusive de crianças | Projeto, coerente com o limite de não coletar dados de criança |
+| 25/12/2026 | Parado, o personagem fica de frente para quem assiste. Vale para todos, também nas histórias já publicadas | A animação de parado foi gravada com o corpo virado 32 graus para o lado. Nos personagens da VALID, as pernas e o peito viravam e o quadril não, e o corpo parecia torcido e inclinado. Só o giro médio é retirado; o balanço continua. Andar em círculo e dançar não mudam | Medido nos ossos; problema apontado no uso. Corrige um efeito da troca de animação de 25/12 |
+| 25/12/2026 | A mão fecha na bengala pelo contato: cada junta dobra até o dedo encostar no cabo, e a grossura do cabo acompanha a mão. Na bengala branca, o cabo cruza a palma e o polegar fica ao longo dele | Com ângulos escolhidos a olho, o cabo ficava ao lado do punho, o polegar no ar, e a bengala branca atravessava o pulso | Projeto, conferido por imagem de vários ângulos. A pegada precisa ser vista por quem usa bengala |
+| 25/12/2026 | Jaleco e casaco refeitos numa peça só, cortada reta e solta do corpo, com gola; o jaleco com lapelas, bolsos e botões | A versão anterior era o corpo inflado mais uma saia: tinha degrau na cintura, mostrava as dobras da camiseta e bordas serrilhadas | Projeto, a partir do uso |
+| 25/12/2026 | Girar, aproximar e mover o personagem no criador com mouse e dedos, como no editor, e também com botões | Conferir o personagem de todos os lados. Os botões atendem quem usa teclado ou não faz o gesto de pinça | Projeto; não testado com leitor de tela nem celular real |
 
 O desenho completo está em [historias-interativas.md](historias-interativas.md), [mediacao.md](mediacao.md) e [sessoes-lgpd.md](sessoes-lgpd.md).
 
@@ -148,10 +152,13 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | Altura dos corpos por idade | Criança 1,27 e 1,34 m; adolescente 1,59 e 1,68; adulto 1,72 e 1,81; pessoa idosa 1,68 e 1,77 (bases femininas e masculinas). Mudar o corpo leva de 130 a 240 ms | Chromium sem GPU, `9ffb286`, 25/12/2026 |
 | Cotovelo com a bengala de apoio, na pose parado | 20 graus na base feminina e 33 na masculina, que fica um pouco acima da faixa | Duas bases em idade adulta, Chromium, `9ffb286`, 25/12/2026. A faixa clínica é de 15 a 30 graus |
 | Personagens novos salvos, comprimidos e abertos de novo | 1,79 a 2,06 MB, com boca e pose certas: cadeira, véu, saia longa, casaco e braço protético; bengala, turbante, jaleco e perna protética; bengala branca, lenço e saia | Três combinações conferidas por imagem, Chromium, mesma branch, 25/12/2026. Não testado: celular real, voz real, RA em aparelho, e as combinações restantes |
-| Personagens com rosto separado, estampa e ajustes, salvos, comprimidos e abertos de novo | 1,79, 2,01 e 2,21 MB, com A, P/B/M e E formados e as poses de aceno, apresentação e parado certas | Três combinações conferidas por imagem, Chromium sem GPU, branch `feat/criador-experiencia`, 25/12/2026 |
+| Personagens com rosto separado, estampa e ajustes, salvos, comprimidos e abertos de novo | 1,79, 2,01 e 2,21 MB, com A, P/B/M e E formados e as poses de aceno, apresentação e parado certas | Três combinações conferidas por imagem, Chromium sem GPU, `9539037`, 25/12/2026 |
 | Tempo do "Surpreenda-me" | De 4,5 a 5,7 s até o personagem aparecer, com os arquivos já no computador. Cerca de 60% do tempo fica fora do nosso código (leitura de imagens e desenho 3D sem placa de vídeo) | Chromium sem GPU, mesma branch, 25/12/2026. Não medido em celular nem com rede lenta |
+| Criador no site publicado | Página pronta em 7,6 s; "Surpreenda-me" em 5,9 s, baixando os arquivos da rede | iPhone 13 emulado no Chromium sem GPU, `9539037`, uma medida só, 25/12/2026. Não é um celular real |
 | Peso das 50 miniaturas do criador | 81 KB somadas | Mesma branch, 25/12/2026 |
 | Testes do criador | 594 unitários passam; os 4 e2e da página passam, com acessibilidade automática (axe) nas quatro abas, nos temas claro e escuro | Mesma branch, 25/12/2026. Não testado: celular real, voz real, RA em aparelho, leitor de tela, e pessoas usando a página |
+| Giro do corpo na pose parado, antes e depois | Cabeça: de 29 graus para o lado para 3. Peito: de 36 para 4. Na VALID, o quadril estava em 0 com o peito em 36, que é a torção vista | Média de 8 s, avatar padrão, padrão antigo e dois da VALID, Chromium, branch `feat/criador-qualidade`, 25/12/2026. Outras dez poses medidas em dois avatares: nenhuma tinha esse giro |
+| Personagens com jaleco e bengala, casaco e bengala branca, salvos e abertos de novo | 1,88 e 2,21 MB, com boca e pose certas | Duas combinações conferidas por imagem, Chromium, mesma branch, 25/12/2026. Não testado: celular real, RA em aparelho |
 
 **Limites conhecidos**
 
@@ -205,7 +212,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 25/12/2026 | Cabelos crespos e trançados, careca e aparelho auditivo no criador | `ef0ac81` |
 | 25/12/2026 | Tranças que seguem o formato da cabeça, com divisões no couro cabeludo | `199bea9` |
 | 25/12/2026 | Idades, tipos de corpo, roupas, véu, turbante, cadeira de rodas, bengalas e próteses no criador | `9ffb286` |
-| 25/12/2026 | Dez pessoas prontas, rosto e silhueta separados, controles contínuos, estampas, miniaturas, desfazer e rascunho no criador | branch `feat/criador-experiencia` |
+| 25/12/2026 | Dez pessoas prontas, rosto e silhueta separados, controles contínuos, estampas, miniaturas, desfazer e rascunho no criador | `9539037` |
+| 25/12/2026 | Personagem parado de frente, mãos nas bengalas, jaleco e casaco refeitos, girar e aproximar no criador | branch `feat/criador-qualidade` |
 
 ## Como manter
 

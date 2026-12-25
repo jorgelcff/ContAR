@@ -10,7 +10,8 @@ import { artificialLeg, cane, sit, wheelchair } from './aidShapes';
 import { clothSpots, layPrint } from './prints';
 import { isChanged, reshape } from './bodyShapes';
 import { bareLegs, clothesPlan, isLeg, thinLeg, wearPart } from './outfits';
-import { cloudOf, drawCloth, shellOf, skirtOf } from './garments';
+import { coatOf } from './coat';
+import { cloudOf, drawCloth, skirtOf } from './garments';
 import { aroundNeck, drawVeil, faceEdge, hijab, knotOf, wrap } from './headwear';
 
 /** The 3D side of utils/avatarMaker.js: builds what a look describes. */
@@ -534,7 +535,7 @@ export async function buildLook(look, { load, loadImage }) {
   return { gltf, setMix, paint: (colors) => { paint(colors); dyeAid(colors); } };
 }
 
-const FABRIC = { trousers: '#39455e', over: '#e09a2f', lab: '#f4f5f6', head: '#3f8f5f' };
+const FABRIC = { trousers: '#39455e', over: '#e09a2f', lab: '#f4f5f6', button: '#6f757e', head: '#3f8f5f' };
 
 /** The bones of a body by name: their number in its skeleton, and where they are. */
 function jointsOf(body) {
@@ -629,7 +630,6 @@ export function wearGarments(model, { skirt, over, seated }) {
   };
   const lower = (i) => /^(Hips|Spine|LeftUpLeg|RightUpLeg|LeftLeg|RightLeg)$/.test(main[i]);
   const waist = at.Spine.y + 0.02;
-  const trunk = (i) => lower(i) || main[i] === 'Spine1';
   if (skirt) {
     const knee = at.LeftLeg.y;
     // Seated, a short one opens and rides up: it is cut to cover the knees.
@@ -637,21 +637,11 @@ export function wearGarments(model, { skirt, over, seated }) {
     dress(skirtOf(points, lower, joints, { from: waist, to: skirt === 'skirt' ? short : at.LeftFoot.y + 0.02, flare: skirt === 'skirt' && !seated ? 0.2 : 0.1 }), 'skirt');
   }
   if (over) {
-    const lab = over === 'labcoat';
     // Seated, a long tail would go through the seat.
-    const end = lab && !seated ? at.LeftLeg.y + 0.1 : at.LeftUpLeg.y - 0.02;
-    const neck = at.Neck.y;
-    // Open in front: a hand's width at the chest, closing to a slit at the waist.
-    const open = (y) => 0.022 + 0.045 * Math.min(1, Math.max(0, (y - waist - 0.05) / (neck - waist - 0.05)));
-    const covers = (i) => {
-      if (!/^(Hips|Spine\d?|(Left|Right)(Shoulder|Arm|ForeArm))$/.test(main[i])) return false;
-      const [x, y, z] = [points[i * 3], points[i * 3 + 1], points[i * 3 + 2]];
-      if (y < waist + 0.02 && Math.abs(x) < at.LeftArm.x) return false;
-      return !(z > at.Spine2.z && Math.abs(x) < open(y) - 0.008);
-    };
-    const trim = (p) => { if (p.z > at.Spine2.z && Math.abs(p.x) < open(p.y) + 0.008) p.x = Math.sign(p.x) * open(p.y); };
-    dress(shellOf(body, points, covers, 0.014, trim), over);
-    dress(skirtOf(points, trunk, joints, { from: waist + 0.05, to: end, flare: 0.1, tight: 0.016, off: skirt ? 0.03 : 0.02, gap: open, folds: 0.02 }), over);
+    const end = over === 'labcoat' && !seated ? at.LeftLeg.y + 0.1 : at.LeftUpLeg.y - 0.02;
+    const { cloth, buttons } = coatOf(body, points, main, joints, { kind: over, end, room: skirt ? 0.03 : 0 });
+    dress(cloth, over);
+    putOn(model, body, buttons, new THREE.MeshStandardMaterial({ color: FABRIC.button, roughness: 0.45, side: THREE.DoubleSide }), 'h_cloth_buttons');
   }
   return ({ trousers, overColor }) => {
     for (const [material, name] of pieces) material.color.set(name === 'skirt' ? trousers || FABRIC.trousers : overColor || (name === 'labcoat' ? FABRIC.lab : FABRIC.over));

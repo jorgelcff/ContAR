@@ -105,6 +105,7 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   Nome exato de preset vence palavra-chave (`"disagree"` contém `"agree"`).
 - **Retarget** alinha a orientação dos corpos (`bodyFrame` em `utils/retarget.js`):
   o `run.glb` tem o personagem virado para −Z.
+  `idle_calm.glb` (e o clipe próprio dos avatares do Avaturn) foi gravado virado 32° para o lado: `_squareStance` tira o giro médio de clipes de parado.
 - **Lip sync**: há avatares com formas de boca (Avaturn T2, Streamoji, VALID) e sem
   (`default_model.glb`, Avaturn T1). Nos sem, a boca mexe por uma mandíbula sintética
   (`utils/syntheticJaw.js`), que acha a boca pelo perfil do rosto e lê vértices **através da skin** — obrigatório para modelos quantizados.
@@ -132,10 +133,10 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   pintadas na pele (`rowParting`, `boxParting`) usam a mesma conta das tranças: mude as duas juntas.
   O rosto (`person`) e a silhueta (qual base) são escolhas separadas: troque-os sempre por `withPerson`. As dez pessoas prontas, o sorteio, o rascunho e
   o desfazer ficam em `utils/makerLooks.js`; as estampas em `utils/prints.js`; as miniaturas em `public/characters/{faces,people,parts}`: opção nova precisa da sua (há teste).
-  Idade e tipo de corpo mudam o esqueleto em `utils/bodyShapes.js`; roupas dos cinco em `utils/outfits.js` (pela textura), saias e casacos em
-  `utils/garments.js`, véu e turbante em `utils/headwear.js`, cadeira, bengalas e prótese em `utils/aidShapes.js`.
+  Idade e tipo de corpo mudam o esqueleto em `utils/bodyShapes.js`; roupas dos cinco em `utils/outfits.js` (pela textura), saias em
+  `utils/garments.js`, casaco e jaleco em `utils/coat.js`, véu e turbante em `utils/headwear.js`, cadeira, bengalas e prótese em `utils/aidShapes.js`.
 - **Cadeira de rodas e bengalas**: o arquivo do personagem traz um nó `aid_wheelchair`, `aid_cane` ou `aid_whitecane`; por ele, `utils/bodyAids.js`
-  mantém o corpo sentado ou a mão na bengala depois de cada pose (última etapa de `AnimationController.update`). Não renomeie esses nós.
+  mantém o corpo sentado ou a mão na bengala depois de cada pose (última etapa de `AnimationController.update`). Não renomeie esses nós. Os dedos fecham por contato com o cabo (`utils/handGrip.js`), não por ângulos fixos.
 - **Narração multilíngue**: `utils/narration.js`. Um idioma vale se tem texto
   **ou** áudio próprio; nunca empresta áudio nem texto de outro.
 - **Player**: a lógica de reprodução é uma só para 2D e AR

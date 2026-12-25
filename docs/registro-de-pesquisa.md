@@ -215,6 +215,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - 25/12/2026, teste de fontes de personagem, fora do repositório, em computador sem GPU com Chromium. Doze pessoas do MakeHuman, de 6 a 85 anos, montadas por um conversor próprio a partir dos dados CC0, e seis do Rocketbox. Ossos e formas de boca do Rocketbox foram renomeados. Em imagens paradas, as duas abriram a boca nos sons testados (três) e fizeram cinco poses (parado, concordar, triste, andar, dançar). MakeHuman: 36 a 54 mil triângulos, 2,2 a 3,1 MB sem comprimir e 0,68 a 0,79 MB depois da compressão do envio, medida em três. Rocketbox: 6,7 a 12 mil triângulos, 0,76 a 1,74 MB sem a nossa compressão.
 - Defeito achado no mesmo teste: personagem cujo arquivo vem com os braços caídos em diagonal, e não abertos na horizontal, fica com os braços para trás do corpo nas nossas animações. Abrir os braços antes de animar resolveu em 12 de 12. Isso pode atingir quem envia avatar próprio.
 - 25/12/2026, os 12 do Rocketbox no ContAR, em computador sem GPU com Chromium: arquivos de 0,70 a 1,23 MB, 11 MB no total no servidor; cada história baixa só os que usa. Os sete modelos que já tínhamos à mão (o padrão, o antigo e cinco da VALID) não são alterados pela correção dos braços. Vistos em imagem: seis rostos em cinco sons, os 12 parados, três em nove outras poses e mais três em quatro. No editor, uma pessoa de jaleco e uma criança frente a frente; no celular emulado, a lista e o palco.
+- 25/12/2026, primeiro teste do MakeHuman lado a lado com o criador atual, fora do repositório e do site, em computador sem GPU com Chromium: uma adulta e uma criança de 8 anos, com pele refeita, olhos castanhos e os cabelos feitos por código do ContAR (tranças e puffs). Os nossos cabelos funcionaram na cabeça nova depois de definir onde nasce o cabelo e onde ficam as orelhas. Depois da compressão: adulta com 0,96 MB contra 2,02 da atual; criança com 1,03 contra 2,19. Alturas: 1,11 m na criança do MakeHuman, sem cabelo. Vistos em imagem oito formas de boca e as poses parado e andando.
+- O que esse teste pediu de ajuste: endireitar as pernas ao carregar, descer a língua e os dentes de baixo com a mandíbula, e apagar da textura da pele o desenho do corpo, deixando só rosto, mãos e pés. Falta: divisões do couro cabeludo, sinais de pele, roupas e recursos de deficiência, que hoje dependem do corpo da VALID.
 - Limites do teste das duas fontes: semelhança e qualidade foram julgadas a olho, por imagem parada; nada foi visto em celular, em RA ou com voz real, nem por especialistas.
 
 ## Em aberto
@@ -271,6 +273,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 25/12/2026 | Pesquisa de fontes de personagem e texto das licenças no site | `29cd29c` |
 | 25/12/2026 | Doze personagens do Rocketbox e braços de avatares em diagonal | `29cd29c` |
 | 25/12/2026 | Palco inteiro à vista ao escolher personagem no celular | branch `fix/palco-escolhendo-personagem` |
+| 25/12/2026 | Primeiro teste do MakeHuman ao lado do criador atual, só registro | branch `docs/makehuman-primeiro-teste` |
 
 ## Como manter
 

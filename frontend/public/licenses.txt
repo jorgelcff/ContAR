@@ -2,8 +2,8 @@ ContAR: third-party notices
 ===========================
 
 Characters from the VALID library (Virtual Avatar Library for Inclusion and
-Diversity). Used for the ready characters and as the base of the character
-maker, changed by ContAR (colours, hair, clothes, bodies, accessories).
+Diversity). Used for the ready characters and for some of the hairs of the
+character maker, changed by ContAR.
 https://github.com/xrtlab/Validated-Avatar-Library-for-Inclusion-and-Diversity---VALID
 glTF versions: https://github.com/c-frame/valid-avatars-glb
 

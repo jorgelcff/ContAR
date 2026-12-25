@@ -54,9 +54,9 @@ export const HUMAN_FACES = [
   face('h3', [0.05, 0.9, 0.05], 0, { round: 0.5, smile: 0.42, eyesFold: 0.3 }),
   face('h4', [0.6, 0.05, 0.35], 3, { square: 0.6, jaw: 0.3, noseWide: 0.3, lipsLow: 0.3, smile: 0.34 }),
   face('h5', [0.2, 0.35, 0.45], 0, { heart: 0.6, eyes: 0.4, chin: -0.2, smile: 0.51 }),
-  face('h6', [0.45, 0.35, 0.2], 1, { round: 0.7, cheeks: 0.5, noseWide: 0.4, smile: 0.59 }),
+  face('h6', [0.45, 0.35, 0.2], 0, { round: 0.7, cheeks: 0.5, noseWide: 0.4, smile: 0.59 }),
   face('h7', [0.1, 0.05, 0.85], 3, { long: 0.6, noseLong: 0.4, noseHump: 0.5, chinOut: 0.2, smile: 0.34 }),
-  face('h8', [0.1, 0.75, 0.15], 1, { diamond: 0.6, cheekbones: 0.6, eyesTilt: 0.4, smile: 0.34 }),
+  face('h8', [0.1, 0.75, 0.15], 2, { diamond: 0.6, cheekbones: 0.6, eyesTilt: 0.4, smile: 0.34 }),
   face('h9', [0.7, 0.2, 0.1], 0, { long: 0.4, cheekbones: 0.5, forehead: 0.3, lipsUp: 0.4, lipsLow: 0.4, smile: 0.42 }),
   face('h10', [0.05, 0.3, 0.65], 0, { round: 0.4, noseTip: 0.5, noseLong: -0.4, eyes: 0.4, cheeks: 0.3, smile: 0.59 }),
   face('h11', [0.35, 0.15, 0.5], 3, { oval: 0.3, browsHigh: -0.3, eyesOpen: -0.2, noseOut: 0.4, jaw: 0.2, smile: 0.26 }),
@@ -70,6 +70,8 @@ export const HUMAN_PARTS = {
   mouthWide: { mouthWide: 0.8 }, lips: { lipsUp: 0.8, lipsLow: 0.8, lipsHighUp: 0.4, lipsHighLow: 0.4 }, cheeks: { cheeks: 1 }, jaw: { jaw: 0.9 }, chin: { chin: 0.8 }, ears: { ears: 0.8, earsOut: 0.3 }, uneven: { uneven: 1 },
 };
 
+const CALM = 0.22;
+
 /** Two faces and how far from one to the other, with the adjustments, as measures. */
 export function measuresOf({ who, face: other, faceMix = 0, tune = {}, shoulders = 0, years = 32 }) {
   const [a, b] = [humanFace(who), other ? humanFace(other) : null];
@@ -80,6 +82,9 @@ export function measuresOf({ who, face: other, faceMix = 0, tune = {}, shoulders
     const v = tune[part] || 0;
     if (v) for (const [name, k] of Object.entries(moves)) out[name] = (out[name] || 0) + v * k;
   }
+  // As they come, the inner ends of the brows are low, which reads as anger: at
+  // rest nobody here should look cross.
+  out.browsTilt = (out.browsTilt || 0) + CALM;
   if (shoulders) { out.shoulders = shoulders * 0.8; out.chest = shoulders * 0.3; }
   // A jaw, a brow or a hump that an adult grew: less of it on a child.
   const grown = smooth((years - 8) / 10);

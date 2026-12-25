@@ -131,22 +131,19 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   O segundo personagem (`SecondCharacterPanel.jsx`) segue as mesmas regras.
   "Meus personagens" (`/api/characters`) junta o que foi guardado e o que as cenas usam.
   No celular, `utils/capTextures.js` reduz texturas a 1024 ao carregar.
-- **Criar personagem** (`/teste/avatar`, prova de conceito fora do menu): `utils/avatarMaker.js` (regras) e
-  `utils/avatarBuild.js` (3D). Os cinco da VALID têm o mesmo corpo, ponto a ponto na textura; as áreas de
-  pele, camisa, calça e cabelo estão em `public/characters/areas/*.png` (as cores são o código da área). Boca e ossos são sempre os da base.
-  Black power, crespo curto e tranças são feitos por código em `utils/hairShapes.js`, sobre o couro cabeludo de cada um; para isso a cabeça com cabelo pintado
-  recebe antes o couro cabeludo de outra (`hairPlan`). As tranças seguem a superfície exata da cabeça (`headSurface`), e as divisões
-  pintadas na pele (`rowParting`, `boxParting`) usam a mesma conta das tranças: mude as duas juntas.
-  O rosto (`person`) e a silhueta (qual base) são escolhas separadas: troque-os sempre por `withPerson`. As dez pessoas prontas, o sorteio, o rascunho e
-  o desfazer ficam em `utils/makerLooks.js`; as estampas em `utils/prints.js`; as miniaturas em `public/characters/{faces,people,parts}`: opção nova precisa da sua (há teste).
-  Idade e tipo de corpo mudam o esqueleto em `utils/bodyShapes.js`; roupas dos cinco em `utils/outfits.js` (pela textura), saias em
-  `utils/garments.js`, casaco e jaleco em `utils/coat.js`, véu e turbante em `utils/headwear.js`, cadeira, bengalas e prótese em `utils/aidShapes.js`.
-  Cabelos de outras cabeças da VALID: `HAIR_HEADS`, com a área só do cabelo em `public/characters/areas/hair/`. Sinais de pele e barbas são pintados depois da
-  cor, em `utils/skinMarks.js`; o que se usa no corpo (cordão, sensor, bomba) é feito em `utils/wearables.js`. A situação diante das 17 diretrizes de Zhang et al. está no registro: atualize a tabela ao mudar um recurso de deficiência.
-- **Corpo do MakeHuman no criador** (em comparação com o da VALID, na mesma página; `look.body === 'measured'`): regras em `utils/human.js`,
-  pessoas prontas, sorteio e troca de corpo em `utils/humanLooks.js`, montagem em `utils/humanBuild.js`, pele em `utils/humanPaint.js`. Cabelos por código, saias,
-  casacos, véus e recursos são os mesmos arquivos dos dois corpos: mudou um, confira nos dois. Os dados em `public/characters/human` são gerados por
-  `frontend/scripts/makehuman.py` e `hairFromValid.mjs`, a partir de fontes fora do repositório. O tronco da pele é sempre apagado: não o traga de volta.
+- **Criar personagem** (`/teste/avatar`, prova de conceito fora do menu): corpo do MakeHuman (CC0). Regras em `utils/human.js`; escolhas comuns em
+  `utils/avatarMaker.js`; pessoas prontas, sorteio e leitura de rascunho em `utils/humanLooks.js`; desfazer e rascunho em `utils/makerLooks.js`;
+  montagem e arquivo salvo em `utils/humanBuild.js`; pele em `utils/humanPaint.js`; o que se veste e segura em `utils/avatarBuild.js`.
+  Nada de lista de trabalho em `userData` no arquivo salvo: `lookToFile` limpa, porque elas triplicavam o tamanho.
+  Os dados em `public/characters/human` são gerados por `frontend/scripts/makehuman.py` e `hairFromValid.mjs`, a partir de fontes fora do repositório
+  (`scripts/hair-areas/` marca onde está o cabelo de cada cabeça da VALID). O tronco da pele é sempre apagado: não o traga de volta.
+  Cabelo, barba e sinais foram desenhados na imagem do rosto da VALID e chegam a este por `body.face`; por isso `isEar` e `isScalp` falam daquela imagem.
+  Black power, crespo curto e tranças são feitos por código em `utils/hairShapes.js`. As tranças seguem a superfície exata da cabeça (`headSurface`), e as
+  divisões pintadas na pele (`rowParting`, `boxParting`) usam a mesma conta das tranças: mude as duas juntas.
+  Saias em `utils/garments.js`, casaco e jaleco em `utils/coat.js`, véu e turbante em `utils/headwear.js`, cadeira, bengalas e prótese em `utils/aidShapes.js`,
+  estampas em `utils/prints.js`, sinais e barbas em `utils/skinMarks.js`, cordão, sensor e bomba em `utils/wearables.js`. Miniaturas em
+  `public/characters/parts` e `public/characters/human/{faces,people,parts}`: opção nova precisa da sua (há teste).
+  A situação diante das 17 diretrizes de Zhang et al. está no registro: atualize a tabela ao mudar um recurso de deficiência.
 - **Cadeira de rodas e bengalas**: o arquivo do personagem traz um nó `aid_wheelchair`, `aid_cane` ou `aid_whitecane`; por ele, `utils/bodyAids.js`
   mantém o corpo sentado ou a mão na bengala depois de cada pose (última etapa de `AnimationController.update`). Não renomeie esses nós. Os dedos fecham por contato com o cabo (`utils/handGrip.js`), não por ângulos fixos.
 - **Narração multilíngue**: `utils/narration.js`. Um idioma vale se tem texto

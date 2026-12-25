@@ -95,6 +95,9 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 25/12/2026 | Poses de emoção e de conversa: alegria, tristeza, surpresa, raiva, preocupação, escutar, polegar para cima e bater palmas, com expressão no rosto | A proposta pede situações sociais, e havia uma só emoção, sem rosto. As expressões são desenho do projeto: **não foram validadas** e não se afirma que alguém as reconheça | Decisão de projeto. A escolha de quais emoções importam é de especialistas |
 | 25/12/2026 | Falando, a boca da expressão cede: o sorriso cai a menos da metade e a boca aberta da surpresa some | Com o sorriso inteiro, os lábios não se encontravam em P, B e M | Teste automático e imagem |
 | 25/12/2026 | No editor, as poses são agrupadas pelo que dizem (conversa, emoções, apresentação, movimento), e não por "animadas" e "estáticas" | Todas se movem agora, e os dois nomes, só em português, não ajudavam a achar um cumprimento | Projeto; falta observar quem usa |
+| 25/12/2026 | **Decidido:** fica só o corpo do MakeHuman no criador; o da VALID sai dele. Os personagens prontos do editor e os já salvos não mudam | Escolha do autor. Idade em anos, proporção de criança e mais variação de corpo; um corpo só para manter. O criador deixa de baixar arquivos de outro site | Comparação em imagem das mesmas dez pessoas |
+| 25/12/2026 | A pele tem o contraste igualado entre os tons, e a mesma cor de lábios em todos | Nas texturas de origem as peles escuras saíam manchadas e as claras, chapadas: o tom escolhido mudava a qualidade do rosto | Comparação em imagem |
+| 25/12/2026 | Em repouso, a ponta de dentro da sobrancelha fica um pouco mais alta que nos dados de origem | Vários rostos pareciam bravos parados, o que atrapalha num material sobre emoções. É ajuste a olho, **não validado** | Decisão de projeto |
 
 ### O criador diante das 17 diretrizes de Zhang et al.
 
@@ -240,6 +243,11 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - Defeito achado no caminho: a respiração guardava a postura da primeira pose, e uma reverência depois de outra pose saía com o peito reto. Corrigido, com teste.
 - Estampas do corpo novo medidas ao longo do tecido no ombro e em volta do tronco como ele é: listras e bolinhas deixaram de esticar. Cabelo curto: a nuca ficou reta e sumiram as manchas junto à orelha; **a borda na têmpora ainda sai em degraus**.
 - Não testado: as poses e expressões em celular real e em RA, se as pessoas reconhecem cada emoção, e a mão atravessando a saia longa ao andar e dançar, que continua. O avatar antigo (`default_model.glb`) não tem formas de rosto: nele só o corpo mostra a emoção.
+- 25/12/2026, acabamento do corpo novo, branch `feat/criador-um-corpo`, computador sem GPU com Chromium. As mesmas dez pessoas salvas, comprimidas e reabertas: **0,69 a 1,17 MB, 35 a 73 mil triângulos, 0,7 a 1,3 s para montar e salvar**, contra 2,7 a 3,3 MB antes e 1,7 a 2,4 MB no corpo da VALID. Dois terços do arquivo eram listas de trabalho da montagem, escritas nele por engano.
+- Mesmo teste, mão dentro da saia: parte dos pontos da mão que passa do contorno do pano, no pior de dez quadros, cinco corpos. Andando, caiu de até 46% para até 1%; nas poses paradas, de até 55% para até 24%. Na de respiração, a medida ainda acusa a mão encostada no pano, mas na imagem ela fica à vista. Correndo, até 40%, e dançando, até 28%.
+- Cabelo curto: os degraus na têmpora vinham da malha de origem, que ali tem triângulos grandes. A linha do cabelo passou a ser medida ao redor da cabeça, suavizada e cortada no espaço, com a raiz pintada na pele. Visto em sete cortes, de frente e de lado.
+- Defeito achado no caminho: com a boca aberta, um dente de trás aparecia sozinho no canto dos lábios. Os do fundo agora escurecem, e a arcada só recua com a boca fechada.
+- Não testado neste acabamento: celular real, RA, voz real, leitor de tela, e a opinião de especialistas ou de pessoas dos grupos representados.
 
 ## Em aberto
 
@@ -262,10 +270,11 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - [ ] Detalhes de caimento a melhorar: pontas do véu levantam nos ombros, a barriga passa um pouco da cintura da saia no corpo maior, e um resto de sombra aparece no tornozelo sob a saia
 - [ ] Em RA, um personagem criança sozinho aparece do mesmo tamanho que um adulto; com dois, a diferença se mantém
 - [ ] Personagens do Rocketbox: ver em celular real, em RA e com voz real; validar com especialistas quais profissões faltam. O capacete de bombeiro e alguns uniformes são de fora do Brasil
-- [ ] Decidir qual corpo fica no criador, o atual (VALID) ou o do MakeHuman, e retirar o outro
+- [x] Decidir qual corpo fica no criador: o do MakeHuman (25/12/2026)
+- [ ] Ver o corpo novo em celular real, em RA e com voz real, agora que é o único do criador
 - [ ] Validar com especialistas quais emoções oferecer e se as expressões e os gestos são reconhecidos, inclusive por pessoas autistas
 - [ ] Escolher a expressão do rosto separada da pose
-- [ ] Mão que atravessa a saia longa ao andar e dançar; borda do cabelo curto na têmpora no corpo novo
+- [ ] Mão que ainda entra na saia ao correr e dançar
 
 ## Histórico de entregas
 
@@ -300,7 +309,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 25/12/2026 | Palco inteiro à vista ao escolher personagem no celular | `c11a6ba` |
 | 25/12/2026 | Primeiro teste do MakeHuman ao lado do criador atual, só registro | `eb2c208`, na branch |
 | 25/12/2026 | Criador sobre o MakeHuman, ao lado do atual, na página de teste | `9444053` |
-| 25/12/2026 | Poses refeitas, com movimento e expressão no rosto; estampas e cabelo curto do corpo novo | branch `feat/makehuman-acabamento` |
+| 25/12/2026 | Poses refeitas, com movimento e expressão no rosto; estampas e cabelo curto do corpo novo | `3bb5167` |
+| 25/12/2026 | Corpo do MakeHuman acabado (cabelo, pele, roupa, arquivo menor) e único no criador | branch `feat/criador-um-corpo` |
 
 ## Como manter
 

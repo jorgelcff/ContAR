@@ -1,14 +1,14 @@
 const { test, expect } = require('./fixtures');
-const { gridGlb } = require('./glb');
 const AxeBuilder = require('@axe-core/playwright').default;
 
-// The off-menu page that makes a character (/teste/avatar). The real files come
-// from another site, so what the faces look like was judged by eye; the rules
-// are in utils/avatarMaker.test.js. Here: a network that fails is said, nothing
-// can be saved without a character, and trying again asks for it again.
+// The off-menu page that makes a character (/teste/avatar). What the faces look
+// like was judged by eye; the rules are in utils/human.test.js. Here: a network
+// that fails is said, nothing can be saved without a character, and trying again
+// asks for it again.
+const PARTS = '**/characters/human/*.bin';
 test('says when the character cannot be fetched, and lets one try again', async ({ page }) => {
   let asked = 0;
-  await page.route('https://cdn.jsdelivr.net/**', (route) => { asked += 1; return route.abort(); });
+  await page.route(PARTS, (route) => { asked += 1; return route.abort(); });
   await page.goto('/teste/avatar');
   const main = page.getByTestId('avatar-maker');
   await expect(main).toHaveAttribute('data-state', 'failed', { timeout: 20_000 });
@@ -18,10 +18,8 @@ test('says when the character cannot be fetched, and lets one try again', async 
   await expect.poll(() => asked).toBeGreaterThan(before);
 });
 
-test('a file that is not one of these bodies does not break the page', async ({ page }) => {
-  await page.route('https://cdn.jsdelivr.net/**', (route) => route.fulfill({
-    headers: { 'Access-Control-Allow-Origin': '*' }, body: gridGlb(4), contentType: 'model/gltf-binary',
-  }));
+test('a server that answers with a page instead of the body does not break this one', async ({ page }) => {
+  await page.route(PARTS, (route) => route.fulfill({ body: '<!doctype html>', contentType: 'text/html' }));
   await page.goto('/teste/avatar');
   const main = page.getByTestId('avatar-maker');
   await expect(main).toHaveAttribute('data-state', 'failed', { timeout: 20_000 });
@@ -44,7 +42,7 @@ for (const theme of ['light', 'dark']) {
   test.describe(theme, () => {
     test.use({ theme });
     test(`every choice has a name and enough contrast (${theme})`, async ({ page }) => {
-      await page.route('https://cdn.jsdelivr.net/**', (route) => route.abort());
+      await page.route(PARTS, (route) => route.abort());
       await page.goto('/teste/avatar');
       await expect(page.getByTestId('avatar-maker')).toHaveAttribute('data-state', 'failed', { timeout: 20_000 });
       const parts = page.getByRole('group', { name: 'O que mudar' });
@@ -57,15 +55,12 @@ for (const theme of ['light', 'dark']) {
   });
 }
 
-// The measured body is made of files of this site, so here it is really built.
-test('the other body is built, aged in years, and brought back', async ({ page }) => {
+test('is built from files of this site only, aged in years, and kept', async ({ page }) => {
   test.setTimeout(120_000);
-  await page.route('https://cdn.jsdelivr.net/**', (route) => route.abort());
+  let outside = 0;
+  await page.route('https://cdn.jsdelivr.net/**', (route) => { outside += 1; return route.abort(); });
   await page.goto('/teste/avatar');
   const main = page.getByTestId('avatar-maker');
-  await expect(main).toHaveAttribute('data-state', 'failed', { timeout: 20_000 });
-  const which = main.getByRole('group', { name: 'Qual corpo' });
-  await which.getByRole('button', { name: 'Novo (MakeHuman)' }).click();
   await expect(main).toHaveAttribute('data-state', 'ready', { timeout: 45_000 });
   await main.getByRole('group', { name: 'Idade' }).getByRole('button', { name: 'Criança' }).click();
   await expect(main.getByText('8 anos')).toBeVisible();
@@ -79,9 +74,7 @@ test('the other body is built, aged in years, and brought back', async ({ page }
   await expect(main.getByRole('group', { name: 'Calça ou saia' })).toHaveCount(0);
   await expect(main).toHaveAttribute('data-state', 'ready', { timeout: 45_000 });
   await page.reload();
-  await expect(which.getByRole('button', { name: 'Novo (MakeHuman)' })).toHaveAttribute('aria-pressed', 'true');
-  await which.getByRole('button', { name: 'Atual' }).click();
-  await expect(which.getByRole('button', { name: 'Atual' })).toHaveAttribute('aria-pressed', 'true');
-  await main.getByRole('group', { name: 'O que mudar' }).getByRole('button', { name: 'Corpo' }).click();
   await expect(main.getByRole('group', { name: 'Idade' }).getByRole('button', { name: 'Criança' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(main).toHaveAttribute('data-state', 'ready', { timeout: 45_000 });
+  expect(outside).toBe(0);
 });

@@ -6,24 +6,21 @@ import Header from '../components/ui/Header';
 import { useAuth } from '../auth/AuthContext';
 import { generateTTS, keepCharacter, uploadModel } from '../api/sceneApi';
 import { AvatarActor } from '../components/3d/AvatarActor';
-import { createAvatarGLTFLoader, disposeObject3D } from './ar/arShared';
+import { disposeObject3D } from './ar/arShared';
 import { baseLanguage } from '../utils/narration';
 import { SOUNDS, soundAt } from '../utils/mouthShapes';
 import { optimizeModel } from '../utils/optimizeModel';
 import { faceFrame } from '../utils/syntheticJaw';
 import { defaultVoiceFor } from '../utils/ttsVoices';
-import {
-  BODY_ACCESSORIES, CLOTHES_COLORS, HAIR_COLORS, HAIR_STYLES, HEAD_ACCESSORIES, NEW_LOOK, SKIN_TONES, armCovered, outlineOf, toggleAccessory, withAge, withPerson,
-} from '../utils/avatarMaker';
-import { FACE_PARTS } from '../utils/bodyShapes';
-import { YEARS, YEARS_OF } from '../utils/human';
-import { armHidden, fromHuman, isHuman, offerOf, toHuman, withYears } from '../utils/humanLooks';
+import { BODY_ACCESSORIES, CLOTHES_COLORS, HAIR_COLORS, HAIR_STYLES, HEAD_ACCESSORIES, SKIN_TONES, toggleAccessory } from '../utils/avatarMaker';
+import { HUMAN_BOTTOMS, HUMAN_FACES, HUMAN_TOPS, YEARS, YEARS_OF, isWhole } from '../utils/human';
+import { HUMAN_FACE_PARTS, HUMAN_PEOPLE, armHidden, randomHuman, withYears } from '../utils/humanLooks';
 import { HEADWEAR, OVERS } from '../utils/outfits';
 import { PRINTS, printById } from '../utils/prints';
 import { BEARDS, SIGNS, canHaveBeard } from '../utils/skinMarks';
-import { PEOPLE, keepDraft, randomLook, readDraft, redo, startSteps, step, undo } from '../utils/makerLooks';
+import { keepDraft, readDraft, redo, startSteps, step, undo } from '../utils/makerLooks';
 import '../i18nMaker';
-import { buildLook, lookToFile } from '../utils/avatarBuild';
+import { buildHuman, lookToFile } from '../utils/humanBuild';
 
 const FIELD = 'w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2.5 text-base text-white focus:border-cyan-500 focus:outline-none sm:text-sm';
 const PRIMARY = 'flex min-h-12 flex-1 items-center justify-center rounded-lg bg-cyan-700 px-4 text-sm font-semibold text-white hover:bg-cyan-600 disabled:opacity-50';
@@ -37,19 +34,17 @@ const LOOKS = [
 ];
 const POSES = { idle: 'amPoseStill', wave: 'amPoseWave', walk: 'amPoseWalk', happy: 'poseHappy', sad: 'poseSad', surprised: 'poseSurprised', angry: 'poseAngry', listen: 'poseListen' };
 const AGE_KEYS = { child: 'amAgeChild', teen: 'amAgeTeen', adult: 'amAgeAdult', elder: 'amAgeElder' };
-const OUTLINE_KEYS = { curved: 'amOutlineCurved', straight: 'amOutlineStraight' };
 const partOf = (id, labelKey) => ({ id, labelKey, picture: `/characters/parts/${labelKey.slice(2).toLowerCase()}.webp` });
 const AIDS = [partOf('wheelchair', 'amAidWheelchair'), partOf('cane', 'amAidCane'), partOf('whitecane', 'amAidWhiteCane')];
 const LIMBS = [partOf('leg', 'amLimbLeg'), partOf('arm', 'amLimbArm')];
 const PARTS = { body: 'amPartBody', face: 'amPartFace', top: 'amPartTop', clothes: 'amPartClothes' };
-const BODIES = { '': 'amBodyNow', measured: 'amBodyNew' };
 const BODY_SLIDERS = ['build', 'height', 'shoulders'];
 const labelOf = (list, id) => list.find((c) => c.id === id)?.labelKey;
 const sliderKey = (id) => `amAdj${id[0].toUpperCase()}${id.slice(1)}`;
 // What needs the character built again; the rest is only paint.
 const COLORS = ['skin', 'shirt', 'trousers', 'hair', 'overColor', 'headwearColor', 'aidColor', 'print', 'printColor', 'signs', 'beard'];
-const paintOf = (look) => Object.fromEntries([...COLORS, 'faceMix', 'age'].map((k) => [k, look[k]]));
-const shapeOf = (look) => JSON.stringify(Object.entries(look).filter(([k]) => !COLORS.includes(k) && (k !== 'faceMix' || isHuman(look))));
+const paintOf = (look) => Object.fromEntries([...COLORS, 'years'].map((k) => [k, look[k]]));
+const shapeOf = (look) => JSON.stringify(Object.entries(look).filter(([k]) => !COLORS.includes(k)));
 const ACCESSORY_KEYS = { glasses: 'amGlasses', darkglasses: 'amDarkGlasses', hearing: 'amHearing', cochlear: 'amCochlear', headphones: 'amHeadphones', lanyard: 'amLanyard', glucose: 'amGlucose', pump: 'amPump' };
 const accessory = (id) => ({ id, labelKey: ACCESSORY_KEYS[id], picture: `/characters/parts/${id}.webp` });
 const ON_HEAD = HEAD_ACCESSORIES.map(accessory);
@@ -57,7 +52,6 @@ const ON_BODY = BODY_ACCESSORIES.map(accessory);
 const GAZE_KEYS = { '': 'amGazeAhead', in: 'amGazeIn', out: 'amGazeOut' };
 
 const tools = {
-  load: (url) => new Promise((resolve, reject) => { createAvatarGLTFLoader().load(url, resolve, undefined, reject); }),
   loadImage: (url) => new THREE.ImageLoader().loadAsync(url),
 };
 
@@ -166,15 +160,14 @@ function Colors({ label, colors, value, onPick }) {
 }
 
 /**
- * Off the menu (/teste/avatar): a proof of concept for making a character here,
- * out of parts of the ones ContAR already offers, that still speaks and takes
- * every pose. The rules are in utils/avatarMaker.js.
+ * Off the menu (/teste/avatar): a proof of concept for making a character here
+ * that speaks and takes every pose. Its body is in utils/human.js.
  */
 export default function AvatarMakerPage() {
   const { t, i18n } = useTranslation();
   const { isAuthenticated } = useAuth();
   const [draft] = useState(readDraft);
-  const [steps, setSteps] = useState(() => startSteps(draft?.look || PEOPLE[0].look || NEW_LOOK));
+  const [steps, setSteps] = useState(() => startSteps(draft?.look || HUMAN_PEOPLE[0].look));
   const { look } = steps;
   const [state, setState] = useState('loading'); // loading | ready | failed
   const [attempt, setAttempt] = useState(0);
@@ -298,7 +291,7 @@ export default function AvatarMakerPage() {
         made = queue.wanted;
         let built = null;
         try {
-          built = await buildLook(live.current.look, tools);
+          built = await buildHuman(live.current.look, tools);
           const on = stage.current;
           if (!on || made !== queue.wanted) { disposeObject3D(built.gltf.scene); continue; }
           const { scene: model } = built.gltf;
@@ -312,7 +305,6 @@ export default function AvatarMakerPage() {
           if (on.tall !== head.y.toFixed(2)) { on.tall = head.y.toFixed(2); on.reset(); }
           on.scene.add(model);
           // Chosen while this was being built.
-          built.setMix(live.current.look.faceMix);
           built.paint(paintOf(live.current.look));
           actor.apply(live.current.pose);
           actor.usePreset(live.current.pose);
@@ -331,9 +323,7 @@ export default function AvatarMakerPage() {
     const built = stage.current?.built;
     // A character of another shape is on its way, and comes painted.
     if (!built || work.current.busy) return;
-    const colors = JSON.parse(paint);
-    built.setMix(colors.faceMix);
-    built.paint(colors);
+    built.paint(JSON.parse(paint));
   }, [paint]);
   useEffect(() => {
     live.current.pose = pose;
@@ -380,8 +370,6 @@ export default function AvatarMakerPage() {
     }
   };
 
-  const human = isHuman(look);
-  const offer = { people: PEOPLE, parts: FACE_PARTS, ...offerOf(look) };
   const loading = state === 'loading';
   return (
     <div className="flex min-h-dvh flex-col bg-gray-950 text-white">
@@ -428,18 +416,15 @@ export default function AvatarMakerPage() {
         </div>
 
         <div className="flex min-w-0 flex-col gap-6">
-          <Group title={t('amBodyWhich')} note={t(human ? 'amBodyNewNote' : 'amBodyNowNote')}>
-            <Choices label={t('amBodyWhich')} keys={BODIES} value={look.body || ''} onPick={(id) => { if (Boolean(id) !== human) go((was) => step(was, id ? toHuman(was.look) : fromHuman(was.look))); }} />
-          </Group>
           <Group title={t('amPeople')} note={t('amPeopleNote')}>
             <div role="group" aria-label={t('amPeople')} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-2 pt-1">
-              {offer.people.map((p) => (
+              {HUMAN_PEOPLE.map((p) => (
                 <button key={p.id} aria-label={t(p.labelKey)} title={t(p.labelKey)} onClick={() => { change(p.look); setClose(false); }} className="h-28 w-20 shrink-0 overflow-hidden rounded-lg border-2 border-gray-700 bg-[#dfe3ea] hover:border-cyan-400">
                   <img src={p.picture} alt="" className="h-full w-full object-cover" />
                 </button>
               ))}
             </div>
-            <button onClick={() => { change((offer.random || randomLook)()); setClose(false); }} className={`self-start ${chip(false)}`}>{t('amSurprise')}</button>
+            <button onClick={() => { change(randomHuman()); setClose(false); }} className={`self-start ${chip(false)}`}>{t('amSurprise')}</button>
           </Group>
 
           <div role="group" aria-label={t('amParts')} className="flex gap-2">
@@ -450,10 +435,10 @@ export default function AvatarMakerPage() {
             <>
               <Group title={t('amSkin')}><Colors label={t('amSkin')} colors={SKIN_TONES} value={look.skin} onPick={(c) => change({ skin: c })} /></Group>
               <Group title={t('amAge')}>
-                <Choices label={t('amAge')} keys={AGE_KEYS} value={look.age} onPick={(id) => change((was) => (human ? withYears(was, YEARS_OF[id]) : withAge(was, id)))} />
-                {human && <Years value={look.years} onPick={(years) => change((was) => withYears(was, years))} />}
+                <Choices label={t('amAge')} keys={AGE_KEYS} value={look.age} onPick={(id) => change((was) => withYears(was, YEARS_OF[id]))} />
+                <Years value={look.years} onPick={(years) => change((was) => withYears(was, years))} />
               </Group>
-              <Group title={t('amOutline')}>{human ? <Slider id="figure" value={look.figure} onPick={(figure) => change({ figure })} /> : <Choices label={t('amOutline')} keys={OUTLINE_KEYS} value={outlineOf(look)} onPick={(outline) => change((was) => withPerson(was, { outline }))} />}</Group>
+              <Group title={t('amOutline')}><Slider id="figure" value={look.figure} onPick={(figure) => change({ figure })} /></Group>
               <Group title={t('amAdjustBody')}>
                 {BODY_SLIDERS.map((id) => <Slider key={id} id={id} value={look[id]} onPick={(v) => change({ [id]: v })} />)}
               </Group>
@@ -467,12 +452,12 @@ export default function AvatarMakerPage() {
 
           {part === 'face' && (
             <>
-              <Group title={t('amWho')} note={t('amWhoNote')}><Pictures label={t('amWho')} items={offer.faces} value={offer.who} onPick={(who) => change((was) => (human ? { who, face: was.face === who ? '' : was.face } : withPerson(was, { who })))} /></Group>
+              <Group title={t('amWho')} note={t('amWhoNote')}><Pictures label={t('amWho')} items={HUMAN_FACES} value={look.who} onPick={(who) => change((was) => ({ who, face: was.face === who ? '' : was.face }))} /></Group>
               <details open={Boolean(look.face)}>
                 <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">{t('amMix')}</summary>
                 <div className="flex flex-col gap-2">
                 <p className="text-sm text-gray-300">{t('amMixNote')}</p>
-                <Pictures label={t('amMix')} items={offer.faces} value={look.face} none={t('amNobody')} onPick={(id) => change({ face: id === offer.who ? '' : id })} />
+                <Pictures label={t('amMix')} items={HUMAN_FACES} value={look.face} none={t('amNobody')} onPick={(id) => change({ face: id === look.who ? '' : id })} />
                 {look.face && (
                   <label className="flex flex-col gap-1 text-sm">
                     {t('amHowMuch', { percent: Math.round(look.faceMix * 100) })}
@@ -482,7 +467,7 @@ export default function AvatarMakerPage() {
               </div>
               </details>
               <Group title={t('amAdjustFace')}>
-                {offer.parts.map((id) => <Slider key={id} id={id} value={look.tune[id] || 0} onPick={(v) => change((was) => ({ tune: { ...was.tune, [id]: v } }))} />)}
+                {HUMAN_FACE_PARTS.map((id) => <Slider key={id} id={id} value={look.tune[id] || 0} onPick={(v) => change((was) => ({ tune: { ...was.tune, [id]: v } }))} />)}
                 <button disabled={!Object.values(look.tune).some(Boolean)} onClick={() => change({ tune: {} })} className={`self-start ${chip(false)} disabled:opacity-50`}>{t('amReset')}</button>
               </Group>
               <Group title={t('amSigns')} note={t('amSignsNote')}><Pictures named label={t('amSigns')} items={SIGNS} value={look.signs} none={t('amNone')} onPick={(id) => change((was) => ({ signs: !id ? [] : was.signs.includes(id) ? was.signs.filter((s) => s !== id) : [...was.signs, id] }))} /></Group>
@@ -510,22 +495,22 @@ export default function AvatarMakerPage() {
           {part === 'clothes' && (
             <>
               <Group title={t('amShirt')}>
-                <Pictures named label={t('amShirt')} items={offer.tops} value={look.top} onPick={(id) => change({ top: id })} />
+                <Pictures named label={t('amShirt')} items={HUMAN_TOPS} value={look.top} onPick={(id) => change({ top: id })} />
                 <Colors label={t('amShirt')} colors={CLOTHES_COLORS} value={look.shirt} onPick={(c) => change({ shirt: c })} />
               </Group>
               <Group title={t('amPrint')}>
                 <Pictures named label={t('amPrint')} items={PRINTS} value={look.print} none={t('amNone')} onPick={(id) => change({ print: id })} />
                 {printById(look.print)?.dyed && <Colors label={t('amPrintColor')} colors={CLOTHES_COLORS} value={look.printColor} onPick={(c) => change({ printColor: c })} />}
               </Group>
-              {offer.bottoms.length > 0 && <Group title={t('amBottom')}>
-                <Pictures named label={t('amBottom')} items={offer.bottoms} value={look.bottom} onPick={(id) => change({ bottom: id })} />
+              {!isWhole(look.top) && <Group title={t('amBottom')}>
+                <Pictures named label={t('amBottom')} items={HUMAN_BOTTOMS} value={look.bottom} onPick={(id) => change({ bottom: id })} />
                 <Colors label={t('amBottom')} colors={CLOTHES_COLORS} value={look.trousers} onPick={(c) => change({ trousers: c })} />
               </Group>}
               <Group title={t('amOver')}>
                 <Pictures named label={t('amOver')} items={OVERS} value={look.over} none={t('amNone')} onPick={(id) => change({ over: id })} />
                 {look.over && <Colors label={t(labelOf(OVERS, look.over))} colors={CLOTHES_COLORS} value={look.overColor} onPick={(c) => change({ overColor: c })} />}
               </Group>
-              <Group title={t('amWorn')} note={look.accessories.includes('glucose') && (human ? armHidden : armCovered)(look) ? t('amGlucoseNote') : ''}>
+              <Group title={t('amWorn')} note={look.accessories.includes('glucose') && armHidden(look) ? t('amGlucoseNote') : ''}>
                 <Pictures named label={t('amWorn')} items={ON_BODY} value={look.accessories.filter((a) => BODY_ACCESSORIES.includes(a))} onPick={(id) => change((was) => ({ accessories: toggleAccessory(was.accessories, id) }))} />
               </Group>
             </>

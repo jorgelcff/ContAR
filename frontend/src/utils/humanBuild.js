@@ -136,8 +136,8 @@ function movesOf(body) {
 const shareOf = (x, side) => (side ? Math.min(1, Math.max(0, 0.5 + (side * x) / 0.04)) : 1);
 
 /**
- * @param {object} look  with `body: 'measured'`
- * @returns the same as buildLook of utils/avatarBuild.js
+ * @param {object} look  see NEW_LOOK of utils/avatarMaker.js
+ * @returns {Promise<{gltf: object, paint: (colors: object) => void}>}
  */
 export async function buildHuman(look, { loadImage }) {
   const ages = Object.keys(mixOf(look));
@@ -245,19 +245,29 @@ export async function buildHuman(look, { loadImage }) {
   for (const [name, id, material] of [['lashes', 'lashes', cloth(lashSkin, { ...hairs, color: '#1b1412' })], ['brows', brow, browMaterial], ['teeth', 'teeth', cloth(teethSkin, { roughness: 0.35 })], ['tongue', 'tongue', cloth(tongueSkin, { roughness: 0.5, color: '#a8605c' })]]) {
     const spots = placePiece(body, id, scales[id], points);
     // Lips at rest do not quite meet: a white line of teeth showed between them.
-    if (name === 'teeth') for (let i = 0; i < spots.length; i += 3) { spots[i + 1] += 0.0012 * small; spots[i + 2] -= 0.0035 * small; }
+    if (name === 'teeth') for (let i = 0; i < spots.length; i += 3) { spots[i + 1] += 0.0012 * small; spots[i + 2] -= 0.006 * small; }
     if (name === 'tongue') for (let i = 0; i < spots.length; i += 3) { spots[i + 1] -= 0.004 * small; spots[i + 2] -= 0.007 * small; }
     const list3 = names.map((n) => {
       const { moves, side } = shapes[n];
       let out = movePiece(body, id, moves) || new Float32Array(spots.length);
       for (let i = 0; i < out.length; i += 3) { const k = shareOf(spots[i], side); for (let c = 0; c < 3; c += 1) out[i + c] *= k; }
       if (n === 'jawOpen' && name === 'tongue') out = out.map((_, i) => drop[i % 3] * 1.35);
-      if (n === 'jawOpen' && name === 'teeth') out = out.map((v) => v * 1.45);
+      // Back to their place as it opens: left behind, only the ones at the corners showed.
+      if (n === 'jawOpen' && name === 'teeth') out = out.map((v, i) => v * 1.45 + [0, -0.0025, 0.0078][i % 3] * small);
       return [n, out];
     });
     const used = list3.filter(([, a]) => a.some((v) => Math.abs(v) > 1e-5));
     const mesh = add(`human_${name}`, geometryOf({ from: spots, uv: body.get(`${id}.uv`).slice(), index: body.get(`${id}.index`), joints: body.get(`${id}.joints`), weights: body.get(`${id}.weights`), morphs: used }), material);
     speaks(mesh, used.map(([n]) => n));
+    if (name === 'teeth') {
+      // The mouth is dark inside. Lit like the front ones, a back tooth stood out
+      // alone at the corner of the lips.
+      let front = -Infinity;
+      for (let i = 2; i < spots.length; i += 3) front = Math.max(front, spots[i]);
+      const shade = Float32Array.from(spots, (_, i) => 0.1 + 0.9 * smooth(1 - (front - spots[i - (i % 3) + 2] - 0.007 * small) / (0.014 * small)));
+      mesh.geometry.setAttribute('color', new THREE.BufferAttribute(shade, 3));
+      material.vertexColors = true;
+    }
   }
 
   // Clothes: pieces held by the body, so they fit whoever it is.
@@ -280,7 +290,6 @@ export async function buildHuman(look, { loadImage }) {
   const { over, aid, limb, accessories = [], gaze } = look;
   const dyeMade = wearGarments(scene, { skirt, over, seated: aid === 'wheelchair' });
   const dyeHead = wearOnHead(scene, look.headwear);
-  if (partings) partings.spot = new THREE.Vector3();
   const dataOf = (image) => image && canvasOf(image).ctx.getImageData(0, 0, SIZE, SIZE).data;
   const paintSkin = skinPainter(body, { young: dataOf(youngSkin), old: dataOf(oldSkin), share: skins.share }, { shaded: ['afro', 'coils', 'puffs'].includes(style?.made), partings, points: stands, line: combed?.[0].more.line });
 
@@ -300,11 +309,25 @@ export async function buildHuman(look, { loadImage }) {
   };
   paint(look);
   turnEye(scene, gaze);
-  for (const kind of accessories) if (BODY_ACCESSORIES.includes(kind)) wearOnBody(scene, kind, null, look); else wearAccessory(scene, kind);
-  replaceLimb(scene, limb, null);
+  for (const kind of accessories) if (BODY_ACCESSORIES.includes(kind)) wearOnBody(scene, kind, look); else wearAccessory(scene, kind);
+  replaceLimb(scene, limb);
   const dyeAid = giveAid(scene, look);
   dyeAid(look);
-  return { gltf: { scene, animations: [] }, setMix: () => {}, paint: (colors) => { paint(colors); dyeAid(colors); } };
+  return { gltf: { scene, animations: [] }, paint: (colors) => { paint(colors); dyeAid(colors); } };
+}
+
+/** The character as a file, like one that was picked from the computer. */
+export async function lookToFile(look, tools, name) {
+  const [{ GLTFExporter }, { gltf }] = await Promise.all([
+    import('three/examples/jsm/exporters/GLTFExporter.js'),
+    // Built again, not taken from the screen: there it is mid-pose, mouth open.
+    buildHuman(look, tools),
+  ]);
+  // Lists this file works by, such as where each spot of the face is on another
+  // head: written out as text, they were two thirds of the file.
+  gltf.scene.traverse((node) => { if (node.isMesh) { node.userData = {}; node.geometry.userData = {}; } });
+  const data = await new GLTFExporter().parseAsync(gltf.scene, { binary: true, onlyVisible: false });
+  return new File([data], `${name}.glb`, { type: 'model/gltf-binary' });
 }
 
 /**

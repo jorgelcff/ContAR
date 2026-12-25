@@ -9,7 +9,7 @@
  * the eyes, with how far it stands off a bald head, so that it can be laid on a
  * head of another shape. VALID is MIT: its notice is in public/licenses.txt.
  */
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'playwright');
@@ -19,14 +19,35 @@ const page = await browser.newPage();
 await page.goto(`${site}/ajuda`);
 // The dev server loads the page again when it first meets a new dependency.
 await page.waitForTimeout(4000);
-const styles = await page.evaluate(async () => (await import('/src/utils/avatarMaker.js')).HAIR_STYLES.filter((h) => h.wig || h.painted));
-for (const style of styles) {
+const HEADS = {
+  curly: 'Black/Black_F_2', fringe: 'Asian/Asian_F_2', straight: 'AIAN/AIAN_F_2',
+  bun: 'Asian/Asian_F_1', pinned: 'Hispanic/Hispanic_F_1', bowl: 'Asian/Asian_M_2', fade: 'NHPI/NHPI_M_1', slick: 'Black/Black_M_3',
+  quiff: 'Hispanic/Hispanic_M_2', peak: 'Hispanic/Hispanic_M_3', short: '@short', wavy: '@wavy',
+};
+const { styles, models, bare } = await page.evaluate(async () => {
+  const { HAIR_STYLES } = await import('/src/utils/avatarMaker.js');
+  const { READY_CHARACTERS } = await import('/src/utils/readyCharacters.js');
+  const { VALID_BASE } = await import('/src/utils/modelUrl.js');
+  const of = (id) => READY_CHARACTERS.find((c) => c.id === id).model;
+  return { styles: HAIR_STYLES.filter((h) => h.wig || h.painted), models: { '@short': of('gray-polo'), '@wavy': of('floral-shirt'), base: VALID_BASE }, bare: of('gray-tshirt') };
+});
+for (const { id, painted } of styles) {
+  const file = HEADS[id];
+  // Where its hair is on its picture, marked by hand once: a colour for each area.
+  const areas = painted ? `data:image/png;base64,${readFileSync(new URL(`hair-areas/${id}.png`, import.meta.url)).toString('base64')}` : '';
+  const style = { id, wig: !painted, areas, bare, model: models[file] || `${models.base}/avatars/${file}_Casual.glb` };
   const made = await page.evaluate(async (hair) => {
     const THREE = await import('/@id/three');
     const { createAvatarGLTFLoader } = await import('/src/pages/ar/arShared.jsx');
-    const { AREA, baseById, hairHeadById, isEar } = await import('/src/utils/avatarMaker.js');
+    const { AREA, isEar } = await import('/src/utils/avatarMaker.js');
     const { headSurface } = await import('/src/utils/hairShapes.js');
-    const { readAreas } = await import('/src/utils/avatarBuild.js');
+    const AREA_OF = { 0x3c3c3c: 0, 0xf0b48c: 1, 0x3c8cff: 2, 0x3cc85a: 3, 0xfa3cc8: 4 };
+    const readAreas = (img) => {
+      const c = document.createElement('canvas'); c.width = 1024; c.height = 1024;
+      const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(img, 0, 0, 1024, 1024);
+      const { data } = x.getImageData(0, 0, 1024, 1024);
+      return Uint8Array.from({ length: 1024 * 1024 }, (_, i) => AREA_OF[(data[i * 4] << 16) | (data[i * 4 + 1] << 8) | data[i * 4 + 2]] || 0);
+    };
     const cloud = (mesh) => {
       const map = mesh.material.map;
       map.updateMatrix();
@@ -35,16 +56,15 @@ for (const style of styles) {
       for (let i = 0; i < position.count; i += 1) { points.push(...mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld)); spots.push(...w.fromBufferAttribute(uv, i).applyMatrix3(map.matrix)); }
       return { points, spots, index: [...mesh.geometry.index.array], image: map.image };
     };
-    const open = async (id) => {
-      const at = hairHeadById(id) || baseById(id);
-      const { scene } = await createAvatarGLTFLoader().loadAsync(at.model);
+    const open = async (model) => {
+      const { scene } = await createAvatarGLTFLoader().loadAsync(model);
       scene.updateMatrixWorld(true);
       const found = {};
       const eyes = [];
       scene.traverse((o) => { if (o.isMesh && /H_DDS/i.test(o.name)) found.body = o; if (o.isMesh && /wig/i.test(o.name)) found.wig = o; if (o.isBone && /^(Left|Right)Eye$/.test(o.name)) eyes.push(o.getWorldPosition(new THREE.Vector3())); });
-      return { ...found, at, mid: eyes[0].add(eyes[1]).multiplyScalar(0.5) };
+      return { ...found, mid: eyes[0].add(eyes[1]).multiplyScalar(0.5) };
     };
-    const [bald, from] = [await open('gray-tshirt'), await open(hair.wig || hair.painted)];
+    const [bald, from] = [await open(hair.bare), await open(hair.model)];
     const under = cloud(bald.body);
     const heart = new THREE.Vector3(0, 0.025, -0.085);
     const surface = headSurface(Float32Array.from(under.points), under.index, bald.mid.clone().add(heart), (i) => isEar(under.spots[i * 2], under.spots[i * 2 + 1]) || under.points[i * 3 + 1] < bald.mid.y - 0.125);
@@ -52,7 +72,7 @@ for (const style of styles) {
     let faces = index;
     let mask = null;
     if (!hair.wig) {
-      mask = readAreas(await new THREE.ImageLoader().loadAsync(from.at.areas));
+      mask = readAreas(await new THREE.ImageLoader().loadAsync(hair.areas));
       const isHair = (i) => mask[Math.min(1023, Math.floor(spots[i * 2 + 1] * 1024)) * 1024 + Math.min(1023, Math.floor(spots[i * 2] * 1024))] === AREA.hair;
       faces = [];
       // One triangle further than the hair goes: the picture ends it, not the mesh.

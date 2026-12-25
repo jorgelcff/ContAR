@@ -148,8 +148,9 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | Altura dos corpos por idade | Criança 1,27 e 1,34 m; adolescente 1,59 e 1,68; adulto 1,72 e 1,81; pessoa idosa 1,68 e 1,77 (bases femininas e masculinas). Mudar o corpo leva de 130 a 240 ms | Chromium sem GPU, `9ffb286`, 25/12/2026 |
 | Cotovelo com a bengala de apoio, na pose parado | 20 graus na base feminina e 33 na masculina, que fica um pouco acima da faixa | Duas bases em idade adulta, Chromium, `9ffb286`, 25/12/2026. A faixa clínica é de 15 a 30 graus |
 | Personagens novos salvos, comprimidos e abertos de novo | 1,79 a 2,06 MB, com boca e pose certas: cadeira, véu, saia longa, casaco e braço protético; bengala, turbante, jaleco e perna protética; bengala branca, lenço e saia | Três combinações conferidas por imagem, Chromium, mesma branch, 25/12/2026. Não testado: celular real, voz real, RA em aparelho, e as combinações restantes |
-| Personagens com rosto separado, estampa e ajustes, salvos, comprimidos e abertos de novo | 1,79, 2,01 e 2,21 MB, com A, P/B/M e E formados e as poses de aceno, apresentação e parado certas | Três combinações conferidas por imagem, Chromium sem GPU, branch `feat/criador-experiencia`, 25/12/2026 |
+| Personagens com rosto separado, estampa e ajustes, salvos, comprimidos e abertos de novo | 1,79, 2,01 e 2,21 MB, com A, P/B/M e E formados e as poses de aceno, apresentação e parado certas | Três combinações conferidas por imagem, Chromium sem GPU, `9539037`, 25/12/2026 |
 | Tempo do "Surpreenda-me" | De 4,5 a 5,7 s até o personagem aparecer, com os arquivos já no computador. Cerca de 60% do tempo fica fora do nosso código (leitura de imagens e desenho 3D sem placa de vídeo) | Chromium sem GPU, mesma branch, 25/12/2026. Não medido em celular nem com rede lenta |
+| Criador no site publicado | Página pronta em 7,6 s; "Surpreenda-me" em 5,9 s, baixando os arquivos da rede | iPhone 13 emulado no Chromium sem GPU, `9539037`, uma medida só, 25/12/2026. Não é um celular real |
 | Peso das 50 miniaturas do criador | 81 KB somadas | Mesma branch, 25/12/2026 |
 | Testes do criador | 594 unitários passam; os 4 e2e da página passam, com acessibilidade automática (axe) nas quatro abas, nos temas claro e escuro | Mesma branch, 25/12/2026. Não testado: celular real, voz real, RA em aparelho, leitor de tela, e pessoas usando a página |
 
@@ -205,7 +206,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 25/12/2026 | Cabelos crespos e trançados, careca e aparelho auditivo no criador | `ef0ac81` |
 | 25/12/2026 | Tranças que seguem o formato da cabeça, com divisões no couro cabeludo | `199bea9` |
 | 25/12/2026 | Idades, tipos de corpo, roupas, véu, turbante, cadeira de rodas, bengalas e próteses no criador | `9ffb286` |
-| 25/12/2026 | Dez pessoas prontas, rosto e silhueta separados, controles contínuos, estampas, miniaturas, desfazer e rascunho no criador | branch `feat/criador-experiencia` |
+| 25/12/2026 | Dez pessoas prontas, rosto e silhueta separados, controles contínuos, estampas, miniaturas, desfazer e rascunho no criador | `9539037` |
 
 ## Como manter
 

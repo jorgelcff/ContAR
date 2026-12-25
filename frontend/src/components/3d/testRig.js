@@ -17,7 +17,7 @@ export function rigged({ clips = [] } = {}) {
   const neck = make('Neck', spine, 0.3);
   make('Head', neck, 0.15);
   // A head-sized box around the head bone, all of it weighted to the head.
-  const geometry = new THREE.BoxGeometry(0.2, 0.25, 0.2, 2, 2, 2).translate(0, 1.75, 0);
+  const geometry = new THREE.BoxGeometry(0.2, 0.25, 0.2, 4, 8, 4).translate(0, 1.75, 0);
   const count = geometry.attributes.position.count;
   geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Array(count * 4).fill(0).map((_, i) => (i % 4 === 0 ? 3 : 0)), 4));
   geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(new Array(count * 4).fill(0).map((_, i) => (i % 4 === 0 ? 1 : 0)), 4));

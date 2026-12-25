@@ -4,6 +4,7 @@ const Story = require('../models/Story');
 const { mayOpenThroughGroup } = require('../utils/groupStories');
 const { releaseUnusedAudio } = require('../utils/audioCleanup');
 const sceneEditors = require('../utils/sceneEditors');
+const { mouthTrack } = require('../utils/mouthTrack');
 const { DialogueError, sanitizeDialogue, sanitizeVoices } = require('../utils/dialogue');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -37,7 +38,8 @@ function sanitizeTranslations(raw) {
     // An entry with neither is not a translation, just an empty slot the
     // editor happened to open.
     if (!text.trim() && !audioUrl.trim()) continue;
-    out[lang] = { text, audioUrl };
+    const mouth = audioUrl ? mouthTrack(entry.mouth) : '';
+    out[lang] = { text, audioUrl, ...(mouth ? { mouth } : {}) };
   }
   return out;
 }
@@ -78,6 +80,7 @@ function sanitizeNarrative(content) {
     narrative: {
       ...narrative,
       language: NARRATION_LANGUAGES.includes(language) ? language : '',
+      mouth: narrative.audioUrl ? mouthTrack(narrative.mouth) : '',
       translations: sanitizeTranslations(narrative.translations),
       sentenceTimeline: sanitizeSentenceTimeline(narrative.sentenceTimeline),
     },

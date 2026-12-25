@@ -104,15 +104,21 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   Nome exato de preset vence palavra-chave (`"disagree"` contém `"agree"`).
 - **Retarget** alinha a orientação dos corpos (`bodyFrame` em `utils/retarget.js`):
   o `run.glb` tem o personagem virado para −Z.
-- **Lip sync**: os avatares do `jlcf.avaturn.dev` são T1, sem blendshapes de
-  boca; a boca mexe por uma mandíbula sintética (`utils/syntheticJaw.js`), que
-  lê vértices **através da skin** — obrigatório para modelos quantizados.
-  `default_model.glb` é comprimido (meshopt + WebP, 0,66 MB).
+- **Lip sync**: há avatares com formas de boca (Avaturn T2, Streamoji, VALID) e sem
+  (`default_model.glb`, Avaturn T1). Nos sem, a boca mexe por uma mandíbula sintética
+  (`utils/syntheticJaw.js`), que acha a boca pelo perfil do rosto e lê vértices **através da skin** — obrigatório para modelos quantizados.
+  Cenas novas começam com `default_avatar.glb` (visemas, 1,21 MB; `utils/defaultModel.js`);
+  `default_model.glb` fica, porque cenas antigas guardam o endereço dele.
+- **Boca som por som**: os tempos da Azure são guardados junto de cada gravação no campo
+  `mouth` (`utils/mouthCues.js`; o servidor confere em `backend/utils/mouthTrack.js`: mude os
+  dois). Áudio novo troca `mouth` junto, sempre. Sem ele, `utils/speechMouth.js` estima pelo
+  texto. `AvatarActor.say()` põe o som no rosto (`utils/mouthShapes.js`), igual no 2D e nas RAs.
+  `data-mouth` no palco diz ao e2e quem fala e que som. `/teste/boca` compara com o volume.
 - **Personagens**: um arquivo, um endereço (`utils/modelUrl.js`, com as mesmas regras
   em `backend/utils/modelUrl.js`): nunca acrescente parâmetro para "forçar" recarga,
   porque cada endereço é um download novo. Todo arquivo entra por `adoptFile` em
   `LeftPanel.jsx`, que comprime (`utils/optimizeModel.js`; VRM fica como veio) e envia.
-  O segundo personagem (`DialoguePanel.jsx`) segue as mesmas regras.
+  O segundo personagem (`SecondCharacterPanel.jsx`) segue as mesmas regras.
   "Meus personagens" (`/api/characters`) junta o que foi guardado e o que as cenas usam.
   No celular, `utils/capTextures.js` reduz texturas a 1024 ao carregar.
 - **Narração multilíngue**: `utils/narration.js`. Um idioma vale se tem texto

@@ -473,6 +473,7 @@ export default function StoryViewerPage() {
                         animLoopOnce={Boolean(sceneData?.content?.avatar?.animLoopOnce)}
                         vrmExpression={sceneData?.content?.avatar?.vrmExpression || ''}
                         analyserRef={audio.analyserRef}
+                        audioElRef={audio.audioElRef}
                         narrationAudioUrl={audio.audioUrl}
                         lipSyncConfig={audio.lipSyncConfig}
                         visemeTimeline={audio.visemeTimeline}

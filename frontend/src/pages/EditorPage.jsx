@@ -25,6 +25,7 @@ import { useToast } from '../context/ToastContext';
 import { getScene, getStory, saveScene, saveStory, publishStory, uploadAudio, saveSceneCover, generateTTS } from '../api/sceneApi';
 import { forSave, missingAudio, withAudio } from '../utils/interactionDraft';
 import { defaultVoiceFor } from '../utils/ttsVoices';
+import { DEFAULT_MODEL } from '../utils/defaultModel';
 import { dialogueFromContent, storedSecond } from '../utils/dialogueDraft';
 import { postKeepingAlive } from '../api/sessionsApi';
 import { useEditingClaim } from '../hooks/useEditingClaim';
@@ -87,7 +88,7 @@ export default function EditorPage() {
   const persistGeneratedAudio = async (blob, meta) => {
     try {
       const url = await uploadAudio(blob);
-      useSceneStore.getState().setNarrativeAudioUrl(url);
+      useSceneStore.getState().setNarrativeAudioUrl(url, meta?.mouth || '');
       // Only an Azure TTS generation carries real sentence timing (see
       // useAudio.generateWithAzure); a file upload or recording has none, and
       // clearing it here is correct — the previous recording's timing no
@@ -122,9 +123,7 @@ export default function EditorPage() {
     audio.reset();
     if (entry.audioUrl) {
       audio.loadUrl(entry.audioUrl);
-      // The precise provider timeline isn't persisted, so fall back to the
-      // text-derived one — same as opening the scene does.
-      if (entry.text) audio.generateVisemeTimelineFromText(entry.text);
+      audio.loadMouth(entry);
       // Only the original language ever has real sentence timing (see
       // buildNarrative) — a translation falls back to the word-count estimate,
       // which is what an empty array here already means downstream.
@@ -180,7 +179,7 @@ export default function EditorPage() {
     const store = useSceneStore.getState();
     if (!store.avatarUrl) {
       useSceneStore.setState({
-        avatarUrl: '/default_model.glb',
+        avatarUrl: DEFAULT_MODEL,
         posePreset: 'speaker',
         sceneTitle: t('guestDemoTitle'),
       });
@@ -510,11 +509,11 @@ export default function EditorPage() {
           ...(() => {
             const authored = narrative.language || 'pt';
             const narrations = { [authored]: {
-              text: narrative.text || '', audioUrl: narrative.audioUrl || '',
+              text: narrative.text || '', audioUrl: narrative.audioUrl || '', mouth: narrative.mouth || '',
               sentenceTimeline: Array.isArray(narrative.sentenceTimeline) ? narrative.sentenceTimeline : [],
             } };
             for (const [lang, entry] of Object.entries(narrative.translations || {})) {
-              narrations[lang] = { text: entry?.text || '', audioUrl: entry?.audioUrl || '' };
+              narrations[lang] = { text: entry?.text || '', audioUrl: entry?.audioUrl || '', mouth: entry?.mouth || '' };
             }
             return {
               narrations,
@@ -561,16 +560,10 @@ export default function EditorPage() {
 
         // Load this scene's previously generated narration audio (if any) so
         // playback and lip sync reflect THIS scene, not whatever was loaded
-        // before. The precise provider viseme timeline isn't persisted, so
-        // fall back to the text-derived heuristic for lip sync — but the
-        // (much coarser, one-entry-per-sentence) narration gesture timing is
-        // persisted, and is restored here so it survives without regenerating
-        // the audio.
+        // before.
         if (narrative.audioUrl) {
           audio.loadUrl(narrative.audioUrl);
-          if (narrative.text) {
-            audio.generateVisemeTimelineFromText(narrative.text);
-          }
+          audio.loadMouth(narrative);
           audio.applySentenceTimeline(narrative.sentenceTimeline);
         }
       })
@@ -1098,11 +1091,13 @@ export default function EditorPage() {
                   speechText={speechText}
                   sentenceTimeline={audio.sentenceTimeline}
                   analyserRef={audio.analyserRef}
+                  audioElRef={audio.audioElRef}
                   narrationAudioUrl={audio.audioUrl}
                   lipSyncConfig={audio.lipSyncConfig}
                   visemeTimeline={audio.visemeTimeline}
                   audioCurrentTime={audio.audioCurrentTime}
                   isSpeaking={audio.isSpeaking || audio.isPlaying}
+                  browserVoice={audio.isSpeaking}
                   vrmaUrl={vrmaUrl}
                   animSpeed={animSpeed}
                   animLoopOnce={animLoopOnce}

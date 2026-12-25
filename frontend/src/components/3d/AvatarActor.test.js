@@ -34,6 +34,22 @@ describe('AvatarActor', () => {
     expect(actor.model.userData.__avatarActor).toBeUndefined();
   });
 
+  it('changes from sounds to volume through a shut mouth, and closes after the last sound', () => {
+    const actor = new AvatarActor(rigged());
+    const jaw = actor.lipSync._jawBone;
+    const rest = jaw.quaternion.clone();
+    for (let i = 0; i < 30; i += 1) actor.say({ sound: 'A', level: 1 }, 1 / 60);
+    expect(jaw.quaternion.angleTo(rest)).toBeGreaterThan(0.1);
+    expect(actor.mouthOpenBySound).toBe(true);
+    actor.say({ sound: null, level: 0 }, 1 / 60);
+    expect(jaw.quaternion.angleTo(rest)).toBeLessThan(1e-3);
+    expect(actor.mouthOpenBySound).toBe(false);
+    for (let i = 0; i < 30; i += 1) actor.say({ sound: 'A', level: 1 }, 1 / 60);
+    for (let i = 0; i < 40; i += 1) actor.say({ sound: 'X', level: 0 }, 1 / 60);
+    expect(actor.mouthOpenBySound).toBe(false);
+    actor.dispose();
+  });
+
   it('gives AR its own mouth back, so a face never gets a second jaw', () => {
     const gltf = rigged();
     const rig = new ARPoseRig(gltf, gltf.scene);

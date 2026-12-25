@@ -11,7 +11,7 @@ describe('the dialogue in the editor', () => {
     const same = editLine(lines, lines[0].id, 'pt', { text: 'Oi' });
     expect(same[0].line.pt.audioUrl).toBe('https://a/1.mp3');
     const changed = editLine(lines, lines[0].id, 'pt', { text: 'Olá' });
-    expect(changed[0].line.pt).toEqual({ text: 'Olá', audioUrl: '' });
+    expect(changed[0].line.pt).toEqual({ text: 'Olá', audioUrl: '', mouth: '' });
     const recorded = editLine(changed, lines[0].id, 'pt', { audioUrl: 'https://a/2.mp3' });
     expect(recorded[0].line.pt.audioUrl).toBe('https://a/2.mp3');
   });
@@ -43,6 +43,16 @@ describe('the dialogue in the editor', () => {
     const out = dialogueForSave({ second: newSecond('blob:http://x/1'), lines: [line(1, 'Olá')], voices: [] });
     expect(out.avatar2).toBeNull();
     expect(out.dialogue[0].speaker).toBe(0);
+  });
+
+  it('keeps each recording’s mouth with it, and drops it with the recording', () => {
+    const lines = [line(0, 'Oi')];
+    const [spoken] = withLineAudio(lines, [{ id: lines[0].id, language: 'pt', text: 'Oi', url: 'https://a/1.mp3', mouth: 'X5E10' }]);
+    const { dialogue } = dialogueForSave({ second: null, lines: [spoken], voices: [] });
+    expect(dialogue[0].line.pt.mouth).toBe('X5E10');
+    expect(dialogueFromContent({ dialogue }).lines[0].line.pt.mouth).toBe('X5E10');
+    expect(editLine([spoken], spoken.id, 'pt', { text: 'Olá' })[0].line.pt.mouth).toBe('');
+    expect(editLine([spoken], spoken.id, 'pt', { audioUrl: 'https://a/2.mp3' })[0].line.pt.mouth).toBe('');
   });
 
   it('reads back what it saved', () => {

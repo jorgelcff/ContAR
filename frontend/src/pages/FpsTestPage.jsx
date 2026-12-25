@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import Header from '../components/ui/Header';
 import { FPS_TARGET, holdsTarget, summarizeFrames } from '../utils/fpsMeter';
 import { useDialogueEnabled } from '../hooks/useAppConfig';
+import { DEFAULT_MODEL } from '../utils/defaultModel';
 
 const SceneCanvas = lazy(() => import('../components/3d/SceneCanvas'));
 
@@ -23,7 +24,7 @@ export default function FpsTestPage() {
   const { t } = useTranslation();
   const [params] = useSearchParams();
   const seconds = Math.min(60, Math.max(2, Number(params.get('seconds')) || 10));
-  const model = params.get('model') || '/default_model.glb';
+  const model = params.get('model') || DEFAULT_MODEL;
   const secondUrl = /^https?:\/\//i.test(model) ? model : `${window.location.origin}${model.startsWith('/') ? '' : '/'}${model}`;
   const dialogueOn = useDialogueEnabled();
 

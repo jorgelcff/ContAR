@@ -78,8 +78,9 @@ describe('characters', () => {
     await make(B);
     await make(`${A}?_t=1`);
     await make('https://site.example/default_model.glb');
+    await make('https://site.example/default_avatar.glb');
     const list = await me.list();
-    expect(Object.fromEntries(list.map((c) => [c.url.split('?')[0], c.scenes]))).toEqual({ [A]: 3, [B]: 1 });
+    expect(Object.fromEntries(list.map((c) => [c.url.split('?')[0], c.scenes]))).toEqual({ [A]: 4, [B]: 1 });
     expect((await me.remove(list.find((c) => c.url === B).id)).status).toBe(200);
     expect(await me.list()).toHaveLength(1);
   });

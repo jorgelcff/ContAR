@@ -35,6 +35,22 @@ describe('a scene with two characters', () => {
     ]);
   });
 
+  it('keeps when each sound is said, only whole and only beside its recording', async () => {
+    const user = await createAuthedUser();
+    const words = (mouth, audioUrl = 'https://cdn.example/a.mp3') => ({ text: 'Oi', audioUrl, mouth });
+    const res = await save(user, scene({
+      narrative: { text: 'Olá', audioUrl: 'https://cdn.example/n.mp3', language: 'pt', mouth: 'X5E12', translations: { en: words('A9'), es: words('A9<') } },
+      dialogue: [words('X12B7A14'), words('X12B7A14', ''), words('oi'), words({ $gt: '' }), words('A1'.repeat(10001))]
+        .map((pt) => ({ speaker: 0, line: { pt } })),
+    }));
+    expect(res.status).toBe(200);
+    const { content } = await stored(res.body.sceneId);
+    expect(content.dialogue.map((l) => l.line.pt.mouth)).toEqual(['X12B7A14', undefined, undefined, undefined, undefined]);
+    expect(content.narrative.mouth).toBe('X5E12');
+    expect(content.narrative.translations.en.mouth).toBe('A9');
+    expect(content.narrative.translations.es.mouth).toBeUndefined();
+  });
+
   it('stores a scene of one narrator exactly as before: no second character, no lines', async () => {
     const user = await createAuthedUser();
     const res = await save(user, scene({ avatar2: { modelUrl: '' }, dialogue: [] }));

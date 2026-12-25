@@ -101,13 +101,16 @@ for (const theme of ['light', 'dark']) {
       await authedPage.getByRole('radio', { name: /^diálogo$/i }).click();
       const panel = authedPage.getByTestId('dialogue-panel');
       await panel.getByRole('button', { name: /adicionar o personagem 2/i }).click();
+      const setup = authedPage.getByTestId('second-setup');
       let violations = await contrastViolations(authedPage);
       expect(violations, `chooser: ${describe(violations)}`).toEqual([]);
-      await panel.getByTestId('second-chooser').getByRole('button', { name: /personagem padrão/i }).click();
+      await setup.getByRole('button', { name: /personagem padrão/i }).click();
+      violations = await contrastViolations(authedPage);
+      expect(violations, `second character: ${describe(violations)}`).toEqual([]);
+      await setup.getByRole('button', { name: /voltar/i }).click();
       await panel.getByRole('button', { name: /personagem 1 fala/i }).click();
       await panel.getByRole('button', { name: /personagem 2 fala/i }).click();
       await panel.getByTestId('dialogue-line').nth(1).locator('textarea').fill('Uma fala');
-      await panel.getByText(/pose e lugar/i).click();
       violations = await contrastViolations(authedPage);
       expect(violations, describe(violations)).toEqual([]);
     });

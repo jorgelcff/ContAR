@@ -4,6 +4,7 @@ import { BoneMapper } from '../../utils/BoneMapper';
 import { applyPosePreset, pickAnimationClip } from '../../utils/posePresets';
 import { loadClipsForPresets, presetMapFrom } from '../../utils/animationLibrary';
 import { injectSyntheticJaw } from '../../utils/syntheticJaw';
+import { MouthShapes } from '../../utils/mouthShapes';
 import { headTurnToward } from '../../utils/dialogue';
 import * as THREE from 'three';
 
@@ -55,6 +56,8 @@ export class AvatarActor {
     // before any clip has moved the head.
     this.lipSync = new LipSyncController(model);
     this.syntheticJaw = null;
+    this.shapes = null;
+    this.saysSounds = false;
     if (!this.lipSync.hasMouth) {
       const result = injectSyntheticJaw(model, this.boneMapper);
       if (result) {
@@ -155,6 +158,27 @@ export class AvatarActor {
     if (level > 0) this.lipSync.setMouthOpen(level);
     else this.lipSync.resetMouth();
   }
+
+  /**
+   * One frame of speech (utils/speechMouth.js): the shape of a sound, or with
+   * sound null just how open. A change from one to the other starts from a
+   * closed mouth, because each moves shapes the other never puts back.
+   */
+  say({ sound, level }, delta) {
+    if (!this.lipSync?.hasMouth) return;
+    const bySound = sound !== null;
+    if (bySound !== this.saysSounds) {
+      this.saysSounds = bySound;
+      if (bySound) this.lipSync.resetMouth();
+      else this.shapes?.reset();
+    }
+    if (!bySound) { this.setMouth(level); return; }
+    if (!this.shapes) this.shapes = new MouthShapes(this.lipSync);
+    this.shapes.update(delta, sound, level);
+  }
+
+  /** Whether a sound's shape is still on the face. */
+  get mouthOpenBySound() { return Boolean(this.saysSounds && this.shapes?.isOpen); }
 
   update(delta) {
     const head = this.boneMapper?.get('head');

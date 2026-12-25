@@ -61,7 +61,41 @@ function silentWav(seconds) {
   return buf;
 }
 
+// Two lines, each with when its sounds are said: lips shut, then open.
+const SPOKEN = [say(0, 'Pá.'), say(1, 'Vou.')];
+SPOKEN[0].line.pt = { ...SPOKEN[0].line.pt, audioUrl: 'https://voices.example.com/0.wav', mouth: 'B100A100' };
+SPOKEN[1].line.pt = { ...SPOKEN[1].line.pt, audioUrl: 'https://voices.example.com/1.wav', mouth: 'G100E100' };
+
+/** Every sound the stage showed, in order, from now until `last`. */
+async function soundsUntil(page, last) {
+  const stage = page.locator('[data-characters]');
+  await stage.evaluate((el) => {
+    window.heard = [];
+    new MutationObserver(() => { if (el.dataset.mouth) window.heard.push(el.dataset.mouth); })
+      .observe(el, { attributes: true, attributeFilter: ['data-mouth'] });
+  });
+  return async () => {
+    await expect.poll(() => page.evaluate(() => window.heard.at(-1)), { timeout: 40_000 }).toBe(last);
+    return page.evaluate(() => window.heard);
+  };
+}
+
 test.describe('A scene in dialogue', () => {
+  // The mouth had only loudness to go by for the second character and in AR.
+  for (const [where, path] of [['in the browser', (id) => `/story/${id}`], ['in quick AR', (id) => `/ar?mode=pseudo&storyId=${id}`]]) {
+    test(`each mouth says its own line's sounds ${where}`, async ({ page, request }) => {
+      test.setTimeout(90_000);
+      const { storyId } = await dialogueStory(request, SPOKEN);
+      await page.route('https://voices.example.com/**', (route) => route.fulfill({
+        body: silentWav(2), contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' },
+      }));
+      await page.goto(path(storyId));
+      const sounds = await soundsUntil(page, '1:E');
+      await page.getByRole('button', { name: /começar|iniciar história/i }).first().click();
+      expect(await sounds()).toEqual(['0:B', '0:A', '1:G', '1:E']);
+    });
+  }
+
   // Each recording is 2 s long and takes 1.5 s to arrive, as on a phone's
   // network: a line used to last 400 ms while its own was still on the way.
   test('with recordings that arrive late, no line is passed over', async ({ page, request }) => {

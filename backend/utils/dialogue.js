@@ -5,12 +5,14 @@
  *   content.avatar    the first character, as always
  *   content.avatar2   optional, the second: { modelUrl, posePreset, transform, voices }
  *   content.dialogue  optional, the lines in order:
- *                     [{ speaker: 0 | 1, line: { pt: { text, audioUrl, voice }, … } }]
+ *                     [{ speaker: 0 | 1, line: { pt: { text, audioUrl, mouth, voice }, … } }]
  *
  * Like narrative.translations these are free-form in the schema, so this is
  * where they are checked. A scene with neither plays exactly as before: both
  * are left out of the document rather than stored empty.
  */
+
+const { mouthTrack } = require('./mouthTrack');
 
 // Must match NARRATION_LANGUAGES in controllers/sceneController.js.
 const LANGUAGES = ['pt', 'en', 'es', 'fr'];
@@ -82,7 +84,8 @@ function lineWords(raw) {
     const text = str(raw[key].text, MAX_LINE_CHARS);
     const audioUrl = url(raw[key].audioUrl);
     if (!text.trim() && !audioUrl) continue;
-    out[lang] = { text, audioUrl, voice: voice(raw[key].voice) };
+    const mouth = audioUrl ? mouthTrack(raw[key].mouth) : '';
+    out[lang] = { text, audioUrl, ...(mouth ? { mouth } : {}), voice: voice(raw[key].voice) };
   }
   return out;
 }

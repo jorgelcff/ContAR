@@ -27,6 +27,11 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 24/12/2026 | Publicar dois personagens em turnos antes de medir num celular, com um modo de desligar no servidor | Ainda não haverá teste com crianças, e a página `/teste/fps` mede no aparelho | Projeto; desenho em `historias-interativas.md`, seção 5 |
 | 24/12/2026 | Durante uma pergunta, enquadrar os personagens da cintura para cima, acima das respostas; a última fala só continua na tela se couber | No celular, as respostas cobriam os dois rostos | Projeto; visto na história de demonstração. Falta validar se tirar a última fala atrapalha a compreensão |
 | 24/12/2026 | Na AR Rápida, carregar em duas partes: a primeira cena antes de abrir a câmera, com porcentagem, e a próxima durante a atual. Aviso parado, sem nada girando, e "Tentar de novo" | A câmera abria sem personagem e sem aviso, o que parecia travamento; baixar a história inteira antes faria esperar por cenas que talvez não sejam vistas | Projeto. Os 12 s até avisar que a internet pode estar lenta são um valor escolhido, a validar |
+| 24/12/2026 | Escolher e ajustar o personagem 2 ocupa o menu lateral inteiro, com "Voltar"; as falas e as vozes ficam na aba Fala | Dentro do cartão, os controles não cabiam e os números saíam cortados; o rótulo "Frente ↔ trás" estava invertido em relação ao movimento | Projeto, a partir do uso do editor. Falta validar com terapeutas e professores |
+| 24/12/2026 | Prova de conceito, fora do player: mover a boca som por som, com os visemas que a Azure manda junto da voz, usando as formas que cada rosto tiver (uma por som, ARKit, VALID) ou só a mandíbula | Hoje a RA e o segundo personagem abrem e fecham a boca só pelo volume, e em nenhum modo os lábios fecham de todo em p, b e m | Projeto; comparação em `/teste/boca`. Falta validar se a boca mais articulada ajuda ou distrai |
+| 24/12/2026 | Guardar, junto de cada gravação e de cada idioma, quando cada som é dito, num texto curto (`X12B7A14`: som e centésimos de segundo) | A Azure manda esses tempos junto da voz, e eles se perdiam ao salvar. O texto curto pesa cerca de 3 caracteres por som, porque a cena inteira é baixada no celular | Projeto (`utils/mouthCues.js`) |
+| 24/12/2026 | Mover a boca som por som no player, no segundo personagem e nas duas RAs. Em gravações antigas ou sem esses tempos, os sons são estimados pelo texto e distribuídos só pelos trechos em que há voz | Antes, o segundo personagem e a RA seguiam só o volume. Estimar mantém as histórias já publicadas funcionando sem gerar o áudio de novo | Projeto (`utils/speechMouth.js`). A estimativa acerta a ordem dos sons, não o instante; falta validar se a boca mais articulada ajuda ou distrai |
+| 24/12/2026 | Novo avatar padrão para cenas novas: o narrador da página inicial (Avaturn T2, 15 visemas, olhos e dentes). O antigo continua no ar para as cenas que o usam | O antigo não tem formas de boca nem olhos. A escolha não acrescenta ninguém ao repositório, porque esse avatar já era público na página inicial | Pedido do autor do projeto. Falta conferir nos termos do Avaturn o uso como personagem padrão de outras pessoas |
 | 24/12/2026 | Não testar com crianças por agora | Faltam o CEP e a definição do controlador dos dados | Ética e LGPD |
 | 23/12/2026 | No máximo 3 opções por pergunta | Poucas escolhas por vez | Projeto; o guia Choice Board fala em 2 a 8 |
 | 23/12/2026 | Repetir a pergunta uma vez após 20 s; no modo calmo, não repetir e esperar sem limite | Dar tempo sem pressionar | Projeto; nenhuma fonte lida fixa o tempo |
@@ -88,11 +93,20 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | Porcentagem do carregamento na AR Rápida | Subiu de 0 a 99 sem recuar, com o avatar padrão (0,66 MB) a 80 KB/s | Chromium em computador, câmera simulada, 24/12/2026 |
 | Testes com o carregamento em duas partes | 465 unitários no frontend passam; no e2e, só as 3 falhas antigas | Mesma entrega |
 | Tempo de cada fala na tela com o áudio atrasado 1,5 s (gravações de 2 s) | Antes da correção: 0,1 s e 0,6 s. Depois: 5,0 s e 5,4 s, contando a espera pelo áudio | Chromium em computador, rede simulada, 24/12/2026. A duração ainda desconhecida somada à pausa entre falas virava 400 ms; por isso só acontecia na primeira exibição, sem o áudio guardado no navegador |
+| Deformação da cabeça ao criar a mandíbula sintética num personagem deslocado e girado | Antes da correção: até 44 cm num esqueleto de teste. Depois: menos de 0,1 mm | Teste unitário, 24/12/2026. Aparecia como uma ponta na cabeça do personagem 2 |
+| Ponto da boca no avatar padrão | Antes: atrás da cabeça e cerca de 11 cm acima da boca. Depois: na boca, conferido por imagem | Chromium sem GPU, 24/12/2026, branch `feat/boca-poc` |
+| Formas por som em avatares reais | Conferidas em imagem parada: A, P/B/M, O, U e F/V nos dois avatares da demonstração; A, P/B/M e O num avatar VALID | Chrome num computador e Chromium sem GPU, 24/12/2026. Não medido em movimento com a voz real |
+| Tamanho do novo avatar padrão | 1,21 MB, contra 1,80 MB na página inicial e 0,66 MB do padrão antigo | Texturas de relevo, brilho e sombra de roupa, cabelo e sapato em 512; rosto em 1024; 24/12/2026 |
+| Boca estimada pelo texto contra os sons reais da Azure, nas 4 falas da página inicial (pt, en, es, fr; 9 a 13 s cada) | Tempo com o som certo durante a voz: média de 16% antes e 18% agora. Tempo de boca aberta em pausas: de 73 a 85% antes, e de 1 a 5% agora | Cálculo a cada 10 ms com os áudios publicados, 24/12/2026. A estimativa para de mexer a boca no silêncio, mas quase não acerta o som: ela só dá ritmo. Para a boca certa, a gravação precisa dos tempos da Azure |
+| Sons da Azure esticados até o fim do arquivo, como o editor fazia | Só de 16 a 30% do tempo com o som certo, porque a gravação termina em 0,3 a 0,8 s de silêncio; agora não são mais esticados | Mesmo cálculo |
+| Testes com a boca nas histórias e o novo avatar padrão | 491 unitários no frontend passam. No e2e, 176 passam e só as 3 falhas antigas restam. No backend, os 433 passam, 4 deles (contagem de visitas) só com o arquivo rodado sozinho: falham quando a máquina está carregada | Branch `feat/boca-nas-historias`, 24/12/2026. O banco de teste caiu no meio da primeira passada do e2e, e a parte interrompida foi repetida |
+| Boca de cada personagem numa história com duas falas | Cada um fez só os sons da própria fala, na ordem, no navegador e na AR Rápida. A, P/B/M e O conferidos também por imagem | Chromium sem GPU, tempos de som e áudio simulados, 24/12/2026. Não medido com a voz real da Azure nem em celular; a RA de superfície usa o mesmo código e não foi testada |
 
 **Limites conhecidos**
 
 - Não há medição registrada em celular real, com um ou com dois avatares. A meta para dois é de pelo menos 30 quadros por segundo.
-- Os avatares do Avaturn em uso não têm formas de boca: o lip sync usa uma mandíbula sintética movida pelo áudio.
+- Correção de 24/12/2026: este registro dizia que os avatares em uso não têm formas de boca. Vale para o avatar padrão antigo, que usa uma mandíbula sintética. Os dois avatares da história de demonstração têm: um, do Streamoji, com as 52 do ARKit; o outro, do Avaturn, com 72 no rosto, sendo 15 visemas. A compressão no envio as preservou no segundo; o primeiro não foi recomprimido.
+- O avatar padrão antigo não tem olhos modelados nem abertura entre os lábios: a mandíbula sintética só estica o queixo.
 - A pergunta usa a voz padrão do idioma, e o personagem não move a boca enquanto ela é falada.
 
 ## Em aberto
@@ -101,6 +115,11 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - [ ] Teste em celular real das histórias interativas e da sessão mediada
 - [ ] Medir em celular real a memória e os quadros por segundo com as texturas reduzidas, e a qualidade no rosto de perto
 - [ ] Carregamento da AR Rápida em celular real, com 4G. Falta também conferir se o Cloudinary informa o tamanho dos arquivos; sem ele o aviso aparece sem porcentagem
+- [ ] Gerar de novo o áudio das histórias já publicadas, para a boca seguir os sons reais; separar o texto por frases melhoraria a estimativa para cerca de 24%, e não foi feito
+- [ ] Conferir a sincronia da boca com a voz real da Azure, em movimento e em celular
+- [ ] Termos do Avaturn para usar um avatar como personagem padrão de outras pessoas
+- [ ] Num avatar do Avaturn, os dentes aparecem com a borda irregular quando a boca abre
+- [ ] No editor aberto no celular, o personagem 2 sai pela lateral da prévia: a câmera não se ajusta à tela estreita
 - [ ] Medir dois personagens em celular real com `/teste/fps`; meta de 30 quadros por segundo. Se não alcançar, `DIALOGUE_ENABLED=false` desliga o segundo
 - [ ] Biblioteca própria de avatares inclusivos: proposta, ainda não decidida
 
@@ -118,7 +137,10 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 24/12/2026 | Meus personagens, endereço único e compressão no envio | `719bce3` a `7a988ee` |
 | 24/12/2026 | Enquadramento durante perguntas e troca de cena em diálogos | `2a96b2d`, `3f4f5bf` |
 | 24/12/2026 | Carregamento da AR Rápida em duas partes | `c67dd9a`, `1212a19` |
-| 24/12/2026 | Falas de um diálogo não passam mais antes de o áudio chegar | branch `fix/falas-puladas` |
+| 24/12/2026 | Falas de um diálogo não passam mais antes de o áudio chegar | `16d6507`, `ce7f4a2` |
+| 24/12/2026 | Submenu do personagem 2 no editor | branch `feat/submenu-personagem-2` |
+| 24/12/2026 | Prova de conceito da boca som por som, e mandíbula sintética no lugar certo | branch `feat/boca-poc` |
+| 24/12/2026 | Boca som por som nas histórias e nas RAs, e novo avatar padrão | branch `feat/boca-nas-historias` |
 
 ## Como manter
 

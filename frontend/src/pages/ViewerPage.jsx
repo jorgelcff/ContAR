@@ -52,7 +52,7 @@ export default function ViewerPage() {
     if (audioUrl) {
       audioLoadedRef.current = true;
       audio.loadUrl(audioUrl);
-      if (text) audio.generateVisemeTimelineFromText(text);
+      audio.loadMouth(chosen);
       // Small delay so the browser doesn't block autoplay
       setTimeout(() => audio.play().catch(() => {}), 800);
     } else if (text && 'speechSynthesis' in window) {
@@ -135,6 +135,7 @@ export default function ViewerPage() {
               animLoopOnce={Boolean(scene?.content?.avatar?.animLoopOnce)}
               vrmExpression={scene?.content?.avatar?.vrmExpression || ''}
               analyserRef={audio.analyserRef}
+              audioElRef={audio.audioElRef}
               narrationAudioUrl={audio.audioUrl}
               lipSyncConfig={audio.lipSyncConfig}
               visemeTimeline={audio.visemeTimeline}

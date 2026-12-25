@@ -61,20 +61,20 @@ test.describe('My characters', () => {
     await page.getByRole('radio', { name: /^diálogo$/i }).click();
     const panel = page.getByTestId('dialogue-panel');
     await panel.getByRole('button', { name: /adicionar o personagem 2/i }).click();
-    await panel.locator('input[type="file"]').setInputFiles({ name: 'Beto.glb', mimeType: 'model/gltf-binary', buffer: file });
-    // The card carries the address the scene will be saved with.
-    const card = panel.getByTestId('character-2');
-    await expect(card).toHaveAttribute('data-model-url', /\/uploads\/models\//, { timeout: 30000 });
+    const setup = page.getByTestId('second-setup');
+    await setup.locator('input[type="file"]').setInputFiles({ name: 'Beto.glb', mimeType: 'model/gltf-binary', buffer: file });
+    // The view carries the address the scene will be saved with.
+    await expect(setup).toHaveAttribute('data-model-url', /\/uploads\/models\//, { timeout: 30000 });
     expect(sent).toBeLessThan(file.length / 2);
-    const kept = await card.getAttribute('data-model-url');
+    const kept = await setup.getAttribute('data-model-url');
 
-    await card.getByRole('button', { name: /trocar/i }).click();
-    await panel.getByTestId('second-chooser').getByRole('button', { name: /personagem padrão/i }).click();
-    await expect(card).toHaveAttribute('data-model-url', /default_model/);
-    await card.getByRole('button', { name: /trocar/i }).click();
-    await panel.getByTestId('second-chooser').getByRole('button', { name: /meus personagens/i }).click();
+    await setup.getByRole('button', { name: /trocar/i }).click();
+    await setup.getByTestId('second-chooser').getByRole('button', { name: /personagem padrão/i }).click();
+    await expect(setup).toHaveAttribute('data-model-url', /default_avatar/);
+    await setup.getByRole('button', { name: /trocar/i }).click();
+    await setup.getByTestId('second-chooser').getByRole('button', { name: /meus personagens/i }).click();
     await page.getByText('Beto', { exact: true }).click();
-    await expect(card).toHaveAttribute('data-model-url', kept);
+    await expect(setup).toHaveAttribute('data-model-url', kept);
   });
 
   test('picking the same VALID character twice asks for one address', async ({ authedPage: page }) => {

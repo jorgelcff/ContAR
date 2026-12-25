@@ -1,6 +1,7 @@
 import React, { useImperativeHandle, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { pickMouthSource } from '../../utils/lipsyncSources';
+import { createSpeechMouth, readMouth, showSound, SHUT } from '../../utils/speechMouth';
 import { createNarrationMouth } from '../../utils/narrationMouth';
 import { lipsyncCapability } from '../../utils/lipsyncCapability';
 import { useTranslation } from 'react-i18next';
@@ -53,7 +54,6 @@ const DEFAULT_LIP_SYNC_CONFIG = {
   speechBandMix: 0.65,
   enableBandEnergy: true,
   visemeMode: 'heuristic',
-  timelineCrossfadeSec: 0.08,
   timelineMouthWeight: 0.72,
   timelineSpeechWeight: 0.28,
   enableJawFallback: true,
@@ -67,48 +67,7 @@ const DEFAULT_LIP_SYNC_CONFIG = {
   showBlendshapeDebug: false,
 };
 
-// Rhubarb mouth shape → viseme morph-group weights. Shared by the
-// analyser-driven and the no-analyser (Web Speech) timeline lip sync paths.
-const VISEME_GROUP_MAP = {
-  A: { aa: 1.0 },
-  B: { mbp: 1.0 },
-  C: { ee: 0.95 },
-  D: { ee: 0.75, aa: 0.35 },
-  E: { aa: 0.9, oh: 0.25 },
-  F: { oh: 1.0 },
-  G: { fv: 1.0, ee: 0.45 },
-  H: { ee: 0.5, aa: 0.45 },
-  X: { mbp: 0.3 },
-};
 
-// Azure TTS viseme IDs (0–21) → ARKit blendshape names (Avaturn / ReadyPlayerMe).
-// When the avatar has these blendshapes directly, we drive them instead of the
-// heuristic groups, producing accurate lip sync with Azure TTS.
-// Reference: https://learn.microsoft.com/azure/ai-services/speech-service/how-to-speech-synthesis-viseme
-const AZURE_VISEME_TO_ARKIT = {
-  0:  null,            // sil
-  1:  'viseme_PP',     // p, b, m
-  2:  'viseme_FF',     // f, v
-  3:  'viseme_TH',     // th
-  4:  'viseme_DD',     // t, d
-  5:  'viseme_kk',     // k, g
-  6:  'viseme_CH',     // tʃ, dʒ, ʃ
-  7:  'viseme_SS',     // s, z
-  8:  'viseme_nn',     // n, l
-  9:  'viseme_RR',     // r
-  10: 'viseme_aa',     // ɑ (father)
-  11: 'viseme_aa',     // æ (cat)
-  12: 'viseme_aa',     // ʌ (but)
-  13: 'viseme_O',      // ɔ (all)
-  14: 'viseme_U',      // ʊ (book)
-  15: 'viseme_O',      // oʊ (no)
-  16: 'viseme_U',      // uː (too)
-  17: 'viseme_aa',     // aɪ (my)
-  18: 'viseme_O',      // aʊ (cow)
-  19: 'viseme_I',      // ɪ (it)
-  20: 'viseme_E',      // eɪ (say)
-  21: 'viseme_I',      // iː (see)
-};
 
 const MOUTH_OPEN_PATTERNS = [
   /jaw.*open/i,
@@ -223,6 +182,8 @@ export default function SceneCanvas({
   speechText: lineText,
   sentenceTimeline,
   analyserRef,
+  // The <audio> behind analyserRef: its own clock, for the mouth.
+  audioElRef,
   narrationAudioUrl = "",
   lipSyncConfig,
   visemeTimeline,
@@ -230,6 +191,8 @@ export default function SceneCanvas({
   // Whether a voice is actually speaking right now. Without it the mouth had
   // no way to learn that it should close — see utils/lipsyncSources.
   isSpeaking = false,
+  // It is the browser's own voice, which has no <audio> (the editor's preview).
+  browserVoice = false,
   vrmaUrl,
   animSpeed,
   animLoopOnce,
@@ -341,7 +304,8 @@ export default function SceneCanvas({
   const stageRef = useRef(null);
   const secondModelRef = useRef(null);
   const secondTransformRef = useRef(null);
-  const secondMouthRef = useRef(null);
+  // Whose sounds the mouths say: one voice at a time, so one of these.
+  const [speechMouth] = useState(createSpeechMouth);
   const focusRef = useRef(focus);
   useEffect(() => { focusRef.current = focus; }, [focus]);
   const secondUrl = twoOnStage ? second.modelUrl.trim() : '';
@@ -389,6 +353,8 @@ export default function SceneCanvas({
   useEffect(() => {
     analyserRefLocal.current = analyserRef;
   }, [analyserRef]);
+  const audioElRefLocal = useRef(audioElRef);
+  useEffect(() => { audioElRefLocal.current = audioElRef; }, [audioElRef]);
 
   const narrationAudioUrlRef = useRef(narrationAudioUrl);
   useEffect(() => {
@@ -398,6 +364,8 @@ export default function SceneCanvas({
   // iPhone it never does, and the mouth then follows the decoded file instead.
   const analyserHeardRef = useRef({ url: "", heard: false });
   const narrationMouthRef = useRef(null);
+  const browserVoiceRef = useRef(browserVoice);
+  useEffect(() => { browserVoiceRef.current = browserVoice; }, [browserVoice]);
   const isSpeakingRef = useRef(isSpeaking);
   useEffect(() => {
     isSpeakingRef.current = isSpeaking;
@@ -832,19 +800,22 @@ export default function SceneCanvas({
       // The second character: its turn, its mouth from the same voice while it
       // speaks, the first one's head toward it, and the ring under the speaker.
       const secondOn = Boolean(stageRef.current?.actor);
-      let secondMouth = 0;
-      if (secondOn && focusRef.current === 1 && isSpeakingRef.current) {
-        if (!secondMouthRef.current) secondMouthRef.current = createNarrationMouth();
-        const url = narrationAudioUrlRef.current;
-        secondMouth = secondMouthRef.current.level({
-          src: url, currentSrc: url, paused: false, ended: false, currentTime: audioCurrentTimeRef.current,
-        }, analyserRefLocal.current?.current);
-      }
+      const secondSpeaks = secondOn && focusRef.current === 1;
+      const spoken = readMouth({
+        mouth: speechMouth,
+        audio: audioElRefLocal.current?.current,
+        analyser: analyserRefLocal.current?.current,
+        cues: visemeTimelineRef.current,
+        bySound: mergedLipSyncConfigRef.current.visemeMode === "timeline",
+        browserVoice: browserVoiceRef.current,
+        time: audioCurrentTimeRef.current,
+      });
+      showSound(containerRef.current, secondSpeaks ? 1 : 0, spoken);
       stageRef.current?.frame({
         delta,
         primary: actorRef.current,
         focus: secondOn ? focusRef.current : null,
-        mouth: secondMouth,
+        mouth: secondSpeaks && spoken ? spoken : SHUT,
         still: stillness || motionRef.current.calm,
       });
 
@@ -861,45 +832,35 @@ export default function SceneCanvas({
             ...NO_RIG_SAFE_PRESET,
           }
         : mergedLipSyncConfigRef.current;
-      // No analyser (e.g. browser Web Speech, which speaks directly and never
-      // routes through Web Audio): drive the mouth straight from the viseme
-      // timeline so lip sync still plays. audioCurrentTime is advanced by the
-      // Web Speech timer in useAudio.
       // The first character's mouth stays shut while the second one speaks:
       // the analyser hears the voice whoever's line it is.
-      const mouthSource = secondOn && focusRef.current === 1 ? "none" : pickMouthSource({
+      const mouthSource = secondSpeaks ? "none" : pickMouthSource({
         hasAnalyser: Boolean(analyser),
         hasMorphs,
         hasJaw: jawBones.length > 0,
-        visemeMode: effectiveConfig.visemeMode,
-        timelineLength: visemeTimelineRef.current.length,
-        isSpeaking: isSpeakingRef.current,
       });
+      // Sound by sound (utils/mouthShapes.js), on any face but one whose jaw
+      // the author chose or turned off by hand: those stay with the volume.
+      const actor = actorRef.current;
+      const ownMouth = lipSyncController?.hasMouth && (lipSyncController._mouthTargetCount > 0
+        || (effectiveConfig.enableJawFallback && jawBones.every((b) => b === lipSyncController._jawBone)));
+      const saying = !secondSpeaks && spoken && effectiveConfig.visemeMode === "timeline" ? spoken : null;
 
-      if (mouthSource === "timeline") {
-        const timelineBlend = getTimelineBlendState(
-          visemeTimelineRef.current,
-          audioCurrentTimeRef.current,
-          Number(effectiveConfig.timelineCrossfadeSec) || 0.08,
-        );
-        lipSyncController.resetGroups();
-        if (timelineBlend) {
-          timelineBlend.forEach(({ cue, weight }) => {
-            const visemeId = Number(cue?.value);
-            if (hasArkitVisemes && !isNaN(visemeId)) {
-              // Direct Azure ID → ARKit blendshape for Avaturn / ReadyPlayerMe
-              const blendshape = AZURE_VISEME_TO_ARKIT[visemeId];
-              if (blendshape) lipSyncController.setMorphValue(blendshape, THREE.MathUtils.clamp(0.85 * weight, 0, 1));
-            } else {
-              const blend = VISEME_GROUP_MAP[String(cue?.value || "").toUpperCase()];
-              if (blend) {
-                Object.entries(blend).forEach(([grp, w]) => {
-                  lipSyncController.setGroupValue(grp, THREE.MathUtils.clamp(0.85 * weight * w, 0, 1));
-                });
-              }
-            }
-          });
-        }
+      // Once the voice stops the lips still have to come together, before the
+      // branches below, which know nothing of these shapes, take over again.
+      if (ownMouth && (saying || actor?.mouthOpenBySound)) {
+        actor.say(saying || SHUT, delta);
+        lipSyncTelemetryRef.current = {
+          mouthOpen: saying?.level ?? 0,
+          rms: 0,
+          speechBand: 0,
+          mode: "sounds",
+          analyserReady: Boolean(analyser),
+          hasMorphs,
+          hasArkitVisemes,
+          mouthTargetCount: lipSyncController._mouthTargetCount,
+          jawBoneCount: jawBones.length,
+        };
       } else if (mouthSource === "analyser") {
         const binCount = analyser.frequencyBinCount;
         if (
@@ -1024,54 +985,7 @@ export default function SceneCanvas({
           }, null);
         }
 
-        if (effectiveConfig.visemeMode === "timeline" && hasMorphs) {
-          const timelineCrossfadeSec =
-            Number(effectiveConfig.timelineCrossfadeSec) || 0.08;
-          const timelineBlend = getTimelineBlendState(
-            visemeTimelineRef.current,
-            audioCurrentTimeRef.current,
-            timelineCrossfadeSec,
-          );
-          if (timelineBlend) {
-            lipSyncController.resetGroups();
-
-            // Audio presence gates silence but doesn't throttle the viseme intensity.
-            // TTS audio is often low-volume after compression, so we use a low threshold
-            // and let the viseme data be the primary driver of mouth shape.
-            const audioPresence = THREE.MathUtils.clamp(
-              mouthOpen * 2.5 + speechBand * 1.5,
-              0,
-              1,
-            );
-            const isAudioActive = audioPresence > 0.04;
-            // When audio is playing, guarantee a visible (but not gaping)
-            // portion of the viseme shows.
-            const ttsFloor = isAudioActive ? 0.3 : 0;
-            const mouthScale = effectiveConfig.mouthOpenScale ?? 1;
-
-            timelineBlend.forEach(({ cue, weight }) => {
-              const cueIntensity = THREE.MathUtils.clamp(
-                (ttsFloor + audioPresence * 0.6) * weight * mouthScale,
-                0,
-                1,
-              );
-              const visemeId = Number(cue?.value);
-              if (hasArkitVisemes && !isNaN(visemeId)) {
-                const blendshape = AZURE_VISEME_TO_ARKIT[visemeId];
-                if (blendshape) lipSyncController.setMorphValue(blendshape, cueIntensity);
-              } else {
-                const blend = VISEME_GROUP_MAP[String(cue?.value || "").toUpperCase()];
-                if (blend) {
-                  Object.entries(blend).forEach(([grp, w]) => {
-                    lipSyncController.setGroupValue(grp, cueIntensity * w);
-                  });
-                }
-              }
-            });
-          } else {
-            lipSyncController.resetGroups();
-          }
-        } else if (effectiveConfig.visemeMode === "heuristic" && hasMorphs) {
+        if (hasMorphs) {
           const sumBands = Math.max(0.0001, lowBand + midBand + highBand);
           const vowelOpen = THREE.MathUtils.clamp(
             (lowBand + midBand) / sumBands,
@@ -1253,7 +1167,7 @@ export default function SceneCanvas({
       }
       setRenderCtx(null);
     };
-  }, []);
+  }, [speechMouth]);
 
   /* ── The second character, in a dialogue ──────────────────────────── */
   const secondPose = second?.posePreset || 'idle';
@@ -1400,13 +1314,10 @@ export default function SceneCanvas({
         const lipSyncController = actor.lipSync;
         lipSyncControllerRef.current = lipSyncController;
 
-        // Detect ARKit blendshapes (Avaturn / ReadyPlayerMe) for direct Azure viseme mapping
+        // One shape per sound (Avaturn T2, Ready Player Me), told to the speech panel.
         const allMorphNames = new Set(lipSyncController.getAll().map((t) => t.name));
-        const hasArkitVisemes = AZURE_VISEME_TO_ARKIT[10] && allMorphNames.has(AZURE_VISEME_TO_ARKIT[10]);
+        const hasArkitVisemes = allMorphNames.has('viseme_aa');
         avatarRef.current.userData.__hasArkitVisemes = hasArkitVisemes;
-        if (hasArkitVisemes && import.meta.env.DEV) {
-          console.log('[SceneCanvas] ARKit visemes detected — using direct Azure→ARKit mapping');
-        }
 
         // Inject a synthetic jaw bone for avatars with no mouth control
         syntheticJawRef.current = null;
@@ -2300,59 +2211,6 @@ function loadVRMAAnimation(url, vrm, animController, vrmaLoader) {
   );
 }
 
-function getTimelineBlendState(cues, timeSec, crossfadeSec = 0.07) {
-  if (!Array.isArray(cues) || !cues.length) return null;
-  const time = Number(timeSec) || 0;
-
-  const activeIndex = cues.findIndex(
-    (cue) => time >= cue.start && time <= cue.end,
-  );
-  if (activeIndex === -1) return null;
-
-  const activeCue = cues[activeIndex];
-  const prevCue = activeIndex > 0 ? cues[activeIndex - 1] : null;
-  const nextCue = activeIndex < cues.length - 1 ? cues[activeIndex + 1] : null;
-
-  const blendItems = [{ cue: activeCue, weight: 1 }];
-
-  if (prevCue) {
-    const fromStart = time - activeCue.start;
-    if (fromStart >= 0 && fromStart < crossfadeSec) {
-      const t = THREE.MathUtils.clamp(
-        fromStart / Math.max(0.0001, crossfadeSec),
-        0,
-        1,
-      );
-      blendItems[0].weight = t;
-      blendItems.push({ cue: prevCue, weight: 1 - t });
-    }
-  }
-
-  if (nextCue) {
-    const toEnd = activeCue.end - time;
-    if (toEnd >= 0 && toEnd < crossfadeSec) {
-      const t = THREE.MathUtils.clamp(
-        toEnd / Math.max(0.0001, crossfadeSec),
-        0,
-        1,
-      );
-      blendItems[0].weight = Math.min(blendItems[0].weight, t);
-      blendItems.push({ cue: nextCue, weight: 1 - t });
-    }
-  }
-
-  let total = 0;
-  blendItems.forEach((item) => {
-    item.weight = THREE.MathUtils.clamp(item.weight, 0, 1);
-    total += item.weight;
-  });
-
-  if (total <= 0) return [{ cue: activeCue, weight: 1 }];
-  return blendItems.map((item) => ({
-    cue: item.cue,
-    weight: item.weight / total,
-  }));
-}
 
 function averageRange(freqData, hzPerBin, minHz, maxHz) {
   if (!freqData?.length || !hzPerBin) return 0;

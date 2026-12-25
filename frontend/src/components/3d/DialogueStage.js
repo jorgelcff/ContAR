@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { AvatarActor } from './AvatarActor';
+import { SHUT } from '../../utils/speechMouth';
 
 const MARK_COLOR = 0xf2b544;
 
@@ -115,10 +116,11 @@ export class DialogueStage {
    * @param {number} frame.delta
    * @param {AvatarActor|null} frame.primary  the first character
    * @param {0|1|null} frame.focus  who has the floor
-   * @param {number} frame.mouth  how open the second's mouth is (0 unless it is speaking)
+   * @param {{sound: string|null, level: number}} [frame.mouth]  what the second's
+   *   mouth says (utils/speechMouth.js); shut unless it is speaking
    * @param {boolean} [frame.still]  reduced motion or calm: turn at once
    */
-  frame({ delta, primary, focus, mouth = 0, still = false }) {
+  frame({ delta, primary, focus, mouth = SHUT, still = false }) {
     const second = this.actor;
     if (focus !== this.focus) {
       this.focus = focus;
@@ -128,7 +130,7 @@ export class DialogueStage {
       this.mark.visible = false;
       primary?.listenTo(null, { still });
       second?.update(delta);
-      second?.setMouth(0);
+      second?.say(SHUT, delta);
       return;
     }
     // Targets before the update: the second turns in this very frame, and the
@@ -144,7 +146,7 @@ export class DialogueStage {
       second.listenTo(null, { still });
     }
     second.update(delta);
-    second.setMouth(focus === 1 ? mouth : 0);
+    second.say(focus === 1 ? mouth : SHUT, delta);
     const speaking = focus === 1 ? second.model : focus === 0 ? primary.model : null;
     this.mark.visible = Boolean(speaking);
     if (speaking) {

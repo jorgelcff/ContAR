@@ -5,7 +5,7 @@ import Header from '../../components/ui/Header';
 import SpeechBubble from '../../components/3d/SpeechBubble';
 import Icon from '../../components/ui/Icon';
 import { useDeviceOrientation } from '../../hooks/useDeviceOrientation';
-import { createNarrationMouth } from '../../utils/narrationMouth';
+import { createSpeechMouth, showSound, SHUT } from '../../utils/speechMouth';
 import {
   ARNarration,
   ARPoseRig,
@@ -58,7 +58,7 @@ function useHeight() {
   return [ref, height];
 }
 
-export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, language = '', narrativeAudioUrl, narrativeText, narrativeIsFallback, posePreset, displayMode, onBack }) {
+export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, language = '', narrativeAudioUrl, narrativeText, narrativeMouth = '', narrativeIsFallback, posePreset, displayMode, onBack }) {
   const { t } = useTranslation();
   const containerRef = useRef(null);
   const videoRef = useRef(null);
@@ -77,7 +77,9 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
   const sentenceTimelineRef = useRef([]);
   // Lip sync
   const lipSyncRef = useRef(null);
-  const [narrationMouth] = useState(createNarrationMouth);
+  const [speechMouth] = useState(createSpeechMouth);
+  // What is being said, for the mouth: read by the frame loop.
+  const wordsRef = useRef(null);
   const deviceOrientation = useDeviceOrientation();
 
   const [arActive, setArActive] = useState(false);
@@ -165,6 +167,10 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
   // The words drive the gestures of whoever says them.
   const rigText = dialogue.listening ? '' : narrationText;
   narrationTextRef.current = rigText;
+  wordsRef.current = {
+    track: storyId ? story.narration.mouth : narrativeMouth,
+    text: storyId ? story.narration.text : narrativeText,
+  };
   // Real per-sentence timing, story mode only — a standalone shared scene
   // (no storyId) has no timeline plumbed to this component at all, so it
   // falls back to the text estimate automatically (see setNarrationTimeline).
@@ -363,19 +369,17 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
         focus: focusRef.current,
         audio: story.audioRef.current,
         analyser: story.analyserRef.current,
+        words: wordsRef.current,
         still: Boolean(motionRef.current?.calm),
       });
 
-      // Lip sync from the narration — see utils/narrationMouth.js for why this
+      // The mouth, sound by sound — see utils/narrationMouth.js for why this
       // no longer reads the live analyser alone (silent on iPhone). Shut while
       // the second character says the line.
-      if (focusRef.current === 1 && dialogueRef.current?.model) {
-        lipSyncRef.current?.resetMouth();
-      } else if (lipSyncRef.current?.hasMouth) {
-        const mouthOpen = narrationMouth.level(story.audioRef.current, story.analyserRef.current);
-        if (mouthOpen > 0) lipSyncRef.current.setMouthOpen(mouthOpen);
-        else lipSyncRef.current.resetMouth();
-      }
+      const listening = focusRef.current === 1 && dialogueRef.current?.model;
+      const said = speechMouth.read(story.audioRef.current, story.analyserRef.current, wordsRef.current);
+      poseRigRef.current?.say(listening ? SHUT : said, delta);
+      showSound(container, listening ? 1 : 0, said);
 
       renderer.render(scene, camera);
     });

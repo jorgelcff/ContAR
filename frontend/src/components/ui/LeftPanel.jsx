@@ -4,6 +4,7 @@ import AvatarCreatorModal from './AvatarCreatorModal';
 import TransformControls from './TransformControls';
 import AudioPanel from './AudioPanel';
 import DialoguePanel from './DialoguePanel';
+import SecondCharacterPanel from './SecondCharacterPanel';
 import Icon from './Icon';
 import StoryQrModal from './StoryQrModal';
 import MobileStoryScenes from './MobileStoryScenes';
@@ -157,10 +158,15 @@ export default function LeftPanel({
   const [falaChoice, setFalaChoice] = useState({ scene: null, mode: null });
   // A new scene gets its id on the first autosave: the choice made before
   // that goes with it.
+  // The second character's own view, over the whole panel: 'choose', 'adjust'
+  // or none. Of one scene, like the choice above.
+  const [secondSetup, setSecondSetup] = useState({ scene: null, view: '' });
+  const [secondUploading, setSecondUploading] = useState(false);
   const [falaScene, setFalaScene] = useState(currentSceneId);
   if (falaScene !== currentSceneId) {
     setFalaScene(currentSceneId);
     if (falaScene === '' && falaChoice.scene === '') setFalaChoice((c) => ({ ...c, scene: currentSceneId }));
+    if (falaScene === '' && secondSetup.scene === '') setSecondSetup((c) => ({ ...c, scene: currentSceneId }));
   }
   const { dialogueLines, second: secondCharacter } = useSceneStore();
   const sceneHasDialogue = Boolean(secondCharacter) || dialogueLines.length > 0;
@@ -400,6 +406,7 @@ export default function LeftPanel({
     if (speechIsUnsaved) handleAddSpeech();
     return speak(text, ...rest);
   };
+  const openSecond = (view) => setSecondSetup({ scene: currentSceneId, view });
   const openCreator = (id) => { setSelectedCreator(id); setShowCreatorModal(true); };
 
   // What each tab already has, shown on the tab itself.
@@ -818,7 +825,7 @@ export default function LeftPanel({
               </>)}
             </div>
 
-            {falaMode === 'dialogue' && <DialoguePanel language={editingLanguage} />}
+            {falaMode === 'dialogue' && <DialoguePanel language={editingLanguage} uploading={secondUploading} onSetup={openSecond} />}
 
             {falaMode === 'narration' && audio && (
               <AudioPanel
@@ -1075,30 +1082,42 @@ export default function LeftPanel({
     </>
   );
 
+  const setupOpen = activeTab === 'fala' && falaMode === 'dialogue' && secondSetup.scene === currentSceneId && Boolean(secondSetup.view);
+  const secondPanel = setupOpen && (
+    <SecondCharacterPanel
+      view={secondSetup.view}
+      onView={openSecond}
+      onBack={() => openSecond('')}
+      uploading={secondUploading}
+      setUploading={setSecondUploading}
+    />
+  );
+
   // ── Render: sidebar (desktop) + drawer (mobile) ──────────────
   return (
     <>
       {/* Desktop sidebar */}
       <aside data-tour="left-panel" className="hidden md:flex md:w-80 md:shrink-0 md:flex-col bg-gray-800 border-r border-gray-700 overflow-hidden">
-        {tabBar}
-        {innerContent}
+        {secondPanel || <>{tabBar}{innerContent}</>}
       </aside>
 
       {/* Mobile drawer */}
       {mobilePanelTab && (
         <>
           <div
-            className="fixed inset-0 z-40 bg-black/60 md:hidden"
+            className={`fixed inset-0 z-40 md:hidden ${setupOpen ? '' : 'bg-black/60'}`}
             onClick={onMobilePanelClose}
           />
           <div className="fixed bottom-16 left-0 right-0 z-50 md:hidden bg-gray-800 rounded-t-2xl flex flex-col overflow-hidden shadow-2xl"
-            style={{ maxHeight: '78vh' }}
+            // Lower and undimmed while placing the second character: the
+            // stage is what the author is looking at.
+            style={{ maxHeight: setupOpen ? '45vh' : '78vh' }}
           >
             {/* drag handle */}
             <button onClick={onMobilePanelClose} className="flex justify-center pt-3 pb-1 shrink-0">
               <div className="w-10 h-1 bg-gray-600 rounded-full" />
             </button>
-            {innerContent}
+            {secondPanel || innerContent}
           </div>
         </>
       )}

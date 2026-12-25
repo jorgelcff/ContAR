@@ -242,12 +242,16 @@ export function headSurface(points, index, centre, skip = () => false) {
   const ray = new THREE.Ray();
   const at = new THREE.Vector3();
   let last = 0.1;
-  const reach = (dir) => {
+  const hit = (dir) => {
     ray.direction.copy(dir);
     let far = 0;
     for (const id of cells.get(cellOf(dir)) || []) {
       if (ray.intersectTriangle(...corners[id], false, at)) far = Math.max(far, at.length());
     }
+    return far;
+  };
+  const reach = (dir) => {
+    const far = hit(dir);
     // Between an ear left out and the head there is a slit: as far as just before it.
     if (far) last = far;
     return far || last;
@@ -273,7 +277,26 @@ export function headSurface(points, index, centre, skip = () => false) {
     for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) found.push(reach(dir.clone().addScaledVector(side, a * 0.07).addScaledVector(up, b * 0.07).normalize()));
     return found.sort((a, b) => a - b)[4];
   };
-  return { centre, reach, evenly, spot, facing };
+  /**
+   * The same, but only from what is there: across the hole an ear leaves, what
+   * the last ray met may be anywhere, and hair laid on it stood out as a plate.
+   */
+  const around = (dir) => {
+    const side = new THREE.Vector3(0, 1, 0).cross(dir);
+    if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
+    side.normalize();
+    const up = dir.clone().cross(side);
+    for (const wide of [0.07, 0.16, 0.28, 0.4]) {
+      const found = [];
+      for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) {
+        const far = hit(dir.clone().addScaledVector(side, a * wide).addScaledVector(up, b * wide).normalize());
+        if (far) found.push(far);
+      }
+      if (found.length > (wide < 0.3 ? 3 : 0)) return found.sort((a, b) => a - b)[Math.floor((found.length - 1) / 2)];
+    }
+    return reach(dir);
+  };
+  return { centre, reach, evenly, around, spot, facing };
 }
 
 /**

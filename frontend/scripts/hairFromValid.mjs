@@ -55,7 +55,10 @@ for (const style of styles) {
       mask = readAreas(await new THREE.ImageLoader().loadAsync(from.at.areas));
       const isHair = (i) => mask[Math.min(1023, Math.floor(spots[i * 2 + 1] * 1024)) * 1024 + Math.min(1023, Math.floor(spots[i * 2] * 1024))] === AREA.hair;
       faces = [];
-      for (let f = 0; f < index.length; f += 3) if (index.slice(f, f + 3).some(isHair) && !index.slice(f, f + 3).some((i) => isEar(spots[i * 2], spots[i * 2 + 1]))) faces.push(...index.slice(f, f + 3));
+      // One triangle further than the hair goes: the picture ends it, not the mesh.
+      const wide = new Set();
+      for (let f = 0; f < index.length; f += 3) if (index.slice(f, f + 3).some(isHair)) index.slice(f, f + 3).forEach((i) => wide.add(i));
+      for (let f = 0; f < index.length; f += 3) if (index.slice(f, f + 3).some((i) => wide.has(i)) && !index.slice(f, f + 3).some((i) => isEar(spots[i * 2], spots[i * 2 + 1]))) faces.push(...index.slice(f, f + 3));
     }
     const used = [...new Set(faces)];
     const now = new Map(used.map((i, n) => [i, n]));
@@ -67,7 +70,7 @@ for (const style of styles) {
       places.push(...p);
       const d = p.sub(heart);
       const far = d.length();
-      lift.push(far - surface.evenly(d.normalize()));
+      lift.push(far - surface.around(d.normalize()));
     }
     const canvas = document.createElement('canvas');
     canvas.width = 1024; canvas.height = 1024;

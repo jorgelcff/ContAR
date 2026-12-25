@@ -189,15 +189,19 @@ export const isWhole = (top) => Boolean(HUMAN_TOPS.find((t) => t.id === top)?.wh
 
 /** The files of clothes to put on, and the skirt to make. */
 export function wardrobe({ top, bottom, limb }) {
-  const skirt = !isWhole(top) && ['skirt', 'longskirt'].includes(bottom) ? bottom : '';
+  // MakeHuman's dress tore at the bust and the hem on wide bodies: this one is a
+  // T-shirt and ContAR's own skirt, in one colour.
+  const dress = top === 'dress';
+  const skirt = dress ? 'skirt' : !isWhole(top) && ['skirt', 'longskirt'].includes(bottom) ? bottom : '';
   // Long trousers would leave nothing of an artificial leg to see.
   const legs = isWhole(top) || skirt ? '' : limb === 'leg' ? 'cropped' : bottom;
-  return { files: [top, legs, 'sneakers'].filter(Boolean), skirt };
+  return { files: [dress ? 'tshirt' : top, legs, 'sneakers'].filter(Boolean), skirt };
 }
 export const DYES = { trousers: '#4f6f96', inner: '#e8e6e1' };
 /** The colour each piece takes; '' chosen is the garment's own. */
 export function dyeOf(dye, look) {
   if (dye === 'top') return look.shirt || HUMAN_TOPS.find((t) => t.id === look.top)?.color || '#5f6670';
+  if (dye === 'skirt') return look.top === 'dress' ? dyeOf('top', look) : look.trousers || DYES.trousers;
   if (dye === 'trousers') return look.trousers || DYES.trousers;
   return dye === 'inner' ? DYES.inner : '#ffffff';
 }

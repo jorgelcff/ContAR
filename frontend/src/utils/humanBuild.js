@@ -248,7 +248,7 @@ export async function buildHuman(look, { loadImage }) {
       let out = movePiece(body, id, moves) || new Float32Array(spots.length);
       for (let i = 0; i < out.length; i += 3) { const k = shareOf(spots[i], side); for (let c = 0; c < 3; c += 1) out[i + c] *= k; }
       if (n === 'jawOpen' && name === 'tongue') out = out.map((_, i) => drop[i % 3] * 1.35);
-      if (n === 'jawOpen' && name === 'teeth') out = out.map((v) => v * 1.8);
+      if (n === 'jawOpen' && name === 'teeth') out = out.map((v) => v * 1.45);
       return [n, out];
     });
     const used = list3.filter(([, a]) => a.some((v) => Math.abs(v) > 1e-5));
@@ -291,7 +291,7 @@ export async function buildHuman(look, { loadImage }) {
     locks?.color.set(now.hair || HAIR);
     for (const { material, dye } of dyed) material.color.set(dyeOf(dye, now));
     printed(now);
-    dyeMade(now);
+    dyeMade({ ...now, trousers: dyeOf('skirt', now) });
     dyeHead(now);
   };
   paint(look);
@@ -319,19 +319,19 @@ function layHair(model, hair, image) {
   const out = new Float32Array(place.length);
   const [p, d, near] = [0, 0, 0].map(() => new THREE.Vector3());
   // How much wider or longer than the other head this one is, over its hair.
-  const reach = (x, y, z) => surface.evenly(new THREE.Vector3(x, y, z).normalize());
+  const reach = (x, y, z) => surface.around(new THREE.Vector3(x, y, z).normalize());
   const scale = new THREE.Vector3((reach(1, 0.5, 0) + reach(-1, 0.5, 0)) / 0.163, reach(0, 1, 0) / 0.093, (reach(0, 0.3, 1) + reach(0, 0.3, -1)) / 0.203);
   for (let i = 0; i < lift.length; i += 1) {
     p.fromArray(place, i * 3).sub(heart);
     d.copy(p).normalize();
     p.multiply(scale);
-    const skin = surface.evenly(d);
+    const skin = surface.around(d);
     near.copy(d).multiplyScalar(skin + Math.max(0.0014, lift[i] * size));
     // Down the neck there is no head to keep to.
     const t = Math.min(1, Math.max(0, (lift[i] - 0.012) / 0.03, (-0.085 - place[i * 3 + 1]) / 0.03));
     near.lerp(p, t * t * (3 - 2 * t));
     // Never under the skin, however it was carried.
-    if (near.y > -0.09 * size && near.length() < 0.16) { d.copy(near).normalize(); near.setLength(Math.max(near.length(), surface.evenly(d) + 0.0012)); }
+    if (near.y > -0.09 * size && near.length() < 0.16) { d.copy(near).normalize(); near.setLength(Math.max(near.length(), surface.around(d) + 0.0012)); }
     near.add(centre).toArray(out, i * 3);
   }
   const geometry = new THREE.BufferGeometry();

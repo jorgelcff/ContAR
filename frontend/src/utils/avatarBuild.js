@@ -247,11 +247,15 @@ function underCoat(model) {
   geometry.computeVertexNormals();
   const { normal } = geometry.attributes;
   const [n, p] = [new THREE.Vector3(), new THREE.Vector3()];
+  const joint = jointsOf(body).at.LeftArm;
   const key = (i) => [position.getX(i), position.getY(i), position.getZ(i)].map((v) => Math.round(v * 2e4)).join();
   const keys = Array.from({ length: position.count }, (_, i) => key(i));
   keys.forEach((at, i) => { n.fromBufferAttribute(normal, i); if (same.has(at)) same.get(at).add(n); else same.set(at, n.clone()); });
   for (const sum of same.values()) sum.normalize();
-  keys.forEach((at, i) => { const out = same.get(at); normal.setXYZ(i, ...out); p.fromBufferAttribute(position, i).addScaledVector(out, 0.011).toArray(position.array, i * 3); });
+  keys.forEach((at, i) => { const out = same.get(at);
+    // Thicker over the shoulder, where the sleeve of a shirt stands off the arm.
+    const lift = 0.011 + 0.009 * Math.max(0, 1 - Math.hypot(Math.abs(position.getX(i)) - joint.x, position.getY(i) - joint.y - 0.03) / 0.11);
+    normal.setXYZ(i, ...out); p.fromBufferAttribute(position, i).addScaledVector(out, lift).toArray(position.array, i * 3); });
   const mesh = new THREE.SkinnedMesh(geometry, body.material);
   mesh.name = 'human_under';
   mesh.bind(new THREE.Skeleton(body.skeleton.bones), new THREE.Matrix4());
@@ -836,6 +840,18 @@ export function wearOnHead(model, kind) {
   return ({ headwearColor }) => { material.color.set(headwearColor || FABRIC.head); };
 }
 
+/** The same surface with more points on it, between two heights. */
+function betweenVertices(points, index, take, [least, most]) {
+  const out = Array.from(points);
+  const from = points.length / 3;
+  for (let f = 0; f < index.length; f += 3) {
+    const abc = [index[f], index[f + 1], index[f + 2]];
+    if (!abc.every(take) || abc.every((i) => points[i * 3 + 1] < least) || abc.every((i) => points[i * 3 + 1] > most)) continue;
+    for (let a = 0; a <= 5; a += 1) for (let b = 0; b <= 5 - a; b += 1) for (let c = 0; c < 3; c += 1) out.push((points[abc[0] * 3 + c] * a + points[abc[1] * 3 + c] * b + points[abc[2] * 3 + c] * (5 - a - b)) / 5);
+  }
+  return { points: Float32Array.from(out), take: (i) => i >= from || take(i) };
+}
+
 /**
  * Puts on what is made here (utils/garments.js).
  * @returns {(colors: object) => void}  colours it as chosen
@@ -869,13 +885,23 @@ export function wearGarments(model, { skirt, over, seated }) {
       const spots3 = cloudOf(top);
       const list = top.geometry.index.array;
       const stay = [];
-      for (let f = 0; f < list.length; f += 3) if ([0, 1, 2].some((c) => { const i = list[f + c]; return spots3[i * 3 + 1] > waist - 0.01 || Math.abs(spots3[i * 3]) > at.LeftArm.x + 0.02; })) stay.push(list[f], list[f + 1], list[f + 2]);
+      for (let f = 0; f < list.length; f += 3) if ([0, 1, 2].some((c) => { const i = list[f + c]; return spots3[i * 3 + 1] > waist - 0.05 || Math.abs(spots3[i * 3]) > at.LeftArm.x + 0.02; })) stay.push(list[f], list[f + 1], list[f + 2]);
       top.geometry.setIndex(stay);
+      // What is left of it under the band is drawn in, or it came through when the back bent.
+      const { position } = top.geometry.attributes;
+      for (let i = 0; i < position.count; i += 1) {
+        const under = Math.min(1, Math.max(0, (waist + 0.03 - spots3[i * 3 + 1]) / 0.024));
+        if (!under || Math.abs(spots3[i * 3]) > at.LeftArm.x + 0.02) continue;
+        const k = 1 - 0.2 * under;
+        position.setXYZ(i, position.getX(i) * k, position.getY(i), at.Spine.z + (position.getZ(i) - at.Spine.z) * k);
+      }
     }
     const knee = at.LeftLeg.y;
     // Seated, a short one opens and rides up: it is cut to cover the knees.
     const short = seated ? knee - 0.14 * (knee - at.LeftFoot.y) / 0.42 : knee + 0.02;
-    dress(skirtOf(points, lower, joints, { from: waist, to: skirt === 'skirt' ? short : at.LeftFoot.y + 0.02, flare: skirt === 'skirt' && !seated ? 0.2 : 0.1 }), 'skirt');
+    // This body has few vertices at the waist: measured by them alone, the band was a chord across the belly.
+    const dense = seen ? betweenVertices(points, body.geometry.index.array, lower, [at.LeftUpLeg.y - 0.1, waist + 0.03]) : null;
+    dress(skirtOf(dense ? dense.points : points, dense ? dense.take : lower, joints, { from: waist, to: skirt === 'skirt' ? short : at.LeftFoot.y + 0.02, flare: skirt === 'skirt' && !seated ? 0.2 : 0.1 }), 'skirt');
   }
   if (over) {
     // Seated, a long tail would go through the seat.

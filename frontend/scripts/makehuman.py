@@ -104,7 +104,6 @@ WORN = {
     'shortshirt': ('male_casualsuit03', [([0], 'top')], ('arm', 0.62)),
     'jacket': ('male_casualsuit05', [([0, 2], 'top'), ([3], 'inner')], None),
     'overalls': ('male_worksuit01', [([0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], 'trousers'), ([1], 'top')], None),
-    'dress': ('dress_knee01', [([0, 1, 2], 'top')], None),
     'tunic': ('jalabiya01', [([0, 1, 2], 'top')], None),
     'trousers': ('male_casualsuit06', [([1], 'trousers')], None),
     'cropped': ('male_casualsuit06', [([1], 'trousers')], ('leg', 1.12)),
@@ -183,8 +182,9 @@ off = (q[:, 1] < -.17) | (np.abs(q[:, 0]) > .1)
 lips = cKDTree(q[(np.abs(q[:, 0]) < .03) & (q[:, 1] > -.09) & (q[:, 1] < -.04)][:, :2])
 front = np.array([q[(np.hypot(q[:, 0] - x, q[:, 1] - y) < .006), 2].max(initial=-9) for x, y in q[:, :2]])
 within = (np.abs(q[:, 0]) < .04) & (q[:, 1] > -.095) & (q[:, 1] < .02) & (q[:, 2] < front - .009) & (q[:, 2] > -.06)
+lining = (np.abs(q[:, 0]) < .034) & (q[:, 1] > -.095) & (q[:, 1] < -.046) & (q[:, 2] < front - .009) & (q[:, 2] > -.11)
 sockets = (np.abs(np.abs(q[:, 0]) - .029) < .02) & (np.abs(q[:, 1]) < .02) & (q[:, 2] < -.004) & (np.abs(q[:, 0]) < .05)
-face[off | within | sockets] = [.99, .99]; face[ears] = [.046, .5]
+face[off | within | sockets] = [.99, .99]; face[lining] = [.95, .99]; face[ears] = [.046, .5]
 core.add('body.face', face, 1 / 32000)
 # Where hair starts, as metres above (or, below 0, under) a line drawn around the
 # head: forehead, temple, before and over the ear, behind it, nape. Taken from

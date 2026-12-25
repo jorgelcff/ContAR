@@ -51,11 +51,14 @@ function stillOf(body) {
   const at = [];
   const uv = [];
   const crown = [];
+  const mouth = [];
   for (let k = 0; k < triangle.length; k += 1) {
     const f = triangle[k];
     if (f < 0) continue;
     const abc = [index[f], index[f + 1], index[f + 2]];
     const us = abc.map((i) => face[i * 2]);
+    // The lining of the mouth, marked apart: skin-coloured, it read as a tongue out of place.
+    if (us.every((u) => u > 0.94 && u < 0.96)) mouth.push(k);
     if (Math.min(...us) > 0.9 && Math.max(...abc.map((i) => scalp[i])) < 0) continue;
     const [p, q] = [inside[k * 2], inside[k * 2 + 1]];
     const split = Math.max(...us) - Math.min(...us) > 0.2;
@@ -64,7 +67,7 @@ function stillOf(body) {
     uv.push(mix(0), mix(1));
     crown.push(scalp[abc[0]] * (1 - p - q) + scalp[abc[1]] * p + scalp[abc[2]] * q);
   }
-  still = { triangle, inside, index, place, at: Uint32Array.from(at), uv: Float32Array.from(uv), crown: Float32Array.from(crown) };
+  still = { mouth, triangle, inside, index, place, at: Uint32Array.from(at), uv: Float32Array.from(uv), crown: Float32Array.from(crown) };
   return still;
 }
 
@@ -83,7 +86,7 @@ function sample(sheet, size, u, v, c) {
  * @returns {(px: Uint8ClampedArray, look: object) => void}  paints a whole picture
  */
 export function skinPainter(body, { young, old, share }, { shaded, partings, points }) {
-  const { triangle, inside, index, place, at, uv, crown } = stillOf(body);
+  const { mouth, triangle, inside, index, place, at, uv, crown } = stillOf(body);
   const bare = new Uint8ClampedArray(young);
   if (old) for (let i = 0; i < bare.length; i += 1) bare[i] = young[i] * (1 - share) + old[i] * share;
   // How far each spot of the scalp is from a parting, for braids.
@@ -101,6 +104,7 @@ export function skinPainter(body, { young, old, share }, { shaded, partings, poi
     const tone = skinBase(look.skin || AS_IS);
     const gain = tone.map((t, c) => Float32Array.from({ length: 256 }, (_, v) => (v * t) / TONE[c]));
     for (let i = 0; i < px.length; i += 4) { px[i] = gain[0][bare[i]]; px[i + 1] = gain[1][bare[i + 1]]; px[i + 2] = gain[2][bare[i + 2]]; px[i + 3] = 255; }
+    for (const k of mouth) { px[k * 4] = 116; px[k * 4 + 1] = 42; px[k * 4 + 2] = 42; }
     const age = ageOf(look.years);
     const signs = look.signs || [];
     const beard = look.beard && canHaveBeard(age) ? look.beard : '';

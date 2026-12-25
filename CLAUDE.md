@@ -108,7 +108,8 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   (`default_model.glb`, Avaturn T1). Nos sem, a boca mexe por uma mandíbula sintética
   (`utils/syntheticJaw.js`), que acha a boca pelo perfil do rosto e lê vértices **através da skin** — obrigatório para modelos quantizados.
   O padrão é `default_avatar.glb` (visemas, 1,21 MB; `utils/defaultModel.js`): visitante sem conta,
-  personagem 2 e RA sem avatar. Quem tem conta começa a cena sem avatar;
+  personagem 2 e RA sem avatar. Quem tem conta começa a cena sem avatar e escolhe entre seis
+  personagens prontos (`utils/readyCharacters.js`: o padrão e cinco da VALID, nomeados pela roupa);
   `default_model.glb` fica, porque cenas antigas guardam o endereço dele.
 - **Boca som por som**: os tempos da Azure são guardados junto de cada gravação no campo
   `mouth` (`utils/mouthCues.js`; o servidor confere em `backend/utils/mouthTrack.js`: mude os
@@ -128,7 +129,10 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   (`hooks/usePlayback.js`), com a interface em `components/player/`. As
   preferências de quem assiste ficam em `store/useViewerPrefs.js`.
 - **Enquadramento** (`utils/stageFraming.js`): a imagem desce sob as marcas de cena e,
-  numa pergunta, mostra os personagens da cintura para cima, acima das respostas.
+  numa pergunta, mostra os personagens da cintura para cima, acima das respostas. Com dois
+  personagens que não cabem lado a lado, recua e desliza só o necessário (`fitAcross`).
+- **Editor no celular**: nas abas em que se escolhe ou posiciona personagem, o palco fica acima
+  do painel (`sharesStage` em `LeftPanel.jsx`, 46dvh também em `EditorPage.jsx`: mude os dois).
 - **Visualizador** (`pages/StoryViewerPage.jsx`): cena e áudio esperam o avatar
   da cena estar pronto (prontidão por URL); visitante sem o idioma da história
   escolhe "Ouvir em…" antes de começar.

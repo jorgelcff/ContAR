@@ -34,6 +34,9 @@ const SceneCanvas = lazy(() => import('../components/3d/SceneCanvas'));
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+// What the phone's bottom bar covers.
+const ROOM_FOR_NAV = 'pb-[calc(3.75rem+env(safe-area-inset-bottom,0px))] md:pb-0';
+
 export default function EditorPage() {
   // Trying it without an account: the character, the words and the browser's
   // own voice all work; anything that needs the server asks first.
@@ -161,6 +164,8 @@ export default function EditorPage() {
   const [showOnboarding, setShowOnboarding] = useState(shouldShowOnboarding);
   const [showTour, setShowTour] = useState(() => !shouldShowOnboarding() && shouldShowTour());
   const [mobilePanelTab, setMobilePanelTab] = useState(null);
+  // The phone's drawer leaves the stage in view above it (LeftPanel).
+  const [stageShared, setStageShared] = useState(false);
   // Names of animation clips embedded in the currently loaded avatar GLB,
   // surfaced by SceneCanvas so the panel can offer them for direct selection.
   const [avatarClips, setAvatarClips] = useState([]);
@@ -1027,7 +1032,7 @@ export default function EditorPage() {
       </div>
       {/* The bottom bar is fixed over the page; without this room it covered the
           caption under the narrator. */}
-      <div className="flex flex-1 overflow-hidden pb-[calc(3.75rem+env(safe-area-inset-bottom,0px))] md:pb-0">
+      <div className={`flex flex-1 overflow-hidden ${isGuest ? '' : ROOM_FOR_NAV}`}>
         <LeftPanel
           onAddCurrentSceneToStory={guard('save', handleAddCurrentSceneToStory)}
           onDuplicateScene={guard('save', handleDuplicateScene)}
@@ -1045,6 +1050,7 @@ export default function EditorPage() {
           onTextDisplayModeChange={setTextDisplayMode}
           mobilePanelTab={mobilePanelTab}
           onMobilePanelClose={() => setMobilePanelTab(null)}
+          onStageShared={setStageShared}
           avatarClips={avatarClips}
           jawApi={jawApi}
           lipsyncCapability={lipsyncCapability}
@@ -1064,7 +1070,7 @@ export default function EditorPage() {
               </Link>
             </div>
           </div>
-          <div className="flex-1 overflow-hidden relative" data-tour="scene-canvas">
+          <div className={`relative flex-1 overflow-hidden ${stageShared ? 'max-md:mb-[46dvh]' : ''}`} data-tour="scene-canvas">
             {sceneLoading && (
               <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-gray-900/90 gap-3">
                 <div className="h-10 w-10 animate-spin rounded-full border-4 border-cyan-400 border-t-transparent" />
@@ -1121,6 +1127,14 @@ export default function EditorPage() {
                 control ended up under the subtitle and its taps went to the
                 caption. The caption cannot be narrowed to make room: SceneCanvas
                 draws it for the public viewer and AR as well. */}
+            {!avatarUrl && !sceneLoading && !previewSecond && !mobilePanelTab && (
+              <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 p-6 text-center md:hidden">
+                <p className="text-sm text-gray-300">{t('rcEmptyStage')}</p>
+                <button onClick={() => setMobilePanelTab('avatar')} className="min-h-12 rounded-lg bg-cyan-700 px-5 text-sm font-semibold text-white hover:bg-cyan-600">
+                  {t('rcPick')}
+                </button>
+              </div>
+            )}
             <div className="pointer-events-none absolute right-4 top-4 z-20">
               <button
                 onClick={runScene}
@@ -1144,11 +1158,15 @@ export default function EditorPage() {
       </div>
 
       {isGuest && (
-        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-cyan-800/40 bg-cyan-950/30 px-4 py-2 text-xs text-cyan-100">
-          <span>{t('guestBannerText')}</span>
-          <Link to="/login?create=1" className="font-semibold text-cyan-300 underline-offset-4 hover:underline">
-            {t('guestBannerCreate')}
-          </Link>
+        // The last thing on the page: the room for the bottom bar is under it,
+        // or the bar covers the invitation to create an account.
+        <div className={`${ROOM_FOR_NAV} ${stageShared ? 'max-md:hidden' : ''}`}>
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-cyan-800/40 bg-cyan-950/30 px-4 py-2 text-xs text-cyan-100">
+            <span>{t('guestBannerText')}</span>
+            <Link to="/login?create=1" className="font-semibold text-cyan-300 underline-offset-4 hover:underline">
+              {t('guestBannerCreate')}
+            </Link>
+          </div>
         </div>
       )}
 

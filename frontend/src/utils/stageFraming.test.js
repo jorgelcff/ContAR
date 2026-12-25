@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { frameAsking, framePlaying, wordsFit } from './stageFraming';
+import { fitAcross, frameAsking, framePlaying, wordsFit } from './stageFraming';
 
 const head = (f) => f.top + 0.18 * f.height;
 const waist = (f) => f.top + 0.53 * f.height;
@@ -10,6 +10,40 @@ describe('framePlaying', () => {
     const f = framePlaying(465, 85);
     expect(f.top).toBeGreaterThan(85);
     expect(f.top + f.height).toBe(465);
+  });
+});
+
+describe('fitAcross', () => {
+  // Where each one's edges fall, in half-widths of the picture: in it from -1 to 1.
+  const edges = (people, half) => {
+    const { back, slide } = fitAcross(people, half, 3.5);
+    return people.map(({ x, z = 0, scale = 1 }) => {
+      const h = half * ((3.5 - z) / 3.5);
+      return [((x - 0.42 * scale) / h - slide) / back, ((x + 0.42 * scale) / h - slide) / back];
+    });
+  };
+
+  it('changes nothing for one character, or two that fit', () => {
+    expect(fitAcross([{ x: 0.8 }], 0.8, 3.5)).toEqual({ back: 1, slide: 0 });
+    expect(fitAcross([{ x: 0 }, { x: 0.8 }], 3, 3.5)).toEqual({ back: 1, slide: 0 });
+  });
+
+  it('slides before stepping back, when sliding is enough', () => {
+    const { back, slide } = fitAcross([{ x: 0 }, { x: 0.8 }], 1, 3.5);
+    expect(back).toBe(1);
+    expect(slide).toBeCloseTo(0.22);
+  });
+
+  it.each([
+    ['to the right, on a 360 px phone', [{ x: 0 }, { x: 0.8 }], 0.75],
+    ['to the left', [{ x: 0 }, { x: -0.8 }], 0.75],
+    ['far, near the camera and larger', [{ x: 0 }, { x: 2, z: 1, scale: 1.5 }], 0.75],
+    ['with a very narrow picture', [{ x: 0 }, { x: 0.8 }], 0.3],
+  ])('keeps both inside: %s', (_name, people, half) => {
+    for (const [l, r] of edges(people, half)) {
+      expect(l).toBeGreaterThanOrEqual(-1.0001);
+      expect(r).toBeLessThanOrEqual(1.0001);
+    }
   });
 });
 

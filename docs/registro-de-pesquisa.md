@@ -53,6 +53,8 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 21/12/2026 | Papel de mediador dado pelo admin; responsável acessa por código, sem conta | Evitar que qualquer pessoa reúna dados de crianças | LGPD |
 | 21/12/2026 | O painel não mostra nota, tempo de resposta nem comparação entre crianças | Uma pausa pode ser dificuldade, interesse ou a campainha tocando | Projeto |
 | 21/12/2026 | Quem assiste controla ritmo, legenda, volume, modo calmo e avanço | Antes, só o autor decidia | Lições dos trabalhos relacionados |
+| 25/12/2026 | Prova de conceito, fora do menu (`/teste/avatar`): criar um personagem a partir de cinco da VALID, mudando rosto, pele, cabelo, roupa e acessório, com a boca e as poses preservadas | Falar e atender às poses é a base. Os cinco têm o mesmo corpo de origem, então as partes se combinam por código, sem um programa de modelagem | Projeto. Falta validar com especialistas e pessoas autistas quais características oferecer |
+| 25/12/2026 | Dez tons de pele da escala Monk, mostrados por número e aquecidos ao pintar; óculos e abafador de ruído como primeiros acessórios | Evitar três ou quatro tons e nomes para cor de pele. As cores da escala são de pele já iluminada: usadas direto na textura, as claras saíam brancas e as escuras, cinza | Escala lida pela página da Wikipédia (CC BY 4.0), não pelo artigo de Monk (2023). O ajuste das cores e a escolha dos acessórios são decisões de projeto |
 
 O desenho completo está em [historias-interativas.md](historias-interativas.md), [mediacao.md](mediacao.md) e [sessoes-lgpd.md](sessoes-lgpd.md).
 
@@ -111,6 +113,9 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | Animação de parado | De 108 KB para 46 KB | Tamanho do arquivo, 25/12/2026 |
 | Formas de boca dos seis personagens prontos | Os cinco da VALID têm todas as formas que o ContAR usa, e o padrão tem os visemas | Leitura dos arquivos e imagem parada de A, P/B/M, O e F/V, 25/12/2026 |
 | Boca de cada personagem numa história com duas falas | Cada um fez só os sons da própria fala, na ordem, no navegador e na AR Rápida. A, P/B/M e O conferidos também por imagem | Chromium sem GPU, tempos de som e áudio simulados, 24/12/2026. Não medido com a voz real da Azure nem em celular; a RA de superfície usa o mesmo código e não foi testada |
+| Corpo comum dos cinco personagens da VALID usados | Todos os pontos do corpo de cada um (22.102 a 22.181) têm um ponto na mesma posição da textura nos outros quatro, em todos os 20 pares | Leitura dos arquivos, 25/12/2026. Os outros 205 da biblioteca não foram comparados |
+| Personagem criado, do arquivo à cena | 1,8 MB depois da compressão (30 MB antes); salvar levou cerca de 12 s. Aparece em "Meus personagens", entra na cena e faz a pose de aceno | Chromium sem GPU, servidor de teste local, branch `feat/criar-avatar`, 25/12/2026. Rosto, pele, cabelo, camisa e abafador mudados |
+| Boca e poses de um personagem modificado | A, P/B/M, O e F/V se formam; sete poses conferidas por imagem | Site publicado, com o arquivo trocado só no navegador de teste, 25/12/2026. Primeira versão da mistura; não medido em celular nem com voz real |
 
 **Limites conhecidos**
 
@@ -132,6 +137,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - [ ] Editor em celular real: painel, teclado e toque só foram vistos em celular emulado
 - [ ] Validar com especialistas os seis personagens prontos
 - [ ] Medir dois personagens em celular real com `/teste/fps`; meta de 30 quadros por segundo. Se não alcançar, `DIALOGUE_ENABLED=false` desliga o segundo
+- [ ] Criador de personagem (`/teste/avatar`): validar as opções com especialistas, testar em celular real e com voz real. Faltam cabelos crespos curtos, véu e outras peças que a biblioteca não tem; no cabelo pintado dos homens, um loiro deixa um contorno esverdeado na nuca
 - [ ] Biblioteca própria de avatares inclusivos: proposta, ainda não decidida
 
 ## Histórico de entregas
@@ -154,7 +160,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 24/12/2026 | Boca som por som nas histórias e nas RAs, e novo avatar padrão | `fa00787` |
 | 25/12/2026 | Lábios fecham em P, B e M com poucos quadros por segundo | `bc5ecc1` |
 | 25/12/2026 | Personagens prontos, editor no celular e animação de parado mais calma | `2a49be1` |
-| 25/12/2026 | Personagens numa aba só, e boca mais suave nos da VALID | branch `feat/aba-personagens` |
+| 25/12/2026 | Personagens numa aba só, e boca mais suave nos da VALID | `3c1f281` |
+| 25/12/2026 | Prova de conceito do criador de personagem | branch `feat/criar-avatar` |
 
 ## Como manter
 

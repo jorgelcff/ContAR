@@ -93,7 +93,10 @@ export default function SecondCharacterPanel({ view, onView, onRemoved, onWriteL
     <div className="flex flex-col gap-2" data-testid="second-chooser">
       <p className={HEADING}>{t('dlgWhoIsSecond')}</p>
       <ReadyCharacters current={second?.modelUrl} onSelect={choose} />
-      <p className="pb-2 text-xs text-gray-400">{t('rcCredit')}</p>
+      <p className="pb-2 text-xs text-gray-400">
+        {t('rcCredit')}{" "}
+        <a href={`${import.meta.env.BASE_URL}licenses.txt`} target="_blank" rel="noreferrer" className="underline">{t('licencesLink')}</a>
+      </p>
       {[
         { key: 'same', label: t('dlgSameAsFirst'), hint: t('dlgSameAsFirstHint'), icon: 'avatar', go: () => choose(sameModel), off: !sameModel },
         { key: 'mine', label: t('mcTitle'), hint: t('dlgMineHint'), icon: 'avatar', go: () => setPickingMine(true) },

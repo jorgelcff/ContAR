@@ -27,7 +27,15 @@ test('a file that is not one of these bodies does not break the page', async ({ 
   await expect(main).toHaveAttribute('data-state', 'failed', { timeout: 20_000 });
   // What was chosen is still what is shown as chosen.
   await main.getByRole('group', { name: 'Pele', exact: true }).getByRole('button', { name: 'Pele, opção 7' }).click();
-  await expect(main.getByRole('button', { name: 'Pele, opção 7' })).toHaveAttribute('aria-pressed', 'true');
+  const seventh = main.getByRole('button', { name: 'Pele, opção 7' });
+  await expect(seventh).toHaveAttribute('aria-pressed', 'true');
+  await main.getByRole('button', { name: 'Desfazer' }).click();
+  await expect(seventh).toHaveAttribute('aria-pressed', 'false');
+  await main.getByRole('button', { name: 'Refazer' }).click();
+  await expect(seventh).toHaveAttribute('aria-pressed', 'true');
+  // Closing the page loses nothing.
+  await page.reload();
+  await expect(seventh).toHaveAttribute('aria-pressed', 'true');
 });
 
 for (const theme of ['light', 'dark']) {
@@ -38,7 +46,7 @@ for (const theme of ['light', 'dark']) {
       await page.goto('/teste/avatar');
       await expect(page.getByTestId('avatar-maker')).toHaveAttribute('data-state', 'failed', { timeout: 20_000 });
       const parts = page.getByRole('group', { name: 'O que mudar' });
-      for (const part of ['Corpo', 'Rosto e cabelo', 'Roupas']) {
+      for (const part of ['Corpo', 'Rosto', 'Cabelo', 'Roupas']) {
         await parts.getByRole('button', { name: part }).click();
         const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
         expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);

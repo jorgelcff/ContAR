@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
-  AREA, ageFace, baseById, faceShare, hairPlan, isEar, isScalp, mixFaces, sameSpots, paintPartings, scalpShare, shadeScalp, swapScalp, tintAreas,
+  AREA, ageFace, baseById, faceById, hexToRgb, faceShare, hairPlan, isEar, isScalp, mixFaces, sameSpots, paintPartings, scalpShare, shadeScalp, swapScalp, tintAreas,
 } from './avatarMaker';
 import {
   boxBraids, boxParting, coilyHair, cornrows, drawBraid, drawCoils, headSurface, rowParting, scalpPatch, shouldersUnder,
 } from './hairShapes';
 import { artificialLeg, cane, sit, wheelchair } from './aidShapes';
+import { clothSpots, layPrint } from './prints';
 import { isChanged, reshape } from './bodyShapes';
 import { bareLegs, clothesPlan, isLeg, thinLeg, wearPart } from './outfits';
 import { cloudOf, drawCloth, shellOf, skirtOf } from './garments';
@@ -96,8 +97,10 @@ export function prepareHead(model, other, part = 'face') {
     const target = low ? cloudOf(twin) : fromHead(twin, theirs.bones.Head);
     const from = low ? cloudOf(mesh) : fromHead(mesh, head);
     const match = sameSpots(at, spots(twin), { from, to: target });
-    const main = low && mainBones(mesh);
-    const leg = main && ['Left', 'Right'].map((s) => [alongLeg(mine.bones, s), alongLeg(theirs.bones, s)]);
+    const main = mainBones(mesh);
+    // Long trousers have a turned hem drawn apart from the leg; left out, it stood behind the heel.
+    const hem = !mine.hair;
+    const leg = low && ['Left', 'Right'].map((s) => [alongLeg(mine.bones, s), alongLeg(theirs.bones, s)]);
     const { skinIndex, skinWeight } = mesh.geometry.attributes;
     mesh.geometry.setAttribute('position', plain(mesh.geometry.attributes.position));
     const position = mesh.geometry.attributes.position;
@@ -112,7 +115,7 @@ export function prepareHead(model, other, part = 'face') {
     for (let i = 0; i < position.count; i += 1) {
       let share = 1;
       if (leg) {
-        if (!/(Leg|Foot|Toe)/.test(main[i]) || (part === 'calves' && !isLeg(at[i * 2], at[i * 2 + 1]))) continue;
+        if (!/(Leg|Foot|Toe)/.test(main[i]) || (part === 'calves' && !isLeg(at[i * 2], at[i * 2 + 1]) && !(hem && /Leg/.test(main[i])))) continue;
         const [own, other] = leg[main[i].startsWith('Left') ? 0 : 1];
         const matched = match[i] >= 0;
         const [t, away] = matched ? other.of(goal.fromArray(target, match[i] * 3)) : own.of(goal.fromArray(from, i * 3));
@@ -121,7 +124,9 @@ export function prepareHead(model, other, part = 'face') {
         if (part === 'calves') { const k = thinLeg(t, Math.hypot(away.x, away.z)); away.x *= k; away.z *= k; }
         goal.copy(own.at(t, away));
         if (matched && share > 0) facing.setXYZ(i, ...[0, 1, 2].map((c) => facing.getComponent(i, c) * (1 - share) + theirFacing.getComponent(match[i], c) * share));
-      } else if (isBody(mesh)) share = (part === 'face' ? faceShare : scalpShare)(at[i * 2], at[i * 2 + 1]);
+        // The lining of the mouth is drawn beside the heel of a shoe: by the picture alone, a man's face pulled spikes out of the soles.
+      } else if (isBody(mesh) && /Leg|Foot|Toe|Arm|Hand|Finger/.test(main[i])) share = 0;
+      else if (isBody(mesh)) share = (part === 'face' ? faceShare : scalpShare)(at[i * 2], at[i * 2 + 1]);
       if ((match[i] < 0 && !leg) || share <= 0) continue;
       // The skeleton moves a vertex by a blend of its bones; undone here to
       // know where the vertex has to start from to end up at the goal.
@@ -408,11 +413,12 @@ function layRelief(meshes, body, layers) {
  * @param {{areas: Uint8Array, face?: THREE.Object3D, scalp?: {model: THREE.Object3D, areas: Uint8Array}, shaded?: boolean, partings?: Function, clothes?: {part: string, model: THREE.Object3D, areas: Uint8Array}[], legs?: boolean}} from
  * @returns {(colors: object) => void}
  */
-export function preparePaint(model, { areas, face, scalp, shaded, partings, clothes = [], legs }) {
+export function preparePaint(model, { areas, person, face, scalp, shaded, partings, clothes = [], legs }) {
   const { meshes, body } = parts(model);
   const sheets = [];
   const pictureOf = (other) => draw(parts(other).body.material.map.image).ctx.getImageData(0, 0, SIZE, SIZE).data;
   const theirs = face && pictureOf(face);
+  const whole = person && pictureOf(person);
   const marks = Uint8Array.from(areas);
   const add = (users, map, marked) => {
     const { canvas, ctx } = draw(map.image);
@@ -429,6 +435,7 @@ export function preparePaint(model, { areas, face, scalp, shaded, partings, clot
   };
   add(meshes.filter((m) => !isHair(m) && m.material.map && (m.material.map === body.material.map || m.material.name === body.material.name)), body.material.map, marks);
   const skin = sheets[0].original.data;
+  if (whole) mixFaces(skin, whole, marks, SIZE, 1);
   const relief = [];
   for (const { part, model: other, areas: theirAreas } of clothes) {
     relief.push([wearPart(skin, marks, { px: pictureOf(other), areas: theirAreas }, part, SIZE), parts(other).body.material.normalMap]);
@@ -439,16 +446,47 @@ export function preparePaint(model, { areas, face, scalp, shaded, partings, clot
   if (shaded) shadeScalp(skin, marks, SIZE);
   partings?.(skin, marks);
   meshes.filter(isHair).forEach((m) => add([m], m.material.map, new Uint8Array(SIZE * SIZE).fill(4)));
-  return ({ faceMix = 0, age, ...colors }) => {
+  // The toe of a shoe is drawn against the shirt and the skin, and took their colour.
+  const main = mainBones(body);
+  const drawn = (bone) => clothSpots({ index: body.geometry.index.array, uv: spots(body), takes: (i) => bone.test(main[i]), spot: () => [0, 0, 0, 0, 0], around: 1 }, SIZE).at;
+  for (const k of drawn(/Foot/)) if (marks[k] === AREA.shirt) marks[k] = 0;
+  for (const k of drawn(/Toe/)) marks[k] = 0;
+  const findCloth = shirtSpots(model);
+  let cloth = null;
+  return ({ faceMix = 0, age, print, printColor, ...colors }) => {
     for (const { ctx, texture, original, marks: marked } of sheets) {
       const picture = new ImageData(new Uint8ClampedArray(original.data), SIZE, SIZE);
       if (theirs && marked === marks) mixFaces(picture.data, theirs, marked, SIZE, faceMix);
       if (marked === marks) ageFace(picture.data, marked, SIZE, age);
       tintAreas(picture.data, marked, SIZE, colors);
+      if (print && marked === marks) layPrint(picture.data, marked, AREA.shirt, cloth ||= findCloth(), print, printColor ? hexToRgb(printColor) : undefined);
       ctx.putImageData(picture, 0, 0);
       texture.needsUpdate = true;
     }
   };
+}
+
+/** Where the shirt of this body is, for a print to be laid on it. Measured now, before any pose; worked out when first needed. */
+function shirtSpots(model) {
+  const { body } = parts(model);
+  const points = cloudOf(body);
+  const main = mainBones(body);
+  const { LeftArm: arm, Spine2: chest, Neck: neck } = jointsOf(body).at;
+  const index = body.geometry.index.array;
+  const span = arm.x * 0.52;
+  const high = chest.y + (neck.y - chest.y) * 0.32;
+  const round = 0.15;
+  return () => clothSpots({
+    index, uv: spots(body), around: Math.PI * 2 * round,
+    takes: (i) => /^(Hips|Spine|Neck|Left(Shoulder|Arm|ForeArm)|Right(Shoulder|Arm|ForeArm))/.test(main[i]),
+    // Along a sleeve the stripes go around the arm.
+    sleeve: (a, b, c) => Math.abs(points[a * 3] + points[b * 3] + points[c * 3]) / 3 > arm.x * 1.04,
+    spot: (i, sleeve) => {
+      const [x, y, z] = [points[i * 3], points[i * 3 + 1], points[i * 3 + 2]];
+      const on = sleeve ? [Math.atan2(y - arm.y, z - arm.z) * 0.06, Math.abs(x)] : [Math.atan2(x, z - chest.z) * round, y];
+      return [...on, x / span, (y - high) / span, !sleeve && z > chest.z ? 1 : 0];
+    },
+  }, SIZE);
 }
 
 /**
@@ -458,18 +496,19 @@ export function preparePaint(model, { areas, face, scalp, shaded, partings, clot
 export async function buildLook(look, { load, loadImage }) {
   // Under a veil or a turban there is no room for another hair.
   const plan = hairPlan(look.headwear ? { ...look, hairStyle: 'bald' } : look);
-  const model = (id) => (id ? load(baseById(id).model) : null);
+  const model = (id) => (id ? load((faceById(id) || baseById(id)).model) : null);
   const areasOf = (id) => (id ? loadImage(baseById(id).areas).then(readAreas) : null);
   const { top, bottom, skirt, calves } = clothesPlan(look);
-  const [gltf, areas, face, wig, bare, bareAreas, topOf, topAreas, bottomOf, bottomAreas, calvesOf] = await Promise.all([
+  const [gltf, areas, face, wig, bare, bareAreas, topOf, topAreas, bottomOf, bottomAreas, calvesOf, who] = await Promise.all([
     model(look.base), areasOf(look.base), model(look.face), model(plan.wig), model(plan.scalp), areasOf(plan.scalp),
-    model(top), areasOf(top), model(bottom), areasOf(bottom), model(calves),
+    model(top), areasOf(top), model(bottom), areasOf(bottom), model(calves), model(look.person),
   ]);
-  for (const g of [gltf, face, wig, bare, bottomOf, calvesOf]) g?.scene.updateMatrixWorld(true);
+  for (const g of [gltf, face, wig, bare, bottomOf, calvesOf, who]) g?.scene.updateMatrixWorld(true);
   const { scene } = gltf;
   if (bare) prepareHead(scene, bare.scene, 'scalp')(1);
   if (bottomOf) prepareHead(scene, bottomOf.scene, 'legs')(1);
   if (calvesOf) prepareHead(scene, calvesOf.scene, 'calves')(1);
+  if (who) prepareHead(scene, who.scene)(1);
   const mixFace = face ? prepareHead(scene, face.scene) : () => {};
   mixFace(look.faceMix);
   // Before the hair and the accessories, which are measured on the head they go on.
@@ -481,7 +520,7 @@ export async function buildLook(look, { load, loadImage }) {
   const partings = plan.made ? growHair(scene, plan.made) : null;
   const dye = wearGarments(scene, { skirt, over: look.over, seated: look.aid === 'wheelchair' });
   const paintSkin = preparePaint(scene, {
-    areas, face: face?.scene, scalp: bare && { model: bare.scene, areas: bareAreas }, shaded: plan.made === 'afro' || plan.made === 'coils', partings,
+    areas, person: who?.scene, face: face?.scene, scalp: bare && { model: bare.scene, areas: bareAreas }, shaded: plan.made === 'afro' || plan.made === 'coils', partings,
     clothes: [topOf && { part: 'top', model: topOf.scene, areas: topAreas }, bottomOf && { part: 'bottom', model: bottomOf.scene, areas: bottomAreas }].filter(Boolean),
     legs: Boolean(skirt),
   });

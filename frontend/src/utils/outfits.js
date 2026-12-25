@@ -8,28 +8,29 @@ import { AREA } from './avatarMaker';
  * one. What no picture has (skirts, a lab coat, a veil) is made in
  * utils/garments.js.
  */
-export const TOPS = [
+const drawn = (list) => list.map((c) => ({ ...c, picture: `/characters/parts/${c.labelKey.slice(2).toLowerCase()}.webp` }));
+export const TOPS = drawn([
   { id: 'gray-tshirt', labelKey: 'amTopTshirt' },
   { id: 'gray-polo', labelKey: 'amTopPolo' },
   { id: 'floral-shirt', labelKey: 'amTopPrinted' },
   { id: 'blue-shirt', labelKey: 'amTopShirt' },
   { id: 'red-sweater', labelKey: 'amTopSweater' },
-];
-export const BOTTOMS = [
+]);
+export const BOTTOMS = drawn([
   { id: 'gray-polo', labelKey: 'amBottomLong' },
   { id: 'gray-tshirt', labelKey: 'amBottomShort' },
   { id: 'skirt', labelKey: 'amBottomSkirt', made: true },
   { id: 'longskirt', labelKey: 'amBottomLongSkirt', made: true },
-];
-export const OVERS = [
+]);
+export const OVERS = drawn([
   { id: 'coat', labelKey: 'amOverCoat' },
   { id: 'labcoat', labelKey: 'amOverLab' },
-];
-export const HEADWEAR = [
+]);
+export const HEADWEAR = drawn([
   { id: 'hijab', labelKey: 'amHeadHijab' },
   { id: 'turban', labelKey: 'amHeadTurban' },
   { id: 'scarf', labelKey: 'amHeadScarf' },
-];
+]);
 
 /** The bottom a base comes with: the men wear long trousers, the others cropped ones. */
 export const ownBottom = (base) => (['gray-polo', 'floral-shirt'].includes(base) ? 'gray-polo' : 'gray-tshirt');

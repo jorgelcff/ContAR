@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { AGES, BUILDS, faceOf, growthOf, isChanged, reshape } from './bodyShapes';
+import { AGES, BUILDS, FACE_PARTS, faceOf, growthOf, isChanged, reshape } from './bodyShapes';
 
 // A stick figure in a T pose, as tall as the VALID one and with its bone names:
 // one small tetrahedron around each joint, held by that joint alone.
@@ -136,5 +136,38 @@ describe('another age and build', () => {
         expect(a.y).toBeCloseTo(b.y, 8);
       }
     }
+  });
+});
+
+describe('fine adjustments', () => {
+  it('goes between the builds by a number, and stops at them', () => {
+    expect(growthOf('Spine', { build: 1 })).toEqual(growthOf('Spine', { build: 'wide' }));
+    expect(growthOf('Spine', { build: 5 })).toEqual(growthOf('Spine', { build: 'wide' }));
+    expect(growthOf('Spine', { build: 0.5 })[0]).toBeGreaterThan(growthOf('Spine', {})[0]);
+    expect(growthOf('Spine', { build: 0.5 })[0]).toBeLessThan(growthOf('Spine', { build: 1 })[0]);
+  });
+
+  it('makes someone taller mostly in the legs, and not in the head', () => {
+    const [tall, usual] = [{ height: 1 }, {}];
+    expect(growthOf('LeftLeg', tall)[1]).toBeGreaterThan(growthOf('Spine', tall)[1]);
+    expect(growthOf('Head', tall)).toEqual(growthOf('Head', usual));
+  });
+
+  it('counts as changed only when something is', () => {
+    expect(isChanged({ build: 0, height: 0, shoulders: 0, tune: { jaw: 0 } })).toBe(false);
+    for (const look of [{ build: 0.1 }, { height: -0.2 }, { shoulders: 1 }, { tune: { jaw: 0.3 } }]) expect(isChanged(look)).toBe(true);
+  });
+
+  const eye = { x: 0.031, z: 0 };
+  const face = [[0.031, 0, 0.01], [0.012, -0.04, 0.05], [0, -0.041, 0.06], [0.02, -0.07, 0.045], [0.005, -0.078, 0.052], [0.045, -0.05, 0.025], [0.05, -0.09, 0], [0, -0.112, 0.035]];
+  it.each(FACE_PARTS)('%s moves the face one way and the other, the same on both sides', (part) => {
+    const moved = (k, side) => face.map(([x, y, z]) => faceOf(new THREE.Vector3(x * side, y, z), part === 'cheeks' ? { cheeks: k } : { tune: { [part]: k } }, eye));
+    const far = (k) => Math.max(...moved(k, 1).map((p, i) => p.distanceTo(new THREE.Vector3(...face[i]))));
+    for (const k of [-1, 1]) {
+      expect(far(k)).toBeGreaterThan(0.0004);
+      expect(far(k)).toBeLessThan(0.02);
+      moved(k, 1).forEach((p, i) => expect(p.x).toBeCloseTo(-moved(k, -1)[i].x, 6));
+    }
+    expect(far(0)).toBe(0);
   });
 });

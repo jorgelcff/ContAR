@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AREA, ageFace, BASES, HAIR_STYLES, NEW_LOOK, SKIN_TONES, faceShare, hairPlan, isEar, isScalp, lineAt, mixFaces, ownHair, paintPartings, sameSpots, scalpShare,
-  shadeScalp, skinBase, swapScalp, tintAreas, withAge, withBase,
+  shadeScalp, skinBase, swapScalp, tintAreas, withAge, withPerson, outlineOf, whoIs, FACES,
 } from './avatarMaker';
 
 const picture = (...colors) => Uint8ClampedArray.from(colors.flatMap((c) => [...c, 255]));
@@ -14,10 +14,22 @@ describe('choosing', () => {
     expect(BASES.some((b) => b.id === NEW_LOOK.base)).toBe(true);
   });
 
-  it('drops what makes no sense on another base, and keeps the rest', () => {
+  it('puts any face on either outline, and keeps the rest', () => {
     const look = { ...NEW_LOOK, face: 'gray-polo', hairStyle: 'afro', skin: SKIN_TONES[6] };
-    expect(withBase(look, 'gray-polo')).toMatchObject({ base: 'gray-polo', face: '', hairStyle: 'afro', skin: SKIN_TONES[6] });
-    expect(withBase(look, 'blue-shirt')).toMatchObject({ face: 'gray-polo', hairStyle: 'afro' });
+    for (const { id } of FACES) {
+      for (const outline of ['curved', 'straight']) {
+        const next = withPerson(look, { who: id, outline });
+        expect([whoIs(next), outlineOf(next)]).toEqual([id, outline]);
+        expect(next).toMatchObject({ hairStyle: 'afro', skin: SKIN_TONES[6], top: NEW_LOOK.top });
+        // A face is not mixed with itself.
+        expect(next.face).toBe(id === 'gray-polo' ? '' : 'gray-polo');
+      }
+    }
+  });
+
+  it('loads one body only for a face that comes with the outline asked for', () => {
+    expect(withPerson(NEW_LOOK, { who: 'floral-shirt', outline: 'straight' })).toMatchObject({ base: 'floral-shirt', person: '' });
+    expect(withPerson(NEW_LOOK, { who: 'floral-shirt' })).toMatchObject({ base: 'gray-tshirt', person: 'floral-shirt' });
   });
 
   it('turns the hair grey with age, but never a colour that was chosen', () => {

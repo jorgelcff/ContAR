@@ -1,6 +1,6 @@
 import { cachedEnvelope, createNarrationMouth, ENVELOPE_RATE, GATE } from './narrationMouth';
 import { cuesFromText, unpackCues } from './mouthCues';
-import { soundAt } from './mouthShapes';
+import { soundAt, soundSince } from './mouthShapes';
 
 // How much of the voice has been heard by each window of the recording.
 const heardCache = new WeakMap();
@@ -83,11 +83,14 @@ export function createSpeechMouth() {
   let from = null;
   let cues = [];
   let estimate = [];
+  // Where the recording was in the frame before, while it plays.
+  let last = NaN;
 
   const learn = (words) => {
     const key = words?.cues || words?.track || words?.text || '';
     if (key === from) return;
     from = key;
+    last = NaN;
     cues = words?.cues || unpackCues(words?.track);
     if (!cues.length && words?.text) cues = cuesFromText(words.text);
     estimate = cues[0]?.measured ? [] : joined(cues);
@@ -110,7 +113,11 @@ export function createSpeechMouth() {
       if (!playing) return { sound: 'X', level };
       if (!cues.length) return { sound: null, level };
       const time = audio.currentTime;
-      if (cues[0].measured) return { sound: soundAt(cues, time), level };
+      if (cues[0].measured) {
+        const sound = soundSince(cues, last, time);
+        last = time;
+        return { sound, level };
+      }
       if (level === 0) return { sound: 'X', level };
       const env = cachedEnvelope(audio.currentSrc || audio.src);
       const length = estimate[estimate.length - 1]?.end;

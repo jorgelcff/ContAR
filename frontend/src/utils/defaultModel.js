@@ -1,5 +1,6 @@
 /**
- * The character a new scene starts with.
+ * The character ContAR offers when there is none: a guest's first scene, the
+ * second character's default, and AR with no avatar chosen.
  *
  * It has a shape for each sound, eyes and teeth; the one before it,
  * /default_model.glb, has none of the three, and its mouth can only be opened

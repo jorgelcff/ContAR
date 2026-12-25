@@ -553,6 +553,7 @@ export class AnimationController {
       targetRest: this._restPose,
       sourceFrame: clip.userData?.sourceFrame || null,
       targetFrame: this._targetFrame || null,
+      anchored: hipsName || null,
     });
     if (!retargeted) return false;
 

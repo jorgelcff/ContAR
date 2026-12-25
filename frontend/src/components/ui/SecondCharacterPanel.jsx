@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
 import AvatarCreatorModal from './AvatarCreatorModal';
+import ReadyCharacters from './ReadyCharacters';
 import { FIELD, HEADING, LINK, SECONDARY, TONE } from './dialogueStyles';
 import { useSceneStore } from '../../store/useSceneStore';
 import { useToast } from '../../context/ToastContext';
@@ -10,7 +11,6 @@ import { canonicalModelUrl } from '../../utils/modelUrl';
 import { modelSource } from '../../utils/modelSource';
 import { fileTitle, MAX_MODEL_MB, MAX_PICKED_MB, optimizeModel } from '../../utils/optimizeModel';
 import { placementPreset, PLACEMENTS, presetFor } from '../../utils/dialoguePlacement';
-import { DEFAULT_MODEL } from '../../utils/defaultModel';
 
 // The poses that read as part of a conversation; the full list stays with the
 // first character, in the Avatar tab.
@@ -39,7 +39,6 @@ export default function SecondCharacterPanel({ view, onView, onBack, uploading, 
   const fileRef = useRef(null);
   const blobRef = useRef('');
   const sameModel = /^https?:\/\//i.test(avatarUrl || '') ? avatarUrl : '';
-  const defaultModel = `${window.location.origin}${DEFAULT_MODEL}`;
   const placement = second ? presetFor(transform, second.transform) : null;
 
   // Chosen once, the second stands to the first one's right.
@@ -91,9 +90,10 @@ export default function SecondCharacterPanel({ view, onView, onBack, uploading, 
   const chooser = (
     <div className="flex flex-col gap-2" data-testid="second-chooser">
       <p className={HEADING}>{t('dlgWhoIsSecond')}</p>
+      <ReadyCharacters current={second?.modelUrl} onSelect={choose} />
+      <p className="pb-2 text-xs text-gray-400">{t('rcCredit')}</p>
       {[
         { key: 'same', label: t('dlgSameAsFirst'), hint: t('dlgSameAsFirstHint'), icon: 'avatar', go: () => choose(sameModel), off: !sameModel },
-        { key: 'default', label: t('dlgDefaultModel'), hint: t('dlgDefaultHint'), icon: 'avatar', go: () => choose(defaultModel) },
         { key: 'mine', label: t('mcTitle'), hint: t('dlgMineHint'), icon: 'avatar', go: () => setPickingMine(true) },
         { key: 'upload', label: t('dlgUploadModel'), hint: t('dlgUploadHint'), icon: 'upload', go: () => fileRef.current?.click() },
       ].filter((o) => !o.off).map((o) => (
@@ -101,7 +101,7 @@ export default function SecondCharacterPanel({ view, onView, onBack, uploading, 
           <Icon name={o.icon} className="h-5 w-5 shrink-0 text-gray-300" />
           <span className="flex flex-col">
             <span className="text-sm font-semibold text-gray-100">{o.label}</span>
-            <span className="text-xs text-gray-400">{o.hint}</span>
+            <span className="text-xs text-gray-300">{o.hint}</span>
           </span>
         </button>
       ))}

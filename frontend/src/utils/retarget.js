@@ -135,11 +135,15 @@ function sampleQuaternion(times, values, t, out) {
  *   With both given, each world delta is re-expressed from the source's body
  *   orientation into the target's; without them the two are assumed to match,
  *   which is the previous behaviour exactly.
+ * @param {string} [args.anchored]  a target bone that will be left at its own
+ *   rest (the hips). Its motion then has to reach its children here: worked
+ *   out against hips that move and played on hips that do not, the legs and
+ *   the spine missed it.
  * @returns {Array<{name: string, times: Float32Array, values: Float32Array}>|null}
  *   Retargeted tracks, or null when the inputs don't describe a usable pair.
  */
 export function retargetRotationTracks({
-  tracks, sourceOf, sourceRest, targetRest, sourceFrame = null, targetFrame = null,
+  tracks, sourceOf, sourceRest, targetRest, sourceFrame = null, targetFrame = null, anchored = null,
 }) {
   if (!tracks?.length || !sourceOf?.size || !sourceRest?.size || !targetRest?.size) return null;
 
@@ -208,7 +212,7 @@ export function retargetRotationTracks({
       const local = targetLocal.get(name);
       const source = sourceOf.get(name);
 
-      if (source && sourceWorld.has(source)) {
+      if (source && name !== anchored && sourceWorld.has(source)) {
         delta.copy(sourceWorld.get(source)).multiply(inverse.copy(sourceWorldRest.get(source)).invert());
         if (align) delta.premultiply(align).multiply(alignInverse);
         const world = delta.multiply(targetWorldRest.get(name));

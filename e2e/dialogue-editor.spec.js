@@ -33,7 +33,7 @@ test('the editor writes a dialogue the server keeps and gives back', async ({ pa
   await panel.getByRole('button', { name: /adicionar o personagem 2/i }).click();
   // The second character takes the whole side panel, and gives it back.
   const setup = page.getByTestId('second-setup');
-  await setup.getByTestId('second-chooser').getByRole('button', { name: /personagem padrão/i }).click();
+  await setup.getByTestId('second-chooser').getByRole('button', { name: /camiseta branca/i }).click();
   await expect(panel).toHaveCount(0);
   // Nothing is cut off at the panel's edge: the numbers used to be.
   expect(await setup.locator('> div').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);

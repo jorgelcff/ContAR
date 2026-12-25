@@ -10,7 +10,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { frameAsking, framePlaying } from '../../utils/stageFraming';
+import { fitAcross, frameAsking, framePlaying } from '../../utils/stageFraming';
 import { capTexturesPlugin } from '../../utils/capTextures';
 import { VRMLoaderPlugin } from '@pixiv/three-vrm';
 import { VRMAnimationLoaderPlugin, createVRMAnimationClip } from '@pixiv/three-vrm-animation';
@@ -159,6 +159,8 @@ function normalizeAvatarUrl(url) {
  */
 const COVER_WIDTH = 480;
 const COVER_ASPECT = 8 / 5;
+// From the camera to where the characters stand, before anyone turns the view.
+const STAGE_DISTANCE = 3.5;
 
 /** Opaque in the middle, gone by the rim (alphaMap reads the green channel). */
 function createFloorFade() {
@@ -665,7 +667,9 @@ export default function SceneCanvas({
       asking = stillness || motionRef.current.calm || Math.abs(askTarget - asking) < 0.002
         ? askTarget
         : THREE.MathUtils.damp(asking, askTarget, 5, delta);
-      if (!openness && !covered && !asking) {
+      // The first one's place counts even while it is empty, in the editor.
+      const pair = stageRef.current?.model ? [avatarRef.current, stageRef.current.model] : null;
+      if (!openness && !covered && !asking && !pair) {
         if (camera.view?.enabled) camera.clearViewOffset();
         return;
       }
@@ -684,11 +688,25 @@ export default function SceneCanvas({
       const top = THREE.MathUtils.lerp(playing.top, asked.top, asking) * (1 - openness);
       const height = THREE.MathUtils.lerp(THREE.MathUtils.lerp(playing.height, asked.height, asking), h, openness);
       const fit = h / height;
+      const seen = fit + back;
+      const x = (wide ? -0.2 * w * openness : (-back / 2) * w) - ((fit - 1) / 2) * w;
+      const y = (wide ? 0 : (0.2 * openness - back / 2) * h) - top * fit;
+      // Two characters: back a little more when they do not fit side by side,
+      // around the middle of what is free, so the heads stay clear of it.
+      const across = pair
+        ? fitAcross(
+          pair.map((m) => ({ x: m?.position.x ?? 0, z: m?.position.z ?? 0, scale: m?.scale.x ?? 1 })),
+          STAGE_DISTANCE * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * (w / h) * seen,
+          STAGE_DISTANCE,
+        )
+        : { back: 1, slide: 0 };
+      const extra = 1 + (across.back - 1) * (1 - openness);
+      const free = (covered + h - lastFootroom * asking) / 2 / h;
       camera.setViewOffset(
         w, h,
-        (wide ? -0.2 * w * openness : (-back / 2) * w) - ((fit - 1) / 2) * w,
-        (wide ? 0 : (0.2 * openness - back / 2) * h) - top * fit,
-        w * (fit + back), h * (fit + back),
+        x - (extra - 1) * 0.5 * w * seen + across.slide * (1 - openness) * 0.5 * w * seen,
+        y - (extra - 1) * free * h * seen,
+        w * seen * extra, h * seen * extra,
       );
     };
 
@@ -777,7 +795,7 @@ export default function SceneCanvas({
     vrmaLoaderRef.current = createVRMALoader();
 
     // The legacy /animation.glb idle used to be fetched here on every mount
-    // (0.23 MB). idle.glb from the manifest does the same job and is always
+    // (0.23 MB). the manifest's idle does the same job and is always
     // part of what the animation library loads, so it went.
 
     // Animation clips are no longer fetched here all at once — see the
@@ -2108,11 +2126,12 @@ export default function SceneCanvas({
         </div>
       )}
 
-      {/* Bone mapper toggle button — visible to all users when avatar has bones */}
+      {/* Bone mapper toggle button. Not on a phone: its panel is as wide as the
+          stage there, and it is a repair tool, not a step of making a scene. */}
       {showRigTools && !showDevTools && !showBoneMapperPanel && boneCatalogSnapshot.length > 0 && (
         <button
           onClick={() => setShowBoneMapperPanel(true)}
-          className="absolute left-3 top-3 z-20 rounded-md border border-gray-600/60 bg-gray-900/80 px-2 py-1 text-xs text-gray-400 hover:text-gray-200 hover:border-gray-500 transition-colors backdrop-blur-sm"
+          className="absolute left-3 top-3 z-20 max-md:hidden rounded-md border border-gray-600/60 bg-gray-900/80 px-2 py-1 text-xs text-gray-400 hover:text-gray-200 hover:border-gray-500 transition-colors backdrop-blur-sm"
           title="Configurar mapeamento de ossos (corrige poses incorretas)"
         >
           🦴 Ossos

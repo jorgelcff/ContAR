@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import AvatarCreatorModal from './AvatarCreatorModal';
 import TransformControls from './TransformControls';
 import AudioPanel from './AudioPanel';
+import ReadyCharacters from './ReadyCharacters';
 import DialoguePanel from './DialoguePanel';
 import SecondCharacterPanel from './SecondCharacterPanel';
 import Icon from './Icon';
@@ -44,16 +45,19 @@ const NARRATION_LANGUAGES = [
   { code: 'fr', label: 'FR' },
 ];
 
+/** How tall the drawer is while the stage is above it, not behind it. */
+const SHARED_DRAWER = '46dvh';
+
 const VRMA_RECENTS_KEY = 'contar:vrma-recents';
 
 // One solid button per tab — the next thing to do there. When every button was
 // solid urucum, none of them was the main one.
 const PRIMARY = 'flex w-full min-h-12 items-center justify-center gap-2 rounded-lg bg-cyan-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-cyan-600 disabled:opacity-50';
-const SECONDARY = 'flex min-h-10 items-center justify-center gap-2 rounded-lg border border-gray-600 px-3 text-sm font-medium text-gray-200 transition-colors hover:bg-gray-700 disabled:opacity-50';
+const SECONDARY = 'flex min-h-10 pointer-coarse:min-h-11 items-center justify-center gap-2 rounded-lg border border-gray-600 px-3 text-sm font-medium text-gray-200 transition-colors hover:bg-gray-700 disabled:opacity-50';
 const FIELD = 'w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2.5 text-sm text-white placeholder-gray-400 focus:border-cyan-500 focus:outline-none';
 const HEADING = 'text-sm font-semibold text-gray-200';
 /** A chosen chip is ink on paper (or the reverse), so it never reads as a button to press. */
-const chip = (selected) => `rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+const chip = (selected) => `rounded-lg px-3 py-1.5 text-sm font-medium transition-colors pointer-coarse:min-h-11 ${
   selected ? 'bg-gray-200 text-gray-900' : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
 }`;
 
@@ -86,6 +90,7 @@ export default function LeftPanel({
   onLoadVrma,
   mobilePanelTab,
   onMobilePanelClose,
+  onStageShared,
   textDisplayMode = 'bubble',
   onTextDisplayModeChange,
   avatarClips = [],
@@ -162,9 +167,13 @@ export default function LeftPanel({
   // or none. Of one scene, like the choice above.
   const [secondSetup, setSecondSetup] = useState({ scene: null, view: '' });
   const [secondUploading, setSecondUploading] = useState(false);
+  // The ready characters show by themselves while the scene has none. Once one
+  // is picked they stay, or trying the next one would take an extra tap.
+  const [readyOpen, setReadyOpen] = useState(null);
   const [falaScene, setFalaScene] = useState(currentSceneId);
   if (falaScene !== currentSceneId) {
     setFalaScene(currentSceneId);
+    if (falaScene !== '') setReadyOpen(null);
     if (falaScene === '' && falaChoice.scene === '') setFalaChoice((c) => ({ ...c, scene: currentSceneId }));
     if (falaScene === '' && secondSetup.scene === '') setSecondSetup((c) => ({ ...c, scene: currentSceneId }));
   }
@@ -406,6 +415,7 @@ export default function LeftPanel({
     if (speechIsUnsaved) handleAddSpeech();
     return speak(text, ...rest);
   };
+  const showReady = readyOpen ?? !avatarUrl;
   const openSecond = (view) => setSecondSetup({ scene: currentSceneId, view });
   const openCreator = (id) => { setSelectedCreator(id); setShowCreatorModal(true); };
 
@@ -469,6 +479,28 @@ export default function LeftPanel({
         {activeTab === 'avatar' && (
           <>
             <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                aria-expanded={showReady}
+                onClick={() => setReadyOpen(!showReady)}
+                className="flex min-h-11 items-center gap-1.5 text-left text-sm font-semibold text-gray-200 hover:text-white"
+              >
+                <Icon name="chevron-right" className={`h-4 w-4 transition-transform ${showReady ? 'rotate-90' : ''}`} />
+                {t('rcTitle')}
+              </button>
+              {showReady && (
+                <>
+                  <ReadyCharacters
+                    current={avatarUrl}
+                    onSelect={(url) => { setReadyOpen(true); setUrlInput(url); setAvatarUrl(url); }}
+                  />
+                  <p className="text-xs text-gray-400">{t('rcCredit')}</p>
+                </>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <p className={HEADING}>{t('rcOther')}</p>
               <button data-tour="avatar-upload" onClick={() => openCreator('avaturn')} className={PRIMARY}>
                 {avatarUrl ? t('editAvatar') : t('openAvatarCreator')}
               </button>
@@ -1083,6 +1115,11 @@ export default function LeftPanel({
   );
 
   const setupOpen = activeTab === 'fala' && falaMode === 'dialogue' && secondSetup.scene === currentSceneId && Boolean(secondSetup.view);
+  // On a phone, choosing or placing a character is done looking at it: the
+  // stage takes the room above the drawer instead of going under it, where
+  // only a head was left showing.
+  const sharesStage = Boolean(mobilePanelTab) && (activeTab === 'avatar' || setupOpen);
+  useEffect(() => { onStageShared?.(sharesStage); }, [sharesStage, onStageShared]);
   const secondPanel = setupOpen && (
     <SecondCharacterPanel
       view={secondSetup.view}
@@ -1104,17 +1141,13 @@ export default function LeftPanel({
       {/* Mobile drawer */}
       {mobilePanelTab && (
         <>
-          <div
-            className={`fixed inset-0 z-40 md:hidden ${setupOpen ? '' : 'bg-black/60'}`}
-            onClick={onMobilePanelClose}
-          />
+          {!sharesStage && <div className="fixed inset-0 z-40 bg-black/60 md:hidden" onClick={onMobilePanelClose} />}
           <div className="fixed bottom-16 left-0 right-0 z-50 md:hidden bg-gray-800 rounded-t-2xl flex flex-col overflow-hidden shadow-2xl"
-            // Lower and undimmed while placing the second character: the
-            // stage is what the author is looking at.
-            style={{ maxHeight: setupOpen ? '45vh' : '78vh' }}
+            // The shared height is the room EditorPage takes from the stage.
+            style={sharesStage ? { height: SHARED_DRAWER } : { maxHeight: '78dvh' }}
           >
             {/* drag handle */}
-            <button onClick={onMobilePanelClose} className="flex justify-center pt-3 pb-1 shrink-0">
+            <button onClick={onMobilePanelClose} aria-label={t('lpClosePanel')} className="flex min-h-8 shrink-0 items-center justify-center">
               <div className="w-10 h-1 bg-gray-600 rounded-full" />
             </button>
             {secondPanel || innerContent}

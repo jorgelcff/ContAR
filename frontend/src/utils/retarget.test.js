@@ -92,6 +92,23 @@ describe('retargetRotationTracks', () => {
     expect(targetLocals.get('mid').angleTo(sourceLocals.get('mid'))).toBeGreaterThan(0.1);
   });
 
+  it('gives the children of an anchored bone its motion, which it will not make', () => {
+    // The hips turn 40° and the thigh turns back 40°: the thigh points where it
+    // did at rest. Played on hips that stay still, it must still point there.
+    const result = retargetRotationTracks({
+      tracks: [
+        track('root', [0], [euler(0, 0, 40)]),
+        track('mid', [0], [euler(0, 0, -40)]),
+      ],
+      sourceOf: identityMap,
+      sourceRest: chain(euler(0, 0, 0), euler(0, 0, 0), euler(0, 0, 0)),
+      targetRest: chain(euler(0, 0, 0), euler(0, 90, 0), euler(0, 0, 0)),
+      anchored: 'root',
+    });
+    const mid = new THREE.Quaternion().fromArray(result.find((t) => t.name === 'mid').values, 0);
+    expect(mid.angleTo(euler(0, 90, 0))).toBeLessThan(TOLERANCE);
+  });
+
   it('keeps unanimated children at their own rest pose', () => {
     // A bone the source never animates must stay at the target's rest rotation,
     // just riding along with its animated parent.

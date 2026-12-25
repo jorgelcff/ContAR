@@ -32,6 +32,10 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 24/12/2026 | Guardar, junto de cada gravação e de cada idioma, quando cada som é dito, num texto curto (`X12B7A14`: som e centésimos de segundo) | A Azure manda esses tempos junto da voz, e eles se perdiam ao salvar. O texto curto pesa cerca de 3 caracteres por som, porque a cena inteira é baixada no celular | Projeto (`utils/mouthCues.js`) |
 | 24/12/2026 | Mover a boca som por som no player, no segundo personagem e nas duas RAs. Em gravações antigas ou sem esses tempos, os sons são estimados pelo texto e distribuídos só pelos trechos em que há voz | Antes, o segundo personagem e a RA seguiam só o volume. Estimar mantém as histórias já publicadas funcionando sem gerar o áudio de novo | Projeto (`utils/speechMouth.js`). A estimativa acerta a ordem dos sons, não o instante; falta validar se a boca mais articulada ajuda ou distrai |
 | 24/12/2026 | Novo avatar padrão (modo de experimentar sem conta, personagem 2 padrão e RA sem avatar escolhido): o narrador da página inicial (Avaturn T2, 15 visemas, olhos e dentes). O antigo continua no ar para as cenas que o usam | O antigo não tem formas de boca nem olhos. A escolha não acrescenta ninguém ao repositório, porque esse avatar já era público na página inicial | Pedido do autor do projeto. Falta conferir nos termos do Avaturn o uso como personagem padrão de outras pessoas |
+| 25/12/2026 | Oferecer seis personagens prontos na cena nova e para o personagem 2, um toque cada: o padrão e cinco da VALID | Quem tem conta abria uma cena vazia e só encontrava ferramentas de criar avatar. Os nomes são da roupa, nunca da etnia, que é rótulo da biblioteca. A escolha dos seis é decisão de projeto, a validar com especialistas | Telas do editor em 360, 390 e 1366 px |
+| 25/12/2026 | No celular, a prévia fica acima do painel ao escolher ou posicionar personagens, em vez de atrás dele | Só a cabeça ficava visível, e não dava para ver o efeito do ajuste | Telas em 360 e 390 px |
+| 25/12/2026 | Com dois personagens que não cabem lado a lado, a imagem desliza e recua só o necessário, no editor e no player | Metade do personagem 2 ficava fora em tela estreita | Cálculo com testes, e telas em 360 e 390 px |
+| 25/12/2026 | Trocar a animação de parado por uma mais calma (a do avatar padrão), e corrigir a transferência de movimento para esqueletos como o da VALID | A anterior deixava pernas e braços abertos, como em posição de luta. Vale também para histórias já publicadas | Comparação lado a lado com um VALID e o avatar padrão antigo |
 | 24/12/2026 | Não testar com crianças por agora | Faltam o CEP e a definição do controlador dos dados | Ética e LGPD |
 | 23/12/2026 | No máximo 3 opções por pergunta | Poucas escolhas por vez | Projeto; o guia Choice Board fala em 2 a 8 |
 | 23/12/2026 | Repetir a pergunta uma vez após 20 s; no modo calmo, não repetir e esperar sem limite | Dar tempo sem pressionar | Projeto; nenhuma fonte lida fixa o tempo |
@@ -102,6 +106,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | Testes com a boca nas histórias e o novo avatar padrão | 491 unitários no frontend passam. No e2e, 176 passam e só as 3 falhas antigas restam. No backend, os 433 passam, 4 deles (contagem de visitas) só com o arquivo rodado sozinho: falham quando a máquina está carregada | Branch `feat/boca-nas-historias`, 24/12/2026. O banco de teste caiu no meio da primeira passada do e2e, e a parte interrompida foi repetida |
 | Boca com voz real da Azure no site publicado (`fa00787`), com as gravações da página inicial | Som certo em 93 a 100% do tempo de fala, descontado até um quadro de atraso (40 a 80 ms). Com 12 a 14 quadros por segundo, parte dos fechamentos em P, B e M se perdia: 2 de 5 e 5 de 5 em inglês, 4 de 7 em espanhol | Chromium sem GPU, 24/12/2026: navegador em pt, en e es; AR Rápida em pt e en. Em uma medição, com dois testes juntos, o áudio não começou; repetida, funcionou. Falta celular |
 | Fechamentos dos lábios em P, B e M que aparecem com poucos quadros por segundo | Antes: 66% a 10 quadros, 75% a 12, 87% a 15 e 95% a 20. Depois, com o fechamento perdido mostrado no quadro seguinte: 100% em todos | Simulação com os 20 fechamentos das 4 gravações da página inicial, branch `fix/labios-poucos-quadros`, 24/12/2026; não medido em celular |
+| Animação de parado | De 108 KB para 46 KB | Tamanho do arquivo, 25/12/2026 |
 | Boca de cada personagem numa história com duas falas | Cada um fez só os sons da própria fala, na ordem, no navegador e na AR Rápida. A, P/B/M e O conferidos também por imagem | Chromium sem GPU, tempos de som e áudio simulados, 24/12/2026. Não medido com a voz real da Azure nem em celular; a RA de superfície usa o mesmo código e não foi testada |
 
 **Limites conhecidos**
@@ -121,7 +126,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - [ ] Conferir a sincronia da boca com a voz real em celular, e se um áudio gerado no editor guarda os tempos dos sons
 - [ ] Termos do Avaturn para usar um avatar como personagem padrão de outras pessoas
 - [ ] Num avatar do Avaturn, os dentes aparecem com a borda irregular quando a boca abre
-- [ ] No editor aberto no celular, o personagem 2 sai pela lateral da prévia: a câmera não se ajusta à tela estreita
+- [ ] Editor em celular real: painel, teclado e toque só foram vistos em celular emulado
+- [ ] Validar com especialistas os seis personagens prontos
 - [ ] Medir dois personagens em celular real com `/teste/fps`; meta de 30 quadros por segundo. Se não alcançar, `DIALOGUE_ENABLED=false` desliga o segundo
 - [ ] Biblioteca própria de avatares inclusivos: proposta, ainda não decidida
 
@@ -142,7 +148,9 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 24/12/2026 | Falas de um diálogo não passam mais antes de o áudio chegar | `16d6507`, `ce7f4a2` |
 | 24/12/2026 | Submenu do personagem 2 no editor | branch `feat/submenu-personagem-2` |
 | 24/12/2026 | Prova de conceito da boca som por som, e mandíbula sintética no lugar certo | branch `feat/boca-poc` |
-| 24/12/2026 | Boca som por som nas histórias e nas RAs, e novo avatar padrão | branch `feat/boca-nas-historias` |
+| 24/12/2026 | Boca som por som nas histórias e nas RAs, e novo avatar padrão | `fa00787` |
+| 25/12/2026 | Lábios fecham em P, B e M com poucos quadros por segundo | `bc5ecc1` |
+| 25/12/2026 | Personagens prontos, editor no celular e animação de parado mais calma | branch `feat/criacao-facil` |
 
 ## Como manter
 

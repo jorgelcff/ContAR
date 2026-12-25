@@ -104,7 +104,7 @@ for (const theme of ['light', 'dark']) {
       const setup = authedPage.getByTestId('second-setup');
       let violations = await contrastViolations(authedPage);
       expect(violations, `chooser: ${describe(violations)}`).toEqual([]);
-      await setup.getByRole('button', { name: /personagem padrão/i }).click();
+      await setup.getByRole('button', { name: /camiseta branca/i }).click();
       violations = await contrastViolations(authedPage);
       expect(violations, `second character: ${describe(violations)}`).toEqual([]);
       await setup.getByRole('button', { name: /voltar/i }).click();

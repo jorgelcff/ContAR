@@ -98,7 +98,7 @@ AGES = ('baby', 'child', 'young', 'old')
 ORIGINS = ('african', 'asian', 'caucasian')
 WORN = {
     # id: (suit it comes in, [(which of its parts, from the biggest; dye)], cut)
-    'tshirt': ('male_casualsuit04', [([1], 'top')], None),
+    'tshirt': ('male_casualsuit06', [([0], 'top')], None),
     'longsleeve': ('male_casualsuit02', [([0], 'top')], None),
     'shirt': ('male_casualsuit03', [([0], 'top')], None),
     'shortshirt': ('male_casualsuit03', [([0], 'top')], ('arm', 0.62)),
@@ -143,11 +143,15 @@ def placed(proxy, points=MID):
 
 
 # ---- the body
+# Two thirds of its picture were of the trunk, which is always left blank: the
+# face gets that room, half as large again, and hands and feet lose a third.
+CUT, NOW = .62, 390 / 1024
+wider = lambda x: np.where(x < CUT, x * NOW / CUT, NOW + (x - CUT) * (1 - NOW) / (1 - CUT))
 core = Pack()
 A, I = glb(H + 'body.glb.gz')
 mh = A['_MH'].ravel().astype(int); uv = A['TEXCOORD_0'].astype(float)
 I_BODY = I.reshape(-1, 3)
-core.add('body.of', NEW[mh]); core.add('body.uv', uv, 1 / 32000); core.add('body.index', I)
+core.add('body.of', NEW[mh]); core.add('body.uv', np.column_stack([wider(uv[:, 0]), uv[:, 1]]), 1 / 32000); core.add('body.index', I)
 
 
 def held(p, name, joints, weights):
@@ -256,7 +260,7 @@ sight = np.asarray(Image.open(H + 'eyes/brownlight.webp').convert('RGBA'))[..., 
 at = (loaded['high-poly'][0]['TEXCOORD_0'].astype(float) * 511).astype(int)
 scales = {k: put(core, k, v, sight[at[:, 1], at[:, 0]] > 128 if k == 'eyes' else None) for k, v in FACE.items()}
 for k in BROWS: scales[k] = put(core, k, k)
-core.more = dict(bones=bones, scales=scales, shapes=SHAPES, drop=drop.round(5).tolist(), brows=BROWS, count=len(KEPT))
+core.more = dict(mid=mid.round(5).tolist(), rise=rise.tolist(), bones=bones, scales=scales, shapes=SHAPES, drop=drop.round(5).tolist(), brows=BROWS, count=len(KEPT))
 core.save('body')
 
 
@@ -267,7 +271,7 @@ def webp(im, name, quality=82):
 for name, f in dict(lashes='textures/eyelashes-eyelashes01.webp', teeth='textures/teeth-teeth_base.webp', tongue='textures/tongue-tongue01.webp', **{b: f'textures/eyebrows-{b}.webp' for b in BROWS}).items():
     im = Image.open(H + f); im.thumbnail((512, 512) if 'brow' in name else (256, 256))
     if im.mode == 'RGBA' and name != 'teeth':  # hairs are coloured later: only their shape is kept
-        im = Image.merge('RGBA', [Image.new('L', im.size, 235)] * 3 + [im.split()[3]])
+        im = Image.merge('RGBA', [Image.new('L', im.size, 235)] * 3 + [im.split()[3].point(lambda v: round(255 * (v / 255) ** (.65 if 'brow' in name else 1)))])
     webp(im, name)
 eye = np.asarray(Image.open(H + 'eyes/brownlight.webp').convert('RGB')).astype(np.float32)
 iris = nd.gaussian_filter(((eye.max(2) - eye.min(2)) > 45).astype('f4'), 2)[..., None]
@@ -288,6 +292,19 @@ def along(points, limb):
         out[mine] = np.where(t2 > 0, 1 + t2, np.minimum(t1, 1))[mine]
     if limb == 'arm': out[np.abs(points[:, 0]) < abs(joint['LeftArm'][0]) * .95] = -1
     return out
+
+
+def folds(proxy, size, used):
+    """Creases as light from above and a little to one side, out of the relief that comes with
+    the garment: drawn in, they cost no second picture and stay under a print."""
+    rng = np.random.default_rng(7); thread = nd.gaussian_filter(rng.standard_normal((size, size)), .8); thread = thread / thread.std() * .022
+    path = H + PROXY[proxy]['texture'].replace('.webp', '_n.webp')
+    if os.path.exists(path):
+        n = np.asarray(Image.open(path).convert('RGB').resize((size, size))).astype('f4') / 127.5 - 1
+        side, up = [nd.gaussian_filter(np.where(used, n[..., c], 0), 1) for c in (0, 1)]
+    else:  # The long-sleeved one comes without: broad soft ones, across the cloth.
+        up = nd.gaussian_filter(rng.standard_normal((size, size)), (7, 34)); up = up / up.std() * .07; side = np.zeros_like(up)
+    return np.clip(1 + .95 * up + .5 * side, .45, 1.3) + thread
 
 
 for wid, (proxy, pieces, cut) in WORN.items():
@@ -319,15 +336,17 @@ for wid, (proxy, pieces, cut) in WORN.items():
         if not tiled:
             w = nd.gaussian_filter(used.astype('f4'), 14) + 1e-4; wide = nd.gaussian_filter(lum * used, 14) / w
             # Stripes, a maker's mark and orange piping were printed on these: only the broad shade stays.
-            blur = dict(male_casualsuit03=7, male_casualsuit04=40, male_casualsuit02=40).get(proxy, 0) if dye == 'top' else 0
+            blur = dict(male_casualsuit03=7, male_casualsuit06=40, male_casualsuit02=40).get(proxy, 0) if dye == 'top' else 0
             if blur: lum = nd.gaussian_filter(lum * used, blur) / (nd.gaussian_filter(used.astype('f4'), blur) + 1e-4)
             fill = nd.distance_transform_edt(~used, return_distances=False, return_indices=True); lum = lum[tuple(fill)]
             mean = lum[used].mean()
-            lum = np.clip(208 * (np.maximum(lum, 1) / mean) ** (.6 if dye != 'shoes' else 1), 60, 255)
+            lum = 230 * (np.maximum(lum, 1) / mean) ** (.6 if dye != 'shoes' else 1)
+            if dye != 'shoes': lum *= folds(proxy, size, used)
+            lum = np.clip(lum, 40, 255)
         else: lum = np.clip(lum / lum.mean() * 225, 0, 255)
         if dye == 'shoes': im = Image.fromarray(np.asarray(source)[y0:y1, x0:x1])
         else: im = Image.fromarray(lum[y0:y1, x0:x1].astype('u1')).convert('RGB')
-        webp(im.resize((512, 512) if not tiled else (256, 256), Image.LANCZOS), f'{wid}-{n_piece}', 78)
+        webp(im.resize((512, 512) if not tiled else (256, 256), Image.LANCZOS), f'{wid}-{n_piece}', 82)
         info.append(dict(dye=dye, scale=scale, tiled=tiled))
     # Skin that this garment covers: of a whole suit, what is nearest to the parts taken.
     h = np.nonzero(hidden)[0]; own = cKDTree(P[mine]).query(MID[h])[0]; other = cKDTree(P[~mine]).query(MID[h])[0] if (~mine).any() else np.full(len(h), 9.)
@@ -350,6 +369,10 @@ y, x = np.mgrid[:size, :size] / size
 hair = (nd.gaussian_filter(src.mean(2), 6) < 44) & (x > .635) & (x < .9) & (y > .15) & (y < .86)
 hair = nd.binary_closing(nd.binary_opening(hair, iterations=6), iterations=14); lab, n = nd.label(hair); s = nd.sum(hair, lab, range(1, n + 1))
 hair = nd.binary_fill_holes(np.isin(lab, [i + 1 for i in range(n) if s[i] > 40000]))
+# The lips, from the picture where they are plainest: every head has them at the same spot.
+a = np.asarray(Image.open(H + 'skins/young_asian_female_2k.webp').convert('RGB')).astype(np.float32); rose = nd.gaussian_filter(np.log(np.maximum(a[..., 0], 4) / np.maximum(a[..., 1], 4)), 3)
+lips_ = (rose > np.median(rose[int(.45 * size):int(.58 * size), int(.78 * size):int(.8 * size)]) + .13) & (x > .84) & (y > .46) & (y < .57)
+lab, n = nd.label(nd.binary_closing(lips_, iterations=6)); s = nd.sum(lips_, lab, range(1, n + 1)); lips_ = nd.gaussian_filter((lab == 1 + int(np.argmax(s))).astype('f4'), 3.5); print('lips', n, int(s.max()))
 for sid, f in SKINS.items():
     im = Image.open(H + f'skins/{f}.webp').convert('RGB'); a = np.asarray(im).astype(np.float32)
     head = (x > .63) & (y > .17) & (y < .86); drawn = nd.gaussian_filter((head | (y > .78)).astype('f4'), 8)[..., None]
@@ -362,32 +385,70 @@ for sid, f in SKINS.items():
     grain = a - np.asarray(im.filter(ImageFilter.GaussianBlur(6))).astype(np.float32)
     b = b * (1 - grown) + (cheek + grain * .15) * grown
     # One tone for all, so that the one chosen is all there is to put on it.
-    # Mostly by light and shade: channel by channel, a dark skin turned blue and yellow.
-    b = b * .6 + np.asarray(Image.fromarray(np.clip(b, 0, 255).astype('u1')).filter(ImageFilter.GaussianBlur(5))).astype(np.float32) * .4
-    part = np.maximum(b, 1) / cheek; shade = (np.maximum(b, 1) @ [.3, .59, .11] / (cheek @ [.3, .59, .11]))[..., None]
-    b = np.clip(np.clip(.7 * shade + .3 * np.clip(part, .4 * shade, 1.7 * shade), .15, 1.4) ** .9 * [176, 140, 118], 0, 255)
-    webp(Image.fromarray(b.astype('u1')).resize((1024, 1024), Image.LANCZOS), 'skin-' + sid, 80)
+    # Light and shade as strong in every one: dark skins came out blotched and fair
+    # ones flat. Colour only as more or less red: channel by channel, a dark skin
+    # turned blue and yellow.
+    b = np.maximum(b, 4); shade = np.log((b @ [.3, .59, .11]) / (cheek @ [.3, .59, .11])).clip(-1.6, .5)
+    # Hands and feet keep their nails and creases, not their own tone: it ended in a ring at the shin.
+    limb_ = (y > .78) & ~head & (b.sum(2) > 60); wide_ = nd.gaussian_filter(limb_.astype('f4'), 30) + 1e-3
+    shade = np.where(head, shade, np.where(limb_, shade - nd.gaussian_filter(shade * limb_, 30) / wide_, 0) * nd.gaussian_filter((y > .79).astype('f4'), 8))
+    in_face = (x > .7) & (x < .97) & (y > .42) & (y < .61) & (lips_ < .1)
+    if 'african' in sid: shade = nd.gaussian_filter(shade, 2)  # saved small: its squares showed once lightened
+    shade *= np.clip(.15 / shade[in_face].std(), .6, 1.5); shade = np.where(shade > 0, np.tanh(shade * 3) / 3, shade)
+    red = nd.gaussian_filter(np.log(b[..., 0] / b[..., 1]) - np.log(cheek[0] / cheek[1]), 4).clip(-.12, .16) * (0 if 'african' in sid else .8)
+    red = np.where(head, red, 0)
+    red = red * (1 - lips_) + lips_ * (.17 if 'curved' in sid and 'african' not in sid else .11)
+    shade = shade * (1 - lips_) + np.clip(nd.gaussian_filter(shade, 2), -.5, -.1) * lips_
+    b = np.array([176, 140, 118]) * np.exp(shade[..., None] + red[..., None] * [.12, -1, -.85] - lips_[..., None] * .07)
+    im = Image.fromarray(np.clip(b, 0, 255).astype('u1')); both_ = Image.new('RGB', (1024, 1024))
+    cut_ = CUT * size; both_.paste(im.resize((390, 1024), Image.LANCZOS, (0, 0, cut_, size)), (0, 0)); both_.paste(im.resize((634, 1024), Image.LANCZOS, (cut_, 0, size, size)), (390, 0))
+    webp(both_, 'skin-' + sid, 86)
 # ---- hair taken off the VALID characters
+def spread(uv, places, faces, size=1024):
+    """Where in space each spot of a picture is, and which spots are in it at all; the rest take the nearest."""
+    out = np.zeros((size, size, 3), 'f4'); known = np.zeros((size, size), bool)
+    for f in faces:
+        a, b, c = uv[f] * size - .5; det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+        if abs(det) < 1e-9: continue
+        (x0, y0), (x1, y1) = np.maximum(np.floor(uv[f].min(0) * size - 1), 0).astype(int), np.minimum(np.ceil(uv[f].max(0) * size + 1), size - 1).astype(int)
+        yy, xx = np.mgrid[y0:y1 + 1, x0:x1 + 1]
+        s = ((xx - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (yy - a[1])) / det; t = ((b[0] - a[0]) * (yy - a[1]) - (xx - a[0]) * (b[1] - a[1])) / det
+        on = (s >= -.02) & (t >= -.02) & (s + t <= 1.02)
+        out[yy[on], xx[on]] = places[f[0]] * (1 - s - t)[on][:, None] + places[f[1]] * s[on][:, None] + places[f[2]] * t[on][:, None]; known[yy[on], xx[on]] = True
+    near = nd.distance_transform_edt(~known, return_distances=False, return_indices=True)
+    return out[tuple(near)], known
+
+
 for f in sorted(x for x in os.listdir(sys.argv[5]) if x.endswith('.json')):
     hid = f[:-5]; hair_ = json.load(open(f'{sys.argv[5]}/{f}')); u = np.array(hair_['uv']).reshape(-1, 2)
     im = np.asarray(Image.open(f'{sys.argv[5]}/{hid}.png').convert('RGBA')).astype(np.float32); alpha = im[..., 3]; lum = im[..., :3] @ [.3, .59, .11]
     lo, hi = np.clip(u.min(0) - .004, 0, 1), np.clip(u.max(0) + .004, 0, 1)
     p = Pack(); p.add('place', np.array(hair_['places']).reshape(-1, 3), .00002); p.add('lift', np.array(hair_['lift']), .00002); p.add('uv', (u - lo) / (hi - lo), 1 / 30000); p.add('index', hair_['index'])
-    p.more = dict(painted=hair_['painted']); p.save('hair-' + hid)
+    p.more = dict(painted=hair_['painted'])
     solid = drawn = alpha > 100
     if hair_['painted']:
-        # Its edge came out in steps, with slivers before the ear that were patches on another cheek: rounded off,
-        # but not along the seams of the picture, where hair goes on past the edge.
-        cover = Image.new('1', solid.shape[::-1]); draw = ImageDraw.Draw(cover)
-        for t in np.array(hair_['index']).reshape(-1, 3): draw.polygon([tuple(q) for q in u[t] * 1024], fill=1)
-        near = nd.distance_transform_edt(~np.asarray(cover), return_distances=False, return_indices=True)
-        wide = np.pad(solid[tuple(near)], 40, mode='edge'); R = 13
-        grow = lambda m: nd.distance_transform_edt(~m) <= R
-        solid = (~grow(~grow(grow(~grow(~wide)))))[40:-40, 40:-40]
+        # Cut where its paint ended, it stopped in steps at the temple: that head has
+        # large triangles there and its picture is stretched. So where it ends is
+        # measured all around the head, smoothed, and cut along that line in space.
+        where, inside_ = spread(u, np.array(hair_['places']).reshape(-1, 3), np.array(hair_['index']).reshape(-1, 3))
+        turn = np.degrees(np.abs(np.arctan2(where[..., 0], where[..., 2] + .075)))
+        steps = np.arange(0, 181, 5); ends = np.full(len(steps), np.nan)
+        for k, a0 in enumerate(steps):
+            y_ = where[..., 1][solid & inside_ & (np.abs(turn - a0) < 3.5)]
+            if len(y_) > 30: ends[k] = np.percentile(y_, 1.5)
+        ok = ~np.isnan(ends); ends = np.interp(steps, steps[ok], ends[ok])
+        ends = nd.gaussian_filter1d(nd.median_filter(ends, 3, mode='nearest'), 1.3, mode='nearest')
+        ends = np.where(steps < 112, np.maximum(ends, -.02), ends)  # beside the ear it hung on the cheek in rags
+        over = where[..., 1] - np.interp(turn, steps, ends)
+        # Single hairs, not a drawn border.
+        rng = np.random.default_rng(3); fuzz = nd.gaussian_filter(rng.standard_normal(over.shape), 1.3); fuzz /= fuzz.std()
+        edge = np.clip(.5 + (over + fuzz * .0006) / .004, 0, 1)
+        p.more['line'] = ends.round(4).tolist(); print(hid, ends[::2].round(3).tolist())
     if hair_['painted']: lum = lum[tuple(nd.distance_transform_edt(~drawn, return_distances=False, return_indices=True))]
     # Painted nearly black with bright streaks: at full strength, fair hair came out striped.
     lum = np.clip(190 * (np.maximum(lum, 4) / lum[drawn].mean()) ** .6, 30, 255)
-    a = nd.gaussian_filter(solid.astype('f4'), 5) * 255 if hair_['painted'] else alpha
+    a = edge * 255 if hair_['painted'] else alpha
+    p.save('hair-' + hid)
     x0, y0, x1, y1 = [int(round(z * 1024)) for z in (*lo, *hi)]
     webp(Image.fromarray(np.dstack([lum] * 3 + [a]).astype('u1')[y0:y1, x0:x1]).resize((512, 512), Image.LANCZOS), 'hair-' + hid, 80)
 print('total', sum(os.path.getsize(OUT + f) for f in os.listdir(OUT)) // 1024, 'KB')

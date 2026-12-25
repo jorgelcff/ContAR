@@ -1052,6 +1052,9 @@ export async function lookToFile(look, tools, name) {
     // Built again, not taken from the screen: there it is mid-pose, mouth open.
     buildLook(look, tools),
   ]);
+  // Lists this file works by, such as where each spot of the face is on another
+  // head: written out as text, they were two thirds of the file.
+  gltf.scene.traverse((node) => { if (node.isMesh) { node.userData = {}; node.geometry.userData = {}; } });
   const data = await new GLTFExporter().parseAsync(gltf.scene, { binary: true, onlyVisible: false });
   return new File([data], `${name}.glb`, { type: 'model/gltf-binary' });
 }

@@ -3,14 +3,13 @@ import { BODY_ACCESSORIES, HAIR_STYLES, hexToRgb, isEar } from './avatarMaker';
 import { giveAid, growHair, headCloud, replaceLimb, turnEye, wearAccessory, wearGarments, wearOnBody, wearOnHead } from './avatarBuild';
 import { cloudOf } from './garments';
 import { headSurface } from './hairShapes';
-import { SIZE, skinPainter } from './humanPaint';
+import { HAIR, SIZE, skinPainter } from './humanPaint';
 import { readPack } from './humanPack';
 import { dyeOf, measuresOf, mixOf, movePiece, placePiece, shapeOf, skinsOf, wardrobe } from './human';
 import { clothSpots, layPrint } from './prints';
 
 /** Puts together the measured body (utils/human.js), in 3D. */
 
-const HAIR = '#2a1d16';
 const FROM = `${import.meta.env?.BASE_URL || '/'}characters/human/`;
 const files = new Map();
 /** Each file once: moving a slider builds the body again, from what is already here. */
@@ -245,6 +244,8 @@ export async function buildHuman(look, { loadImage }) {
   const browMaterial = cloth(browSkin, hairs);
   for (const [name, id, material] of [['lashes', 'lashes', cloth(lashSkin, { ...hairs, color: '#1b1412' })], ['brows', brow, browMaterial], ['teeth', 'teeth', cloth(teethSkin, { roughness: 0.35 })], ['tongue', 'tongue', cloth(tongueSkin, { roughness: 0.5, color: '#a8605c' })]]) {
     const spots = placePiece(body, id, scales[id], points);
+    // Lips at rest do not quite meet: a white line of teeth showed between them.
+    if (name === 'teeth') for (let i = 0; i < spots.length; i += 3) { spots[i + 1] += 0.0012 * small; spots[i + 2] -= 0.0035 * small; }
     if (name === 'tongue') for (let i = 0; i < spots.length; i += 3) { spots[i + 1] -= 0.004 * small; spots[i + 2] -= 0.007 * small; }
     const list3 = names.map((n) => {
       const { moves, side } = shapes[n];
@@ -281,7 +282,7 @@ export async function buildHuman(look, { loadImage }) {
   const dyeHead = wearOnHead(scene, look.headwear);
   if (partings) partings.spot = new THREE.Vector3();
   const dataOf = (image) => image && canvasOf(image).ctx.getImageData(0, 0, SIZE, SIZE).data;
-  const paintSkin = skinPainter(body, { young: dataOf(youngSkin), old: dataOf(oldSkin), share: skins.share }, { shaded: ['afro', 'coils', 'puffs'].includes(style?.made), partings, points: stands });
+  const paintSkin = skinPainter(body, { young: dataOf(youngSkin), old: dataOf(oldSkin), share: skins.share }, { shaded: ['afro', 'coils', 'puffs'].includes(style?.made), partings, points: stands, line: combed?.[0].more.line });
 
   const printed = printer(dyed, list);
   const paint = (colors) => {
@@ -320,9 +321,7 @@ function layHair(model, hair, image) {
   const place = hair.get('place');
   const lift = hair.get('lift');
   const out = new Float32Array(place.length);
-  // Between two points of this coarse hair the skin bulges out, and at the
-  // temples it came through in steps.
-  const clear = hair.more.painted ? 0.0036 : 0.0013;
+  const clear = hair.more.painted ? 0.0018 : 0.0013;
   const [p, d, near] = [0, 0, 0].map(() => new THREE.Vector3());
   // How much wider or longer than the other head this one is, over its hair.
   const reach = (x, y, z) => surface.around(new THREE.Vector3(x, y, z).normalize());

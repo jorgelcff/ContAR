@@ -97,6 +97,7 @@ export function skirtOf(points, take, joints, { from, to, flare = 0.16, off = 0.
   const ROWS = 22;
   const COLUMNS = 72;
   const axis = joints.at.Hips.z;
+  const hands = joints.at.LeftUpLeg.y - 0.5 * (joints.at.LeftUpLeg.y - joints.at.LeftLeg.y);
   const cuts = [];
   for (let r = 0; r < ROWS; r += 1) {
     const y = from + ((to - from) * r) / (ROWS - 1);
@@ -111,6 +112,9 @@ export function skirtOf(points, take, joints, { from, to, flare = 0.16, off = 0.
     const t = r / (ROWS - 1);
     const y = from + (to - from) * t;
     const more = tight + (off - tight) * smooth(t * 5) + flare * (from - y) * smooth(t * 1.5);
+    // At the sides it keeps to the hips as far down as hands hang: wider there,
+    // they were inside it whenever the character stood still.
+    const beside = tight + flare * Math.max(0, hands - y) * smooth((hands - y) / 0.12);
     // Close to the body at the waist, whatever its outline there, and its own shape below.
     const free = smooth(t / 0.35);
     const outline = free < 1 && outlineOf(points, take, y, axis, COLUMNS);
@@ -120,7 +124,7 @@ export function skirtOf(points, take, joints, { from, to, flare = 0.16, off = 0.
       const deep = Math.cos(a) > 0 ? s.front : s.back;
       // Squarer than an ellipse: two legs side by side do not fit in one.
       const round = (x) => Math.sign(x) * Math.abs(x) ** 0.82;
-      const p = new THREE.Vector3(round(Math.sin(a)) * (s.side + more) * wave, y, axis + round(Math.cos(a)) * (deep + more) * wave);
+      const p = new THREE.Vector3(round(Math.sin(a)) * (s.side + Math.min(more, beside)) * wave, y, axis + round(Math.cos(a)) * (deep + more) * wave);
       if (!outline) return p;
       const [x, z] = [p.x, p.z - axis];
       const far = Math.hypot(x, z);

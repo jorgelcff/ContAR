@@ -59,7 +59,7 @@ export const HUMAN_PEOPLE = [
   { id: 'p6', labelKey: 'amPeople6', look: person('h6', 7, -0.5, { hairStyle: 'afro', skin: SKIN_TONES[6], print: 'rainbow', shirt: CLOTHES_COLORS[0], bottom: 'cropped', accessories: ['headphones'] }) },
   { id: 'p7', labelKey: 'amPeople7', look: person('h7', 15, 0.6, { hairStyle: 'fringe', hair: HAIR_COLORS[0], skin: SKIN_TONES[5], print: 'stripes', shirt: CLOTHES_COLORS[3], printColor: CLOTHES_COLORS[0], aid: 'whitecane' }) },
   { id: 'p8', labelKey: 'amPeople8', look: person('h10', 41, -0.8, { build: 0.8, hairStyle: 'fringe', hair: HAIR_COLORS[1], skin: SKIN_TONES[2], print: 'dots', shirt: CLOTHES_COLORS[3], printColor: CLOTHES_COLORS[0], bottom: 'skirt', trousers: CLOTHES_COLORS[2] }) },
-  { id: 'p9', labelKey: 'amPeople9', look: person('h8', 29, 0.8, { hairStyle: 'quiff', skin: SKIN_TONES[3], top: 'shortshirt', shirt: CLOTHES_COLORS[5], bottom: 'cropped', limb: 'leg', height: 0.6 }) },
+  { id: 'p9', labelKey: 'amPeople9', look: person('h11', 29, 0.8, { hairStyle: 'quiff', beard: 'goatee', skin: SKIN_TONES[3], top: 'shortshirt', shirt: CLOTHES_COLORS[5], bottom: 'cropped', limb: 'leg', height: 0.6 }) },
   { id: 'p10', labelKey: 'amPeople10', look: person('h12', 71, 0.8, { headwear: 'turban', headwearColor: CLOTHES_COLORS[4], skin: SKIN_TONES[7], top: 'shortshirt', shirt: CLOTHES_COLORS[0], build: 0.4, accessories: ['hearing'] }) },
 ].map((p) => ({ ...p, picture: `/characters/human/people/${p.id}.webp` }));
 

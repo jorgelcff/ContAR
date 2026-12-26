@@ -146,7 +146,7 @@ const lump = (p, k) => Math.sin(p.x * k + 1.3) * Math.sin(p.y * k * 1.13 + 0.7) 
  * of holes, so that the outline is soft and not a helmet's.
  * @returns {{solid: THREE.BufferGeometry, loose: THREE.BufferGeometry}}
  */
-export function coilyHair(patch, centre, { depth, layers, all = false }) {
+export function coilyHair(patch, centre, { depth, layers, all = false, flat = 0 }) {
   const top = Math.max(...patch.position.map((p) => p.y));
   const low = Math.min(...patch.position.map((p) => p.y));
   // Above the middle: at the hairline it then stands outward, not straight up.
@@ -157,6 +157,12 @@ export function coilyHair(patch, centre, { depth, layers, all = false }) {
     const high = all ? 1 : 0.55 + 0.45 * smooth((p.y - low) / (top - low));
     const grown = Math.sin(Math.min(1, edge[i] / Math.min(0.05, 0.012 + depth * 0.6)) * Math.PI * 0.5);
     const uneven = 1 + 0.1 * lump(p, 70) + 0.05 * lump(p, 190);
+    // Cut level: short at the sides, and up to one height on top.
+    if (flat) {
+      const up = smooth((p.y - low) / (top - low) / 0.8 - 0.5);
+      const level = top + flat - p.y;
+      return p.clone().addScaledVector(out, (0.0015 + 0.007 * grown * part * uneven) * (1 - up)).setY(p.y + up * grown * level * part * (1 + 0.03 * lump(p, 190)));
+    }
     return p.clone().addScaledVector(out, 0.0015 + depth * high * grown * part * uneven);
   });
   const build = (surface, parts) => {
@@ -304,7 +310,7 @@ export function headSurface(points, index, centre, skip = () => false, filled = 
  * the braid passes, which way is away from the head, and how thick it is there.
  * The V of the plait is drawn on the side that is seen.
  */
-function braided(paths, { width, height, sides, turn, detail, wavy }) {
+export function braided(paths, { width, height, sides, turn, detail, wavy, curl = 0 }) {
   const xyz = [];
   const uv = [];
   const index = [];
@@ -324,6 +330,8 @@ function braided(paths, { width, height, sides, turn, detail, wavy }) {
       out.copy(one.out).lerp(two.out, k % 1);
       out.addScaledVector(along, -out.dot(along)).normalize();
       side.crossVectors(along, out).normalize();
+      // A ringlet winds about the way it falls, wider once it is off the scalp.
+      if (curl) { const w = i * 1.5 + start; const c = curl * Math.min(1, i / 6); p.addScaledVector(side, Math.cos(w) * c).addScaledVector(out, (1 + Math.sin(w)) * c); }
       const size = (one.size + (two.size - one.size) * (k % 1)) * (i % 2 || detail < 2 ? 1 : 0.84)
         // A loc is never the same width twice.
         * (wavy ? 0.9 + 0.2 * seededNoise(i * 0.9, start * 0.37, 2) : 1);
@@ -462,7 +470,7 @@ export function boxParting(d) {
  * face, all to about the same height. The lowest are laid first and each lies on those
  * already there, so that none floats and none goes through another.
  */
-export function boxBraids(surface, grows, { floor = () => -Infinity, length = 0.2, radius = 0.0047, round = false } = {}) {
+export function boxBraids(surface, grows, { floor = () => -Infinity, length = 0.2, radius = 0.0047, round = false, curl = 0 } = {}) {
   const random = seeded(7);
   const roots = [];
   for (let k = 0; k * RING < 2.6; k += 1) {
@@ -514,16 +522,16 @@ export function boxBraids(surface, grows, { floor = () => -Infinity, length = 0.
     const end = surface.centre.y - length - 0.035 * smooth((lands - 2.1) / 0.8) + random() * 0.012;
     return hang(path, surface, last.y - end, { floor, size: radius, inward: 0.08 });
   });
-  return braided(paths, { width: radius, height: radius, sides: round ? 6 : 5, turn: 0.012, detail: 0.7, wavy: round });
+  return braided(paths, { width: radius, height: radius, sides: curl ? 4 : round ? 6 : 5, turn: 0.012, detail: curl ? 1.5 : 0.7, wavy: round, curl });
 }
 
 /**
- * Two puffs: the hair of each side brought up to a band and let out round.
+ * Two puffs, or one on top: the hair brought up to a band and let out round.
  * @returns {{solid: THREE.BufferGeometry, loose: THREE.BufferGeometry, bands: THREE.BufferGeometry}}
  */
-export function puffs(surface, { size = 0.047 } = {}) {
-  const balls = [-1, 1].map((s) => {
-    const d = new THREE.Vector3(s * 0.78, 0.66, -0.28).normalize();
+export function puffs(surface, { size = 0.047, one = false } = {}) {
+  const balls = (one ? [0] : [-1, 1]).map((s) => {
+    const d = new THREE.Vector3(s * 0.78, 0.66, one ? -0.12 : -0.28).normalize();
     const root = surface.spot(d);
     const ball = new THREE.IcosahedronGeometry(size, 3);
     ball.deleteAttribute('uv');
@@ -541,13 +549,24 @@ export function puffs(surface, { size = 0.047 } = {}) {
   return { solid: both('solid'), loose: both('loose'), bands: both('band') };
 }
 
+// These pictures are light and tinted with the colour of hair that is chosen
+// (hairTint): drawn dark, that choice did nothing on coils, locs and braids.
+const tone = (...rgb) => `rgb(${rgb.map((v) => Math.min(255, Math.round(50 + v * 1.9))).join()})`;
+
+/** The colour to lay over them. Black hair keeps some light, or its coils could not be seen. */
+export function hairTint(hex) {
+  const c = new THREE.Color(hex);
+  for (const k of ['r', 'g', 'b']) c[k] = (c[k] * 5) / (1 + 4 * c[k]);
+  return c;
+}
+
 /** The picture for coils: little rings, light over dark, with gaps or without. */
 export function drawCoils(size, gaps) {
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
-  if (!gaps) { ctx.fillStyle = '#17130f'; ctx.fillRect(0, 0, size, size); }
+  if (!gaps) { ctx.fillStyle = tone(21, 20, 19); ctx.fillRect(0, 0, size, size); }
   const random = seeded(11);
   ctx.lineCap = 'round';
   const count = gaps ? 950 : 1700;
@@ -558,7 +577,7 @@ export function drawCoils(size, gaps) {
     const l = 26 + Math.round((i / count) * 52 + random() * 22);
     const turn = random() * 6.3;
     const arc = 3.2 + random() * 2.6;
-    ctx.strokeStyle = `rgb(${l + 5},${l},${l - 5})`;
+    ctx.strokeStyle = tone(l, l, l);
     ctx.lineWidth = size * (gaps ? 0.0085 : 0.0052);
     // Again past each border, so that the tile has none.
     for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) {
@@ -577,13 +596,13 @@ export function drawLoc(size) {
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#1b1512';
+  ctx.fillStyle = tone(23, 22, 21);
   ctx.fillRect(0, 0, size, size);
   const random = seeded(13);
   for (let i = 0; i < 620; i += 1) {
     const [x, y, l] = [random() * size, random() * size, 26 + random() * 50];
     const [dx, dy] = [size * (0.08 + random() * 0.14), size * (0.03 + random() * 0.1)];
-    ctx.strokeStyle = `rgb(${l + 6},${l},${l - 6})`;
+    ctx.strokeStyle = tone(l, l, l);
     ctx.lineWidth = size * (0.004 + random() * 0.008);
     for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) {
       ctx.beginPath();
@@ -606,7 +625,7 @@ export function drawBraid(size) {
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#0e0b09';
+  ctx.fillStyle = tone(12, 11, 11);
   ctx.fillRect(0, 0, size, size);
   const random = seeded(5);
   for (let row = -1; row <= 2; row += 1) {
@@ -614,7 +633,7 @@ export function drawBraid(size) {
       for (let k = 0; k < 26; k += 1) {
         const at = k / 26;
         const l = 24 + 46 * Math.sin(at * Math.PI) + random() * 14;
-        ctx.strokeStyle = `rgb(${l + 5},${l},${l - 5})`;
+        ctx.strokeStyle = tone(l, l, l);
         ctx.lineWidth = size * 0.018;
         const y = (row + side * 0.5 + at * 0.44) * size;
         ctx.beginPath();

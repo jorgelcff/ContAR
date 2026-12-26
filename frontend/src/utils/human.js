@@ -71,9 +71,10 @@ export const HUMAN_PARTS = {
 };
 
 const CALM = 0.22;
+export const canBePregnant = (years) => years >= 18;
 
 /** Two faces and how far from one to the other, with the adjustments, as measures. */
-export function measuresOf({ who, face: other, faceMix = 0, tune = {}, shoulders = 0, years = 32 }) {
+export function measuresOf({ who, face: other, faceMix = 0, tune = {}, shoulders = 0, belly = 0, years = 32 }) {
   const [a, b] = [humanFace(who), other ? humanFace(other) : null];
   const mix = b ? faceMix : 0;
   const out = {};
@@ -86,6 +87,8 @@ export function measuresOf({ who, face: other, faceMix = 0, tune = {}, shoulders
   // rest nobody here should look cross.
   out.browsTilt = (out.browsTilt || 0) + CALM;
   if (shoulders) { out.shoulders = shoulders * 0.8; out.chest = shoulders * 0.3; }
+  // Whatever the outline: who can be pregnant is not told by it. Adults only.
+  if (belly && canBePregnant(years)) out.belly = belly * 0.78;
   // A jaw, a brow or a hump that an adult grew: less of it on a child.
   const grown = smooth((years - 8) / 10);
   for (const name of ['noseHump', 'square', 'jaw', 'chinOut', 'noseLong', 'noseOut', 'long', 'cheekbones']) if (out[name] > 0) out[name] *= 0.35 + 0.65 * grown;
@@ -190,16 +193,18 @@ export const HUMAN_BOTTOMS = drawn([
   { id: 'skirt', labelKey: 'amBottomSkirt', made: true },
   { id: 'longskirt', labelKey: 'amBottomLongSkirt', made: true },
 ]);
+/** A coat over a tunic had the tunic come through it: its sleeves are wider than the coat's. */
+export const takesCoat = (top) => top !== 'tunic';
 export const isWhole = (top) => Boolean(HUMAN_TOPS.find((t) => t.id === top)?.whole);
 
 /** The files of clothes to put on, and the skirt to make. */
-export function wardrobe({ top, bottom, limb }) {
+export function wardrobe({ top, bottom, limb, limbFree }) {
   // MakeHuman's dress tore at the bust and the hem on wide bodies: this one is a
   // T-shirt and ContAR's own skirt, in one colour.
   const dress = top === 'dress';
   const skirt = dress ? 'skirt' : !isWhole(top) && ['skirt', 'longskirt'].includes(bottom) ? bottom : '';
   // Long trousers would leave nothing of an artificial leg to see.
-  const legs = isWhole(top) || skirt ? '' : limb === 'leg' ? 'cropped' : bottom;
+  const legs = isWhole(top) || skirt ? '' : limb === 'leg' && !limbFree ? 'cropped' : bottom;
   return { files: [dress ? 'tshirt' : top, legs, 'sneakers'].filter(Boolean), skirt };
 }
 export const DYES = { trousers: '#4f6f96', inner: '#e8e6e1' };

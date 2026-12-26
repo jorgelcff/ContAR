@@ -98,6 +98,11 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 25/12/2026 | **Decidido:** fica só o corpo do MakeHuman no criador; o da VALID sai dele. Os personagens prontos do editor e os já salvos não mudam | Escolha do autor. Idade em anos, proporção de criança e mais variação de corpo; um corpo só para manter. O criador deixa de baixar arquivos de outro site | Comparação em imagem das mesmas dez pessoas |
 | 25/12/2026 | A pele tem o contraste igualado entre os tons, e a mesma cor de lábios em todos | Nas texturas de origem as peles escuras saíam manchadas e as claras, chapadas: o tom escolhido mudava a qualidade do rosto | Comparação em imagem |
 | 25/12/2026 | Em repouso, a ponta de dentro da sobrancelha fica um pouco mais alta que nos dados de origem | Vários rostos pareciam bravos parados, o que atrapalha num material sobre emoções. É ajuste a olho, **não validado** | Decisão de projeto |
+| 26/12/2026 | Prótese e ausência de membro têm lado escolhido (esquerdo, direito ou os dois), com ou sem prótese | Só existiam na perna direita e no braço esquerdo, limite do programa e não escolha; apontado pelo autor ao usar | Diretriz 1.2 de Zhang et al. |
+| 26/12/2026 | Sem a perna e sem prótese, o personagem vem com muletas (ou cadeira, se são as duas); as muletas podem ser tiradas | Parado ou andando sem apoio, o corpo ficava no ar. É uma suposição do projeto, **a conferir com quem vive isso** | Decisão de projeto |
+| 26/12/2026 | Gravidez como medida do corpo, para qualquer silhueta, só a partir de 18 anos | Representar mais pessoas sem ligar gravidez a um tipo de corpo; nunca numa criança ou adolescente | Decisão de projeto |
+| 26/12/2026 | Tudo o que se põe e tira fica numa aba só, Acessórios, e uma lista mostra o que o personagem está usando, com um botão para tirar cada coisa | Os itens ficavam em quatro abas, e o autor não achava como tirar | Uso pelo autor; falta observar outras pessoas |
+| 26/12/2026 | A cor de cabelo escolhida vale também para crespo, tranças e dreads | Não fazia nada neles: uma pessoa idosa de cabelo crespo não podia ter cabelo grisalho | Defeito encontrado na conferência |
 
 ### O criador diante das 17 diretrizes de Zhang et al.
 
@@ -106,22 +111,22 @@ Conferência feita pelos próprios autores do sistema, em 25/12/2026, a partir d
 | Diretriz | Situação | O que há e o que falta |
 |---|---|---|
 | 1.1 Corpo inteiro | Atende | |
-| 1.2 Partes do corpo flexíveis | Em parte | Altura, peso, ombros, rosto, um olho assimétrico, prótese de perna ou de braço. Falta ausência de membro sem prótese e orelhas ou membros assimétricos |
+| 1.2 Partes do corpo flexíveis | Em parte | Altura, peso, ombros, rosto, um olho assimétrico, gravidez, perna ou braço ausente, com ou sem prótese, à esquerda, à direita ou dos dois lados. Faltam orelhas assimétricas, mãos diferentes e outras alturas de amputação |
 | 1.3 Avatares humanos por padrão | Atende | |
 | 1.4 Avatares não humanos | Não atende | Escolha de projeto: o narrador precisa de rosto e boca humanos |
 | 2.1 Comportamentos da deficiência, sob controle da pessoa | Não atende | Risco de caricatura; não fazer sem ouvir quem vive isso |
 | 2.2 Expressões do rosto | Em parte | Oito expressões acompanham as poses, em qualquer personagem com formas de rosto. Ainda não se escolhe a expressão separada da pose |
 | 2.3 Mesma capacidade para todos | Atende | Todos falam e fazem as mesmas poses |
-| 3.1 Variedade de tecnologia assistiva | Atende | Mobilidade, prótese, visão, audição e saúde, duas ou mais em cada. Não há cão-guia, andador, muleta nem cadeira motorizada |
-| 3.2 Personalizar a tecnologia | Em parte | Só a cor da cadeira e da bengala de apoio |
+| 3.1 Variedade de tecnologia assistiva | Atende | Mobilidade, prótese, visão, audição e saúde, duas ou mais em cada; muletas e andador desde 26/12/2026. Não há cão-guia nem cadeira motorizada |
+| 3.2 Personalizar a tecnologia | Em parte | Cor da cadeira, do andador, das muletas e da bengala de apoio. Aparelho auditivo, implante, óculos e próteses têm cor fixa |
 | 3.3 Desenho autêntico | Em parte | Feito por referência; ninguém que usa conferiu |
-| 3.4 Interação com a tecnologia | Em parte | A mão segura a bengala, a branca varre o chão. A cadeira não anda e as rodas não giram |
+| 3.4 Interação com a tecnologia | Em parte | A mão segura a bengala, a branca varre o chão; muletas e andador são segurados com as duas mãos, e soltos quando a pose levanta a mão. A cadeira não anda e as rodas não giram |
 | 3.5 Tamanho em relação ao corpo | Em parte | Segue o corpo sozinho, sem ajuste |
 | 4.1 Símbolos | Atende | Cordão e estampa de girassol, infinito colorido. Faltam outros, como a bandeira do orgulho da deficiência |
 | 4.2 Espaço em volta do avatar | Não atende | |
 | 5.1 Dentro das categorias comuns | Atende | Sem uma seção de deficiência |
 | 5.2 Controles contínuos | Atende | |
-| 5.3 Ligar e desligar com facilidade | Em parte | Desfazer e refazer, só no criador |
+| 5.3 Ligar e desligar com facilidade | Em parte | Lista do que o personagem usa, com um botão para tirar cada item, e desfazer e refazer. Só no criador; não na história pronta |
 
 Antes dos recursos e símbolos novos: 5 atendidas, 7 em parte e 5 não. Depois deles: 7, 6 e 4. Com as expressões nas poses (25/12/2026): 7, 7 e 3.
 
@@ -248,6 +253,11 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - Cabelo curto: os degraus na têmpora vinham da malha de origem, que ali tem triângulos grandes. A linha do cabelo passou a ser medida ao redor da cabeça, suavizada e cortada no espaço, com a raiz pintada na pele. Visto em sete cortes, de frente e de lado.
 - Defeito achado no caminho: com a boca aberta, um dente de trás aparecia sozinho no canto dos lábios. Os do fundo agora escurecem, e a arcada só recua com a boca fechada.
 - Não testado neste acabamento: celular real, RA, voz real, leitor de tela, e a opinião de especialistas ou de pessoas dos grupos representados.
+- 26/12/2026, cabelos, acessórios e corpo, branch `feat/cabelos-acessorios-inclusao`, computador sem GPU com Chromium, julgado em imagem parada. **Defeitos que estavam no ar:** o fone ficava atrás da orelha e afastado da cabeça; óculos, aparelho auditivo e implante ficavam soltos, mais em criança, porque a caixa da orelha incluía parte da bochecha; crespo curto, black power e coques tinham um buraco atrás da cabeça, porque a máscara dos olhos atravessava o crânio. Corrigidos, em adulto e criança.
+- Mesmo teste: as doze pessoas salvas, comprimidas e reabertas ficaram entre 0,68 e 1,23 MB, com 39 a 84 mil triângulos, e levaram 0,7 a 2,0 s. Os 28 cabelos foram vistos de frente e de trás, em doze rostos.
+- Mesmo teste: muletas, andador e bengala vistos parado e em cinco poses. Muletas e andador são soltos quando a pose levanta a mão, e a muleta solta fica pendurada pelo apoio do antebraço.
+- Falta neste corpo: os dentes de cima quase não aparecem quando ele fala; o jaleco e o casaco não são oferecidos com a túnica, que os atravessava.
+- Não testado: celular real, RA, voz real, leitor de tela, e a opinião de quem usa muleta, andador, prótese ou aparelho, ou vive com amputação.
 
 ## Em aberto
 
@@ -310,7 +320,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 25/12/2026 | Primeiro teste do MakeHuman ao lado do criador atual, só registro | `eb2c208`, na branch |
 | 25/12/2026 | Criador sobre o MakeHuman, ao lado do atual, na página de teste | `9444053` |
 | 25/12/2026 | Poses refeitas, com movimento e expressão no rosto; estampas e cabelo curto do corpo novo | `3bb5167` |
-| 25/12/2026 | Corpo do MakeHuman acabado (cabelo, pele, roupa, arquivo menor) e único no criador | branch `feat/criador-um-corpo` |
+| 25/12/2026 | Corpo do MakeHuman acabado (cabelo, pele, roupa, arquivo menor) e único no criador | `90f7bae` |
+| 26/12/2026 | Cabelos em mechas e nove novos, acessórios medidos na orelha, lado da prótese, amputação, gravidez, muletas, andador e lista do que se usa | branch `feat/cabelos-acessorios-inclusao` |
 
 ## Como manter
 

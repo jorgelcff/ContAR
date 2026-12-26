@@ -4,8 +4,8 @@ import { skirtOf } from './garments';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const joints = {
-  index: { Hips: 0, Spine: 1, LeftUpLeg: 2, RightUpLeg: 3, LeftLeg: 4, RightLeg: 5 },
-  at: { Hips: V(0, 0.99, 0), Spine: V(0, 1.03, 0), LeftUpLeg: V(0.08, 0.93, 0), RightUpLeg: V(-0.08, 0.93, 0), LeftLeg: V(0.09, 0.51, 0), RightLeg: V(-0.09, 0.51, 0), LeftFoot: V(0.08, 0.1, 0), RightFoot: V(-0.08, 0.1, 0) },
+  index: { Hips: 0, Spine: 1, LeftUpLeg: 2, RightUpLeg: 3, LeftLeg: 4, RightLeg: 5, Spine1: 6 },
+  at: { Hips: V(0, 0.99, 0), Spine: V(0, 1.03, 0), Spine1: V(0, 1.15, 0), LeftUpLeg: V(0.08, 0.93, 0), RightUpLeg: V(-0.08, 0.93, 0), LeftLeg: V(0.09, 0.51, 0), RightLeg: V(-0.09, 0.51, 0), LeftFoot: V(0.08, 0.1, 0), RightFoot: V(-0.08, 0.1, 0) },
 };
 // A drum for a trunk and two for legs.
 const points = [];

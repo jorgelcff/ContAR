@@ -30,13 +30,14 @@ export const GAZES = ['in', 'out'];
 
 export const NEW_LOOK = {
   who: 'h1', face: '', faceMix: 0.5, tune: {}, hairStyle: 'curly', skin: '', shirt: '', trousers: '', hair: '', accessories: [], years: 32, age: 'adult', figure: -0.8, build: 0, height: 0, shoulders: 0,
-  top: 'tshirt', bottom: 'trousers', print: '', printColor: '', over: '', overColor: '', headwear: '', headwearColor: '', aid: '', aidColor: '', limb: '', signs: [], beard: '', gaze: '',
+  top: 'tshirt', bottom: 'trousers', print: '', printColor: '', over: '', overColor: '', headwear: '', headwearColor: '', aid: '', aidColor: '', limb: '', limbSide: '', limbFree: false, belly: 0, signs: [], beard: '', gaze: '',
 };
 
 /**
  * Hair for any head. `wig` was a VALID character's piece of hair, `painted` the
  * hair modelled on the head of one (both scripts/hairFromValid.mjs), `made` is
- * one of utils/hairShapes.js.
+ * one of utils/hairShapes.js. `cap` is whose hair another style is made over
+ * (utils/hairLocks.js).
  */
 export const HAIR_STYLES = [
   { id: 'bald', labelKey: 'amHairBald' },
@@ -46,10 +47,15 @@ export const HAIR_STYLES = [
   { id: 'braids', labelKey: 'amHairBraids', made: 'braids' },
   { id: 'locs', labelKey: 'amHairLocs', made: 'locs' },
   { id: 'puffs', labelKey: 'amHairPuffs', made: 'puffs' },
+  { id: 'highpuff', labelKey: 'amHairHighPuff', made: 'highpuff' },
+  { id: 'flattop', labelKey: 'amHairFlatTop', made: 'flattop' },
+  { id: 'ringlets', labelKey: 'amHairRinglets', made: 'ringlets' },
   { id: 'curly', labelKey: 'amHairCurly', wig: true },
   { id: 'fringe', labelKey: 'amHairFringe', wig: true },
   { id: 'straight', labelKey: 'amHairStraight', wig: true },
   { id: 'bun', labelKey: 'amHairBun', painted: true },
+  { id: 'ponytail', labelKey: 'amHairPonytail', painted: true, cap: 'bun', tied: 'tail' },
+  { id: 'twobraids', labelKey: 'amHairTwoBraids', painted: true, cap: 'bun', tied: 'braids' },
   { id: 'pinned', labelKey: 'amHairPinned', painted: true },
   { id: 'bowl', labelKey: 'amHairBowl', painted: true },
   { id: 'fade', labelKey: 'amHairFade', painted: true },
@@ -58,6 +64,10 @@ export const HAIR_STYLES = [
   { id: 'peak', labelKey: 'amHairPeak', painted: true },
   { id: 'short', labelKey: 'amHairShort', painted: true },
   { id: 'wavy', labelKey: 'amHairWavy', painted: true },
+  { id: 'curlytop', labelKey: 'amHairCurlyTop', painted: true, cap: 'fade' },
+  { id: 'sidepart', labelKey: 'amHairSidePart', painted: true, cap: 'slick' },
+  { id: 'spiky', labelKey: 'amHairSpiky', painted: true, cap: 'fade' },
+  { id: 'mohawk', labelKey: 'amHairMohawk', painted: true, cap: 'fade' },
 ].map((h) => ({ ...h, picture: `/characters/hair/${h.id}.webp` }));
 
 export function hexToRgb(hex) {

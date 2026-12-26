@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { AidHold, aidOf, elbowFor, gripOf } from './bodyAids';
-import { cane, sit, wheelchair } from './aidShapes';
+import { cane, crutch, sit, walker, wheelchair } from './aidShapes';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -159,6 +159,45 @@ describe('a white cane', () => {
     hold.update();
     expect(stick.rotation.y).toBeGreaterThan(0.1);
     expect(grip.clone().applyEuler(stick.rotation).add(stick.position).distanceTo(grip)).toBeLessThan(1e-9);
+  });
+});
+
+describe('what takes both hands', () => {
+  const both = (make) => { const { root, bones } = person(); make(all(bones)).forEach((n) => root.add(n)); return { root, bones, hold: new AidHold(root) }; };
+  const pair = (joints) => ['Left', 'Right'].map((side) => crutch(joints, side));
+
+  it('is held on both sides alike, and stands on the floor', () => {
+    for (const make of [pair, (joints) => [walker(joints)]]) {
+      const { root, bones, hold } = both(make);
+      expect(new THREE.Box3().setFromObject(root).min.y).toBeCloseTo(0, 1);
+      for (const s of ['Left', 'Right']) bones[`${s}Arm`].rotation.z = s === 'Left' ? -1.4 : 1.4;
+      hold.update();
+      const [l, r] = [at(bones.LeftHand), at(bones.RightHand)];
+      expect(l.x).toBeCloseTo(-r.x);
+      expect(l.y).toBeCloseTo(r.y);
+      expect(l.y).toBeLessThan(1);
+    }
+  });
+
+  it('lets go of the one a pose raises: that crutch hangs from the forearm', () => {
+    const { root, bones, hold } = both(pair);
+    bones.RightArm.rotation.z = -0.6;
+    bones.LeftArm.rotation.z = -1.4;
+    root.updateMatrixWorld(true);
+    const raised = at(bones.RightHand);
+    hold.update();
+    expect(at(bones.RightHand).distanceTo(raised)).toBeLessThan(1e-6);
+    expect(root.getObjectByName('aid_crutch_right').position.y).toBeGreaterThan(0.3);
+    expect(root.getObjectByName('aid_crutch').position.y).toBeCloseTo(0);
+  });
+
+  it('puts a cane in the right hand when it was made for it', () => {
+    const { root, bones } = person();
+    root.add(cane('cane', all(bones), 'Right'));
+    const left = at(bones.LeftHand);
+    new AidHold(root).update();
+    expect(at(bones.RightHand).y).toBeLessThan(1);
+    expect(at(bones.LeftHand).distanceTo(left)).toBe(0);
   });
 });
 

@@ -140,7 +140,8 @@ export function skirtOf(points, take, joints, { from, to, flare = 0.16, off = 0.
     const left = smooth(0.5 + p.x / 0.2);
     const low = smooth((at.LeftLeg.y + 0.06 - p.y) / 0.16) * 0.8;
     const up = smooth((p.y - at.Spine.y) / 0.08);
-    const by = [[index.Spine, up], [index.Hips, 1 - leg - up], [index.LeftUpLeg, leg * left * (1 - low)], [index.RightUpLeg, leg * (1 - left) * (1 - low)], [index.LeftLeg, leg * left * low], [index.RightLeg, leg * (1 - left) * low]];
+    const high = up * smooth((p.y - at.Spine1.y) / 0.08);
+    const by = [[index.Spine, up - high], [index.Spine1, high], [index.Hips, 1 - leg - up], [index.LeftUpLeg, leg * left * (1 - low)], [index.RightUpLeg, leg * (1 - left) * (1 - low)], [index.LeftLeg, leg * left * low], [index.RightLeg, leg * (1 - left) * low]];
     return by.sort((a, b) => b[1] - a[1]);
   });
 }

@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { caneWay, gripOf } from './bodyAids';
+import { caneWay, CUFF, elbowFor, gripOf, POLE } from './bodyAids';
 import { barFor, handSize } from './handGrip';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -106,10 +106,18 @@ export function wheelchair(at, { half, back, thigh }) {
   ]);
 }
 
-/** A support cane, or the long white one of a blind person, where the left hand holds it. */
-export function cane(kind, at) {
-  const grip = gripOf(kind, { shoulder: at.LeftArm, elbow: at.LeftForeArm, wrist: at.LeftHand });
-  const size = at.LeftHandMiddle1 ? handSize(at.LeftHand, at.LeftHandMiddle1) : 0.09;
+/** One arm's joints, and how large its hand is. */
+const armOf = (at, side) => ({
+  joints: { shoulder: at[`${side}Arm`], elbow: at[`${side}ForeArm`], wrist: at[`${side}Hand`] },
+  size: at[`${side}HandMiddle1`] ? handSize(at[`${side}Hand`], at[`${side}HandMiddle1`]) : 0.09,
+});
+// Only the right-hand one says so: characters saved before have it on the left.
+const named = (kind, side) => `aid_${kind}${side === 'Right' ? '_right' : ''}`;
+
+/** A support cane, or the long white one of a blind person, where that hand holds it. */
+export function cane(kind, at, side = 'Left') {
+  const { joints, size } = armOf(at, side);
+  const grip = gripOf(kind, joints);
   const r = barFor(size);
   const ball = (p, k = r) => new THREE.SphereGeometry(k, 14, 10).translate(p.x, p.y, p.z);
   if (kind === 'cane') {
@@ -117,7 +125,7 @@ export function cane(kind, at) {
     // Straight where the hand is, with rounded ends; the shaft comes out between two fingers.
     const ends = [V(x, y - 0.12 * size, z - 0.72 * size), V(x, y - 0.1 * size, z + 0.78 * size)];
     const foot = z + 0.21 * size;
-    return group('aid_cane', [
+    return group(named('cane', side), [
       ['colour', join([tube([ends[0], V(x, y, z - 0.4 * size), V(x, y, z), V(x, y, z + 0.45 * size), ends[1]], r), ...ends.map((p) => ball(p)), tube([V(x, y - r * 0.4, foot), V(x, 0.02, foot)], r * 0.72, false)]), matte(PAINT.wood, 0.5)],
       ['tip', new THREE.CylinderGeometry(0.012, 0.017, 0.035, 14).translate(x, 0.0175, foot), matte(PAINT.tyre, 0.9)],
     ]);
@@ -126,11 +134,63 @@ export function cane(kind, at) {
   const on = (t) => grip.clone().addScaledVector(way, t);
   // The grip ends just past the hand: longer, it went through the wrist.
   const [top, low] = [-0.75 * size / way.length(), 1.7 * size / way.length()];
-  return group('aid_whitecane', [
+  return group(named('whitecane', side), [
     ['white', tube([on(low), on(0.74)], 0.0075, false), matte(PAINT.white, 0.45)],
     ['red', tube([on(0.74), on(0.97)], 0.0076, false), matte(PAINT.red, 0.5)],
     ['tip', join([ball(on(0.985), 0.017), ball(on(top)), tube([on(top), on(low)], r, false)]), matte(PAINT.tyre, 0.9)],
   ]);
+}
+
+/**
+ * An elbow crutch: a handle in front of the shaft, and a cuff open to the front
+ * around the forearm, which keeps hold of it when the hand lets go.
+ */
+export function crutch(at, side) {
+  const { joints, size } = armOf(at, side);
+  const s = side === 'Left' ? 1 : -1;
+  const grip = gripOf('crutch', joints);
+  const r = barFor(size);
+  const [upper, fore] = [joints.shoulder.distanceTo(joints.elbow), joints.elbow.distanceTo(joints.wrist)];
+  const { elbow, hand } = elbowFor(joints.shoulder, grip.clone().add(V(0, 0.45 * size, -0.7 * size)), upper, fore, POLE(s));
+  const arm = elbow.clone().lerp(hand, CUFF);
+  const way = hand.clone().sub(elbow).normalize();
+  const behind = grip.z - 0.72 * size;
+  const wide = 0.42 * size + 0.008;
+  const cuff = arm.clone().addScaledVector(V(0, 0, -1).addScaledVector(way, way.z).normalize(), wide);
+  const { x } = grip;
+  // Around the arm from behind, open ahead, as wide as a finger is long.
+  const back = V(0, 0, -1).addScaledVector(way, way.z).normalize();
+  const beside = way.clone().cross(back);
+  const bend = Array.from({ length: 9 }, (_, i) => ((i / 8) * 2 - 1) * 2.05);
+  const hoops = [-0.012, -0.004, 0.004, 0.012].map((up) => tube(bend.map((a) => arm.clone().addScaledVector(back, wide * Math.cos(a)).addScaledVector(beside, wide * Math.sin(a)).addScaledVector(way, up)), 0.0048));
+  return group(named('crutch', side), [
+    ['colour', join([tube([V(x, 0.03, behind + 0.02), V(x, grip.y, behind)], 0.011, false), tube([V(x, grip.y, behind), V(x, grip.y + 0.03, behind - 0.002), cuff], 0.0095)]), matte(PAINT.metal, 0.35, 0.5)],
+    ['grip', join([tube([V(x, grip.y, behind), V(x, grip.y, grip.z + 0.75 * size)], r, false), new THREE.SphereGeometry(r, 14, 10).translate(x, grip.y, grip.z + 0.75 * size), ...hoops, new THREE.CylinderGeometry(0.0125, 0.019, 0.04, 14).translate(x, 0.02, behind + 0.02)]), matte(PAINT.cloth, 0.8)],
+  ]);
+}
+
+/** A frame with wheels in front, pushed with both hands. */
+export function walker(at) {
+  const { joints, size } = armOf(at, 'Left');
+  const grip = gripOf('walker', joints);
+  const r = barFor(size);
+  const { x, y, z } = grip;
+  const out = x * 1.12;
+  const [front, rear] = [z + 0.24 * y, z - 0.2 * y];
+  const wheel = 0.055 * y;
+  const frame = [];
+  const dark = [];
+  const metal = [];
+  for (const s of [-1, 1]) {
+    frame.push(tube([V(s * out, wheel, front), V(s * x, y - 0.1 * y, z + 0.13 * y), V(s * x, y, z + 0.09 * y), V(s * x, y, z - 0.09 * y), V(s * x, y - 0.1 * y, z - 0.12 * y), V(s * out, 0.03, rear)], 0.0115));
+    frame.push(tube([V(s * out * 0.97, y * 0.42, z + 0.19 * y), V(s * out * 0.97, y * 0.42, z - 0.165 * y)], 0.0095, false));
+    dark.push(tube([V(s * x, y, z - 0.8 * size), V(s * x, y, z + 0.8 * size)], Math.max(r, 0.0125), false));
+    dark.push(new THREE.CylinderGeometry(0.0125, 0.018, 0.04, 14).translate(s * out, 0.02, rear));
+    dark.push(new THREE.TorusGeometry(wheel - 0.011, 0.011, 8, 24).rotateY(Math.PI / 2).translate(s * (out + 0.022), wheel, front));
+    metal.push(new THREE.CylinderGeometry(wheel - 0.014, wheel - 0.014, 0.01, 18).rotateZ(Math.PI / 2).translate(s * (out + 0.022), wheel, front));
+  }
+  for (const h of [0.86, 0.5]) frame.push(tube([V(-out * (1.06 - 0.12 * h), y * h, z + (0.235 - 0.13 * h) * y), V(out * (1.06 - 0.12 * h), y * h, z + (0.235 - 0.13 * h) * y)], 0.0095, false));
+  return group('aid_walker', [['colour', join(frame), matte(PAINT.metal, 0.35, 0.5)], ['dark', join(dark), matte(PAINT.cloth, 0.8)], ['metal', join(metal), matte(PAINT.metal, 0.4, 0.5)]]);
 }
 
 /** An artificial leg below the knee: the cup that holds the leg, and the tube down to the shoe. */

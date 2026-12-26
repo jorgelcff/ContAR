@@ -182,12 +182,15 @@ far, at = cKDTree(near).query(fit)
 face = near_uv[at]
 ears = np.zeros(len(uv), bool)
 for v in (.372, .655): ears |= ((uv[:, 0] - .852) / .036) ** 2 + ((uv[:, 1] - v) / .05) ** 2 < 1
+# That much of the picture has cheek before the ear and scalp behind it too: hair
+# left a bare patch there, and what is worn on an ear was measured from the cheek.
+ears &= (q[:, 2] < -.063) & ~((q[:, 2] < -.086) & (np.abs(q[:, 0]) < .0695))
 off = (q[:, 1] < -.17) | (np.abs(q[:, 0]) > .1)
 lips = cKDTree(q[(np.abs(q[:, 0]) < .03) & (q[:, 1] > -.09) & (q[:, 1] < -.04)][:, :2])
 front = np.array([q[(np.hypot(q[:, 0] - x, q[:, 1] - y) < .006), 2].max(initial=-9) for x, y in q[:, :2]])
 within = (np.abs(q[:, 0]) < .04) & (q[:, 1] > -.095) & (q[:, 1] < .02) & (q[:, 2] < front - .009) & (q[:, 2] > -.06)
 lining = (np.abs(q[:, 0]) < .034) & (q[:, 1] > -.095) & (q[:, 1] < -.046) & (q[:, 2] < front - .009) & (q[:, 2] > -.11)
-sockets = (np.abs(np.abs(q[:, 0]) - .029) < .02) & (np.abs(q[:, 1]) < .02) & (q[:, 2] < -.004) & (np.abs(q[:, 0]) < .05)
+sockets = (np.abs(np.abs(q[:, 0]) - .029) < .02) & (np.abs(q[:, 1]) < .02) & (q[:, 2] < -.004) & (q[:, 2] > -.06) & (np.abs(q[:, 0]) < .05)
 face[off | within | sockets] = [.99, .99]; face[lining] = [.95, .99]; face[ears] = [.046, .5]
 core.add('body.face', face, 1 / 32000)
 # Where hair starts, as metres above (or, below 0, under) a line drawn around the
@@ -197,6 +200,8 @@ angle = np.degrees(np.abs(np.arctan2(q[:, 0], q[:, 2] + .075)))
 line = np.interp(angle, [0, 30, 52, 66, 78, 90, 104, 118, 132, 150, 180], [.056, .057, .050, .026, -.004, .006, .010, -.016, -.044, -.060, -.066])
 scalp = np.clip(q[:, 1] - line, -.05, .05); scalp[ears | within | sockets] = -.05
 core.add('body.scalp', scalp, .00001)
+# How much of the drawn skin each spot keeps: none where the neck goes on in another part of the picture.
+neck = np.where(q[:, 2] < -.07, np.interp(q[:, 1], [-.105, -.06], [0, 1]), np.interp(q[:, 1], [-.165, -.12], [0, 1])); body_uv = uv
 core.add('body.place', MID[mh], .0001)
 
 # Lips and lids by sound and blink, from its expressions. The lower-lip one shows
@@ -230,6 +235,7 @@ MEASURES = {
     'headWide': pair('head/head-scale-horiz'), 'headFat': pair('head/head-fat'), 'forehead': pair('forehead/forehead-scale-vert'), 'ears': side('ears', 'ear-scale'), 'earsOut': side('ears', 'ear-wing'),
     'oval': (None, 'head/head-oval'), 'round': (None, 'head/head-round'), 'square': (None, 'head/head-square'), 'long': (None, 'head/head-rectangular'), 'heart': (None, 'head/head-invertedtriangular'), 'diamond': (None, 'head/head-diamond'), 'young': ('head/head-age-incr', 'head/head-age-decr'),
     'uneven': (['asym/asym-jaw-1-l', 'asym/asym-mouth-1-l', 'asym/asym-eye-2-l', 'asym/asym-cheek-1-l'], ['asym/asym-jaw-1-r', 'asym/asym-mouth-1-r', 'asym/asym-eye-2-r', 'asym/asym-cheek-1-r']),
+    'belly': (None, 'stomach/stomach-pregnant-incr'),
     'shoulders': pair('torso/measure-shoulder-dist'), 'chest': pair('torso/torso-vshape'),
 }
 for name, ends in MEASURES.items():
@@ -357,7 +363,7 @@ for wid, (proxy, pieces, cut) in WORN.items():
     for _ in range(2):
         count = np.zeros(N); total = np.zeros(N)
         for a, b in ((0, 1), (1, 2), (2, 0), (1, 0), (2, 1), (0, 2)): np.add.at(count, near_to[:, a], cover[near_to[:, b]]); np.add.at(total, near_to[:, a], 1)
-        cover |= count > total * .7
+        cover |= count > total * .55
     h = np.nonzero(cover)[0]
     p.add('hides', h); p.more = dict(pieces=info); p.save('wear-' + wid)
 
@@ -373,6 +379,9 @@ hair = nd.binary_fill_holes(np.isin(lab, [i + 1 for i in range(n) if s[i] > 4000
 a = np.asarray(Image.open(H + 'skins/young_asian_female_2k.webp').convert('RGB')).astype(np.float32); rose = nd.gaussian_filter(np.log(np.maximum(a[..., 0], 4) / np.maximum(a[..., 1], 4)), 3)
 lips_ = (rose > np.median(rose[int(.45 * size):int(.58 * size), int(.78 * size):int(.8 * size)]) + .13) & (x > .84) & (y > .46) & (y < .57)
 lab, n = nd.label(nd.binary_closing(lips_, iterations=6)); s = nd.sum(lips_, lab, range(1, n + 1)); lips_ = nd.gaussian_filter((lab == 1 + int(np.argmax(s))).astype('f4'), 3.5); print('lips', n, int(s.max()))
+ends_ = Image.new('L', (size, size), 255); draw = ImageDraw.Draw(ends_)
+for f in I_BODY[(neck[I_BODY] < 1).any(1) & (body_uv[I_BODY][:, :, 0] > .63).all(1)]: draw.polygon([tuple(body_uv[i] * size) for i in f], fill=int(255 * neck[f].mean()), outline=int(255 * neck[f].mean()))
+ends_ = np.asarray(ends_).astype('f4') / 255; ends_ = nd.gaussian_filter(np.minimum(ends_, nd.minimum_filter(ends_, 25)), 9)
 for sid, f in SKINS.items():
     im = Image.open(H + f'skins/{f}.webp').convert('RGB'); a = np.asarray(im).astype(np.float32)
     head = (x > .63) & (y > .17) & (y < .86); drawn = nd.gaussian_filter((head | (y > .78)).astype('f4'), 8)[..., None]
@@ -397,6 +406,8 @@ for sid, f in SKINS.items():
     shade *= np.clip(.15 / shade[in_face].std(), .6, 1.5); shade = np.where(shade > 0, np.tanh(shade * 3) / 3, shade)
     red = nd.gaussian_filter(np.log(b[..., 0] / b[..., 1]) - np.log(cheek[0] / cheek[1]), 4).clip(-.12, .16) * (0 if 'african' in sid else .8)
     red = np.where(head, red, 0)
+    # Both to nothing down the neck: it ended in a line across the nape.
+    shade = np.where(head, shade * ends_, shade); red *= ends_
     red = red * (1 - lips_) + lips_ * (.17 if 'curved' in sid and 'african' not in sid else .11)
     shade = shade * (1 - lips_) + np.clip(nd.gaussian_filter(shade, 2), -.5, -.1) * lips_
     b = np.array([176, 140, 118]) * np.exp(shade[..., None] + red[..., None] * [.12, -1, -.85] - lips_[..., None] * .07)

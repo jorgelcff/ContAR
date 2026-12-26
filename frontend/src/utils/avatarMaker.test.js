@@ -4,7 +4,7 @@ import { HAIR_STYLES, NEW_LOOK, SKIN_TONES, isEar, isScalp, skinBase, toggleAcce
 
 describe('choosing', () => {
   it('has what the generator needs to take each hair again', () => {
-    for (const { id, painted } of HAIR_STYLES) if (painted) expect(existsSync(`scripts/hair-areas/${id}.png`), id).toBe(true);
+    for (const { id, cap = id, painted } of HAIR_STYLES) if (painted) expect(existsSync(`scripts/hair-areas/${cap}.png`), id).toBe(true);
   });
 
   it('wears one thing in each place', () => {

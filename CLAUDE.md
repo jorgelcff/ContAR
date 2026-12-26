@@ -138,13 +138,14 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   Os dados em `public/characters/human` são gerados por `frontend/scripts/makehuman.py` e `hairFromValid.mjs`, a partir de fontes fora do repositório
   (`scripts/hair-areas/` marca onde está o cabelo de cada cabeça da VALID). O tronco da pele é sempre apagado: não o traga de volta.
   Cabelo, barba e sinais foram desenhados na imagem do rosto da VALID e chegam a este por `body.face`; por isso `isEar` e `isScalp` falam daquela imagem.
+  Mechas sobre os cabelos curtos, rabo de cavalo e duas tranças em `utils/hairLocks.js` (`COMBS` diz como cada corte é penteado; `cap` em `HAIR_STYLES`, sobre o cabelo de quem).
   Black power, crespo curto e tranças são feitos por código em `utils/hairShapes.js`. As tranças seguem a superfície exata da cabeça (`headSurface`), e as
   divisões pintadas na pele (`rowParting`, `boxParting`) usam a mesma conta das tranças: mude as duas juntas.
   Saias em `utils/garments.js`, casaco e jaleco em `utils/coat.js`, véu e turbante em `utils/headwear.js`, cadeira, bengalas e prótese em `utils/aidShapes.js`,
   estampas em `utils/prints.js`, sinais e barbas em `utils/skinMarks.js`, cordão, sensor e bomba em `utils/wearables.js`. Miniaturas em
   `public/characters/parts` e `public/characters/human/{faces,people,parts}`: opção nova precisa da sua (há teste).
   A situação diante das 17 diretrizes de Zhang et al. está no registro: atualize a tabela ao mudar um recurso de deficiência.
-- **Cadeira de rodas e bengalas**: o arquivo do personagem traz um nó `aid_wheelchair`, `aid_cane` ou `aid_whitecane`; por ele, `utils/bodyAids.js`
+- **Cadeira de rodas e bengalas**: o arquivo do personagem traz um nó `aid_wheelchair`, `aid_walker`, `aid_crutch`, `aid_cane` ou `aid_whitecane` (com `_right`, na mão direita); por ele, `utils/bodyAids.js`
   mantém o corpo sentado ou a mão na bengala depois de cada pose (última etapa de `AnimationController.update`). Não renomeie esses nós. Os dedos fecham por contato com o cabo (`utils/handGrip.js`), não por ângulos fixos.
 - **Narração multilíngue**: `utils/narration.js`. Um idioma vale se tem texto
   **ou** áudio próprio; nunca empresta áudio nem texto de outro.

@@ -7,6 +7,8 @@ import {
 import { artificialLeg, cane, crutch, sit, walker, wheelchair } from './aidShapes';
 import { cloudAt, drawSunflowers, lanyard, pump, sensor, sensorSpot } from './wearables';
 import { coatOf } from './coat';
+import { drawLock } from './hairLocks';
+import { FALLS, knotBand, looseHair } from './hairLong';
 import { cloudOf, drawCloth, skirtOf } from './garments';
 import { aroundNeck, drawVeil, faceEdge, hijab, knotOf, wrap } from './headwear';
 
@@ -62,6 +64,14 @@ export function headCloud(model) {
   for (let i = 1; i < points.length; i += 3) crown = Math.max(crown, points[i]);
   // How large the head is against the one all hair and headwear was tuned on.
   return { body, head, points, mid, size: (crown - mid.y) / 0.1155 };
+}
+
+/** The body's points and its clothes': hair kept off the skin alone went into the shirt. */
+export function dressedCloud(model, points) {
+  const all = [points, ...parts(model).meshes.filter((m) => /^human_wear_/.test(m.name)).map(cloudOf)];
+  const out = new Float32Array(all.reduce((n, a) => n + a.length, 0));
+  all.reduce((n, a) => { out.set(a, n); return n + a.length; }, 0);
+  return out;
 }
 
 /** The body with what it wears, as one mesh to be measured, where clothes are pieces of their own. */
@@ -121,7 +131,7 @@ function underCoat(model) {
  *   how far a spot of the skin is from a parting, for utils/humanPaint.js to
  *   draw them, and what takes the colour of hair
  */
-export function growHair(model, kind) {
+export function growHair(model, kind, { long = 1, full = 1, over = false } = {}) {
   const { body, head, points, mid, size } = headCloud(model);
   const centre = mid.clone().add(new THREE.Vector3(0, 0.025, -0.085).multiplyScalar(size));
   const at = spots(body);
@@ -139,21 +149,31 @@ export function growHair(model, kind) {
   const noEar = (i) => isEar(at[i * 2], at[i * 2 + 1])
     // The shoulders neither: they pushed the last braids outward.
     || points[i * 3 + 1] < centre.y - 0.15 * size;
-  if (['coils', 'afro', 'puffs', 'highpuff', 'flattop'].includes(kind)) {
+  if (FALLS[kind]) {
+    const { length, lift, ...style } = FALLS[kind];
+    const surface = headSurface(points, index, centre, noEar, true);
+    // A coat is made after the hair, and hair lies on it too.
+    const shoulders = shouldersUnder(dressedCloud(model, points), centre);
+    const material = new THREE.MeshStandardMaterial({ map: drawn(drawLock(256)), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.68, vertexColors: true });
+    // Its picture is that of the locks of hairLocks.js, drawn for the colour as it is.
+    material.userData.plain = true;
+    pieces.push([looseHair(surface, growsWithin(points, body.geometry.userData.scalp, centre), { ...style, length: length * long, lift: lift * full }, { floor: (x, z) => shoulders(x, z) + (over ? 0.014 : 0), size }), material]);
+    if (style.tied) pieces.push([knotBand(surface, size), new THREE.MeshStandardMaterial({ color: '#c0476b', roughness: 0.7 }), 'h_hair_bands']);
+  } else if (['coils', 'afro', 'puffs', 'highpuff', 'flattop'].includes(kind)) {
     const patch = scalpPatch(points, at, index, isScalp, body.geometry.userData.scalp);
-    const full = new THREE.MeshStandardMaterial({ map: drawn(drawCoils(SIZE, false)), roughness: 0.95 });
+    const packed = new THREE.MeshStandardMaterial({ map: drawn(drawCoils(SIZE, false)), roughness: 0.95 });
     const holed = new THREE.MeshStandardMaterial({ map: drawn(drawCoils(SIZE, true)), roughness: 0.95, alphaTest: 0.5, side: THREE.DoubleSide });
-    const { solid, loose } = coilyHair(patch, centre, { afro: { depth: 0.075, layers: 6 }, coils: { depth: 0.014, layers: 3 }, puffs: { depth: 0.005, layers: 1 }, highpuff: { depth: 0.005, layers: 1 }, flattop: { depth: 0.03, layers: 4, flat: 0.034 * size } }[kind]);
-    pieces.push([solid, full], [loose, holed]);
+    const { solid, loose } = coilyHair(patch, centre, { afro: { depth: 0.075 * full, layers: 6 }, coils: { depth: 0.014 * full, layers: 3 }, puffs: { depth: 0.005, layers: 1 }, highpuff: { depth: 0.005, layers: 1 }, flattop: { depth: 0.03, layers: 4, flat: 0.034 * size * long } }[kind]);
+    pieces.push([solid, packed], [loose, holed]);
     if (kind === 'puffs' || kind === 'highpuff') {
-      const two = puffs(headSurface(points, index, centre, noEar, true), kind === 'puffs' ? { size: 0.047 * size } : { size: 0.06 * size, one: true });
-      pieces.push([two.solid, full], [two.loose, holed], [two.bands, new THREE.MeshStandardMaterial({ color: '#c0476b', roughness: 0.7 }), 'h_hair_bands']);
+      const two = puffs(headSurface(points, index, centre, noEar, true), kind === 'puffs' ? { size: 0.047 * size * full } : { size: 0.06 * size * full, one: true });
+      pieces.push([two.solid, packed], [two.loose, holed], [two.bands, new THREE.MeshStandardMaterial({ color: '#c0476b', roughness: 0.7 }), 'h_hair_bands']);
     }
   } else {
     const rows = kind === 'cornrows';
     const surface = headSurface(points, index, centre, noEar, true);
     const grows = growsWithin(points, body.geometry.userData.scalp, centre);
-    const geometry = (rows ? cornrows : boxBraids)(surface, grows, { floor: shouldersUnder(points, centre), ...({ locs: { radius: 0.0056, length: 0.15, round: true }, ringlets: { radius: 0.0062, length: 0.13, round: true, curl: 0.006 } }[kind] || {}) });
+    const geometry = (rows ? cornrows : boxBraids)(surface, grows, { floor: shouldersUnder(dressedCloud(model, points), centre), ...({ cornrows: { tail: 0.06 * long }, braids: { length: 0.2 * long }, locs: { radius: 0.0056, length: 0.15 * long, round: true }, ringlets: { radius: 0.0062, length: 0.13 * long, round: true, curl: 0.006 } }[kind]) });
     const parting = rows ? rowParting : boxParting;
     if (kind !== 'ringlets') partings = { at: (spot) => parting(spot.sub(centre).normalize()), spot: new THREE.Vector3() };
     pieces.push([geometry, new THREE.MeshStandardMaterial({ map: drawn(['locs', 'ringlets'].includes(kind) ? drawLoc(256) : drawBraid(256)), roughness: kind === 'locs' ? 0.92 : 0.75 })]);

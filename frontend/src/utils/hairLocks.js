@@ -35,6 +35,12 @@ export const COMBS = {
   spiky: { count: 850, length: 0.034, lift: 0.002, width: 0.0085, way: onTop((d) => V(d.x * 0.6, 1, 0.35), down), stand: (d) => 0.12 + 0.8 * crown(d), loose: 0.5 },
   mohawk: { count: 4200, length: 0.058, lift: 0, width: 0.013, way: (d) => V(0, 1, -0.45 + d.z * 0.3), stand: () => 1, loose: 0.22, keep: (d) => Math.abs(d.x) < 0.17 && d.y > -0.05 },
   sidepart: { count: 1050, length: 0.06, lift: 0.009, width: 0.0085, way: onTop((d) => (d.x > 0.34 ? V(0.8, -0.6, -0.35) : V(-1, 0.25, -0.55 + 0.2 * d.z)), down), stand: (d) => (d.x > 0.34 ? 0 : 0.16 * crown(d)), loose: 0.16, wave: 0.0015 },
+  // Up to the knot, from all around.
+  topknot: { count: 1500, length: 0.055, lift: 0.0025, width: 0.0085, way: (d) => V(0, 0.93, -0.36).sub(d), stand: () => 0.02, loose: 0.07, keep: (d) => d.dot(V(0, 0.93, -0.36)) < 0.93 },
+  onebraid: { count: 1500, length: 0.05, lift: 0.0025, width: 0.0085, way: (d) => V(0, -0.36, -0.93).sub(d), stand: () => 0.01, loose: 0.08 },
+  // What is left at the sides and back; and some of it all over, with the temples bare.
+  balding: { count: 1500, length: 0.022, lift: 0.002, width: 0.0055, way: (d) => V(d.x * 0.1, -1, d.z > 0 ? -0.1 : -0.3), stand: () => 0.01, loose: 0.4, bare: (d) => smooth((d.y - 0.27 - 0.1 * smooth(-d.z) + 0.16 * smooth((d.z - 0.15) / 0.35)) / 0.13) },
+  thinning: { count: 1700, length: 0.034, lift: 0.0015, width: 0.0042, way: onTop(back, down), stand: () => 0.01, loose: 0.35, thin: 0.5, bare: (d) => Math.max(smooth((Math.abs(d.x) - 0.2) / 0.16) * smooth((d.z - 0.42) / 0.14) * smooth((d.y - 0.2) / 0.1), 0.75 * smooth(1.25 - d.distanceTo(V(0, 0.93, -0.36)) / 0.4)) },
   curlytop: { count: 1250, length: 0.032, lift: 0.008, width: 0.0095, way: (d) => V(d.x, 0.1, d.z), stand: (d) => 0.15 + 0.4 * crown(d), loose: 1.3, curl: 0.0055, keep: (d) => crown(d) > 0.15 || (d.z < -0.35 && d.y > -0.3) },
 };
 
@@ -44,7 +50,7 @@ export const COMBS = {
  * @param {object} surface  the head under it (headSurface of hairShapes.js)
  * @param {number} size     of this head against an adult's
  */
-export function hairLocks({ points, index, above = null }, surface, { count, length, lift, width, way, stand, loose = 0.3, wave = 0, curl = 0, keep = () => true, over = -0.009 }, size = 1) {
+export function hairLocks({ points, index, above = null }, surface, { count, length, lift, width, way, stand, loose = 0.3, wave = 0, curl = 0, keep = () => true, over = -0.009, bare = null, thin = 0 }, size = 1) {
   const random = seeded(29);
   const { centre } = surface;
   const [a, b, c] = [V(), V(), V()];
@@ -78,8 +84,8 @@ export function hairLocks({ points, index, above = null }, surface, { count, len
     const root = a.multiplyScalar(1 - u - v).addScaledVector(b, u).addScaledVector(c, v).sub(centre);
     const d = root.clone().normalize();
     const [turn, longer, shade, phase] = [random() - 0.5, 0.75 + random() * 0.5, 0.7 + random() * 0.3, random() * 6.3];
-    if (!keep(d)) continue;
-    const own = Math.max(0, root.length() - surface.around(d));
+    if (!keep(d) || (bare && bare(d) > shade * 3.33 - 2.33)) continue;
+    const own = thin ? 0 : Math.max(0, root.length() - surface.around(d));
     const along = way(d).addScaledVector(d, -way(d).dot(d)).normalize().applyAxisAngle(d, turn * loose * 2);
     const side = along.clone().cross(d).normalize();
     const up = stand(d);
@@ -140,11 +146,11 @@ const tie = (at, way, r) => new THREE.TorusGeometry(r, r * 0.36, 8, 24)
   .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), way)).translate(...at);
 
 /** A tail from the back of the head: out from its band, then down behind the neck. */
-export function ponytail(surface, size = 1) {
+export function ponytail(surface, size = 1, { long = 1, full = 1 } = {}) {
   const d = V(0, 0.42, -0.9).normalize();
   const root = surface.spot(d);
   const random = seeded(31);
-  const middle = new THREE.CatmullRomCurve3([[0, 0, 0], [0, 0.012, -0.03], [0, -0.004, -0.055], [0, -0.07, -0.068], [0, -0.15, -0.058], [0, -0.225, -0.05]].map((p) => V(...p).multiplyScalar(size).add(root)));
+  const middle = new THREE.CatmullRomCurve3([[0, 0, 0], [0, 0.012, -0.03], [0, -0.004, -0.055], [0, -0.07, -0.068], [0, -0.15, -0.058], [0, -0.225, -0.05]].map(([x, y, z]) => V(x, Math.min(y, y * long), z).multiplyScalar(size).add(root)));
   const parts = [];
   const STEPS = 9;
   for (let n = 0; n < 90; n += 1) {
@@ -158,7 +164,7 @@ export function ponytail(surface, size = 1) {
       const along = middle.getTangent(t);
       const side = V(1, 0, 0);
       const out = side.clone().cross(along).normalize();
-      const wide = (0.004 + 0.024 * Math.sin(Math.PI * Math.min(1, t * 0.95 + 0.08) ** 0.75)) * size * deep;
+      const wide = (0.004 + 0.024 * Math.sin(Math.PI * Math.min(1, t * 0.95 + 0.08) ** 0.75) * full) * size * deep;
       const lay = side.clone().multiplyScalar(Math.cos(turn)).addScaledVector(out, Math.sin(turn));
       p.addScaledVector(lay, wide);
       const across = along.clone().cross(lay).normalize();
@@ -181,7 +187,7 @@ export function ponytail(surface, size = 1) {
 }
 
 /** Two plaits from behind the ears, down to the front of the shoulders. */
-export function twoBraids(surface, floor, size = 1) {
+export function twoBraids(surface, floor, size = 1, long = 1) {
   const paths = [];
   const bands = [];
   for (const s of [-1, 1]) {
@@ -191,7 +197,7 @@ export function twoBraids(surface, floor, size = 1) {
     const r = 0.0125 * size;
     for (let i = 1; i <= 9; i += 1) {
       const t = i / 9;
-      const at = root.clone().add(V(s * (0.012 + 0.012 * smooth(t * 2)), -0.17 * t, 0.012 * t).multiplyScalar(size));
+      const at = root.clone().add(V(s * (0.012 + 0.012 * smooth(t * 2)), -0.17 * long * t, 0.012 * t).multiplyScalar(size));
       const stop = floor(at.x, at.z) + r;
       if (at.y < stop) { path.push({ at: at.setY(stop), out: V(s, 0, 0.4).normalize(), size: 0.7 }); break; }
       path.push({ at, out: V(s, 0, 0.4).normalize(), size: 1 - 0.3 * t });

@@ -80,7 +80,7 @@ export function randomHuman(chance = Math.random) {
   const about = (most) => Math.round((chance() * 2 - 1) * most * 20) / 20;
   const ids = (list) => list.map((c) => c.id);
   const look = {
-    ...NEW_LOOK, who: one(HUMAN_FACES).id, figure: about(1), skin: one(SKIN_TONES), hairStyle: one(HAIR_STYLES).id, hair: one(HAIR_COLORS.slice(0, 5)),
+    ...NEW_LOOK, who: one(HUMAN_FACES).id, figure: about(1), skin: one(SKIN_TONES), hairStyle: one(HAIR_STYLES).id, hairLength: about(0.6), hairVolume: about(0.6), hair: one(HAIR_COLORS.slice(0, 5)),
     build: about(1), height: about(0.8), shoulders: about(0.6), tune: Object.fromEntries(HUMAN_FACE_PARTS.map((part) => [part, about(part === 'uneven' ? 0.3 : 0.5)])),
     top: one(HUMAN_TOPS).id, bottom: one(HUMAN_BOTTOMS).id, shirt: one(CLOTHES_COLORS), trousers: some(0.6, CLOTHES_COLORS),
     print: some(0.4, ids(PRINTS)), printColor: one(CLOTHES_COLORS), over: some(0.15, ids(OVERS)), overColor: one(CLOTHES_COLORS),
@@ -112,7 +112,7 @@ export function cleanLook(raw) {
     who, years, age: ageOf(years), figure: share(raw.figure, -1, NEW_LOOK.figure),
     face: raw.face === who ? '' : oneOf(ids(HUMAN_FACES), raw.face), faceMix: share(raw.faceMix, 0, NEW_LOOK.faceMix),
     tune: Object.fromEntries(HUMAN_FACE_PARTS.map((part) => [part, share(raw.tune?.[part], -1, 0)])),
-    hairStyle: oneOf(ids(HAIR_STYLES), raw.hairStyle, NEW_LOOK.hairStyle), hair: color(raw.hair, HAIR_COLORS), skin: color(raw.skin, SKIN_TONES),
+    hairStyle: oneOf(ids(HAIR_STYLES), raw.hairStyle, NEW_LOOK.hairStyle), hairLength: share(raw.hairLength, -1, 0), hairVolume: share(raw.hairVolume, -1, 0), hair: color(raw.hair, HAIR_COLORS), skin: color(raw.skin, SKIN_TONES),
     build: share(raw.build, -1, 0), height: share(raw.height, -1, 0), shoulders: share(raw.shoulders, -1, 0),
     top: oneOf(ids(HUMAN_TOPS), raw.top, NEW_LOOK.top), bottom: oneOf(ids(HUMAN_BOTTOMS), raw.bottom, NEW_LOOK.bottom), shirt: color(raw.shirt), trousers: color(raw.trousers),
     print: oneOf(ids(PRINTS), raw.print), printColor: color(raw.printColor), over: oneOf(ids(OVERS), raw.over), overColor: color(raw.overColor),

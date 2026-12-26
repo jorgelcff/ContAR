@@ -12,7 +12,7 @@ import { SOUNDS, soundAt } from '../utils/mouthShapes';
 import { optimizeModel } from '../utils/optimizeModel';
 import { faceFrame } from '../utils/syntheticJaw';
 import { defaultVoiceFor } from '../utils/ttsVoices';
-import { BODY_ACCESSORIES, CLOTHES_COLORS, HAIR_COLORS, HAIR_STYLES, HEAD_ACCESSORIES, SKIN_TONES, toggleAccessory } from '../utils/avatarMaker';
+import { BODY_ACCESSORIES, CLOTHES_COLORS, HAIR_COLORS, HAIR_GROUPS, HAIR_STYLES, HEAD_ACCESSORIES, SKIN_TONES, toggleAccessory } from '../utils/avatarMaker';
 import { HUMAN_BOTTOMS, HUMAN_FACES, HUMAN_TOPS, YEARS, YEARS_OF, canBePregnant, isWhole, takesCoat } from '../utils/human';
 import { HUMAN_FACE_PARTS, HUMAN_PEOPLE, armHidden, randomHuman, takeOff, withLimb, withYears, wornBy } from '../utils/humanLooks';
 import { HEADWEAR, OVERS } from '../utils/outfits';
@@ -179,6 +179,9 @@ export default function AvatarMakerPage() {
   const [draft] = useState(readDraft);
   const [steps, setSteps] = useState(() => startSteps(draft?.look || HUMAN_PEOPLE[0].look));
   const { look } = steps;
+  const hairNow = HAIR_STYLES.find((h) => h.id === look.hairStyle) || HAIR_STYLES[0];
+  const [hairKind, setHairKind] = useState(''); // of HAIR_GROUPS; none yet, that of the hair on now
+  const hairGroup = hairKind || hairNow.group;
   const [state, setState] = useState('loading'); // loading | ready | failed
   const [attempt, setAttempt] = useState(0);
   const [pose, setPose] = useState('idle');
@@ -449,12 +452,12 @@ export default function AvatarMakerPage() {
           <Group title={t('amPeople')} note={t('amPeopleNote')}>
             <div role="group" aria-label={t('amPeople')} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-2 pt-1">
               {HUMAN_PEOPLE.map((p) => (
-                <button key={p.id} aria-label={t(p.labelKey)} title={t(p.labelKey)} onClick={() => { change(p.look); setClose(false); }} className="h-28 w-20 shrink-0 overflow-hidden rounded-lg border-2 border-gray-700 bg-[#dfe3ea] hover:border-cyan-400">
+                <button key={p.id} aria-label={t(p.labelKey)} title={t(p.labelKey)} onClick={() => { change(p.look); setHairKind(''); setClose(false); }} className="h-28 w-20 shrink-0 overflow-hidden rounded-lg border-2 border-gray-700 bg-[#dfe3ea] hover:border-cyan-400">
                   <img src={p.picture} alt="" className="h-full w-full object-cover" />
                 </button>
               ))}
             </div>
-            <button onClick={() => { change(randomHuman()); setClose(false); }} className={`self-start ${chip(false)}`}>{t('amSurprise')}</button>
+            <button onClick={() => { change(randomHuman()); setHairKind(''); setClose(false); }} className={`self-start ${chip(false)}`}>{t('amSurprise')}</button>
           </Group>
 
           <div role="group" aria-label={t('amParts')} className="flex flex-wrap gap-2">
@@ -514,9 +517,19 @@ export default function AvatarMakerPage() {
           {part === 'top' && (
             <>
               <Group title={t('amHair')}>
-                <Pictures label={t('amHairFrom')} items={HAIR_STYLES} value={look.hairStyle} onPick={(id) => change({ hairStyle: id })} />
-                <Colors label={t('amHair')} colors={HAIR_COLORS} value={look.hair} onPick={(c) => change({ hair: c })} />
+                {/* One kind at a time: all 39 pictures at once were a long way to scroll on a phone. */}
+                <div role="group" aria-label={t('amHairKind')} className="flex flex-wrap gap-2">
+                  {Object.entries(HAIR_GROUPS).map(([id, key]) => <button key={id} aria-pressed={hairGroup === id} onClick={() => setHairKind(id)} className={chip(hairGroup === id)}>{t(key)}</button>)}
+                </div>
+                <Pictures named label={t(HAIR_GROUPS[hairGroup])} items={HAIR_STYLES.filter((h) => h.group === hairGroup)} value={look.hairStyle} onPick={(hairStyle) => change((was) => (hairStyle === was.hairStyle ? {} : { hairStyle, hairLength: 0, hairVolume: 0 }))} />
               </Group>
+              {hairNow.adjusts && (
+                <Group title={t('amHairAdjust')}>
+                  {hairNow.adjusts.includes('l') && <Slider id="hairLength" value={look.hairLength} onPick={(hairLength) => change({ hairLength })} />}
+                  {hairNow.adjusts.includes('v') && <Slider id="hairVolume" value={look.hairVolume} onPick={(hairVolume) => change({ hairVolume })} />}
+                </Group>
+              )}
+              <Group title={t('amHairColor')}><Colors label={t('amHair')} colors={HAIR_COLORS} value={look.hair} onPick={(c) => change({ hair: c })} /></Group>
             </>
           )}
 

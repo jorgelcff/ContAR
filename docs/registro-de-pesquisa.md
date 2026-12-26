@@ -103,6 +103,8 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 26/12/2026 | Gravidez como medida do corpo, para qualquer silhueta, só a partir de 18 anos | Representar mais pessoas sem ligar gravidez a um tipo de corpo; nunca numa criança ou adolescente | Decisão de projeto |
 | 26/12/2026 | Tudo o que se põe e tira fica numa aba só, Acessórios, e uma lista mostra o que o personagem está usando, com um botão para tirar cada coisa | Os itens ficavam em quatro abas, e o autor não achava como tirar | Uso pelo autor; falta observar outras pessoas |
 | 26/12/2026 | A cor de cabelo escolhida vale também para crespo, tranças e dreads | Não fazia nada neles: uma pessoa idosa de cabelo crespo não podia ter cabelo grisalho | Defeito encontrado na conferência |
+| 26/12/2026 | Onze cabelos novos (39 no total): liso, ondulado, cacheado e crespo longos; chanel e liso no ombro; calvície parcial e cabelo ralo; coque alto, meio preso e trança única. Os cortes que permitem ganham controle de comprimento e de volume | Contados por tipo, os 28 eram onze curtos parecidos e só dois compridos, os dois lisos e nenhum abaixo do ombro; entre careca e cabelo cheio não havia nada, o que pesa nas pessoas idosas | Contagem da própria lista, a pedido do autor. Se a lista basta para as pessoas se reconhecerem, **só um teste com elas responde** |
+| 26/12/2026 | Os cabelos aparecem um tipo por vez, com o nome embaixo; a escolha volta ao comprimento e volume do corte quando se troca de corte | Trinta e nove miniaturas de uma vez ficam longe de percorrer no celular; a miniatura mostra o corte como ele vem | Projeto, a validar com quem usa |
 
 ### O criador diante das 17 diretrizes de Zhang et al.
 
@@ -258,6 +260,9 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - Mesmo teste: muletas, andador e bengala vistos parado e em cinco poses. Muletas e andador são soltos quando a pose levanta a mão, e a muleta solta fica pendurada pelo apoio do antebraço.
 - Falta neste corpo: os dentes de cima quase não aparecem quando ele fala; o jaleco e o casaco não são oferecidos com a túnica, que os atravessava.
 - Não testado: celular real, RA, voz real, leitor de tela, e a opinião de quem usa muleta, andador, prótese ou aparelho, ou vive com amputação.
+- 26/12/2026, variedade dos cabelos, branch `feat/cabelos-variedade`, computador sem GPU com Chromium, julgado em imagem parada: os cabelos soltos vistos em quatro poses, em adulto e criança, com jaleco, cadeira de rodas, óculos, fone e aparelho auditivo. Salvos, seis personagens com eles ficaram entre 0,81 e 1,34 MB e 44 a 86 mil triângulos; na primeira versão chegavam a 1,59 MB e 105 mil, e as mechas foram reduzidas.
+- Limites destes cabelos: são presos à cabeça e não balançam, então ao baixar muito a cabeça a parte que estava nas costas se afasta delas; em criança, a mecha da frente ainda some um pouco na camiseta sobre o ombro.
+- Não testado: celular real, RA e o desempenho de dois personagens de cabelo longo juntos.
 
 ## Em aberto
 
@@ -321,7 +326,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 25/12/2026 | Criador sobre o MakeHuman, ao lado do atual, na página de teste | `9444053` |
 | 25/12/2026 | Poses refeitas, com movimento e expressão no rosto; estampas e cabelo curto do corpo novo | `3bb5167` |
 | 25/12/2026 | Corpo do MakeHuman acabado (cabelo, pele, roupa, arquivo menor) e único no criador | `90f7bae` |
-| 26/12/2026 | Cabelos em mechas e nove novos, acessórios medidos na orelha, lado da prótese, amputação, gravidez, muletas, andador e lista do que se usa | branch `feat/cabelos-acessorios-inclusao` |
+| 26/12/2026 | Cabelos em mechas e nove novos, acessórios medidos na orelha, lado da prótese, amputação, gravidez, muletas, andador e lista do que se usa | `f57d9e3` |
+| 26/12/2026 | Cabelos longos e médios, calvície parcial, presos, controle de comprimento e volume, lista por tipo | branch `feat/cabelos-variedade` |
 
 ## Como manter
 

@@ -1,5 +1,6 @@
 import { AREA, hexToRgb, isEar, skinBase } from './avatarMaker';
 import { canHaveBeard, layBeard, layMarks, vitiligoAt } from './skinMarks';
+import { Vector3 } from 'three';
 import { ageOf } from './human';
 
 /**
@@ -83,7 +84,7 @@ const between = (x, xs, ys) => {
  * that hair ends, every 5 degrees around the head it came from, and
  * scripts/makehuman.py cut the hair itself along it.
  */
-export function rootsOf(body, { at, triangle, inside, index, place, uv }, line) {
+export function rootsOf(body, { at, triangle, inside, index, place, uv }, line, bare = null, thin = 1) {
   const { mid, rise } = body.more;
   const [here, there] = [rise.map((r) => r[0]), rise.map((r) => r[1])];
   const turns = line.map((_, i) => i * 5);
@@ -93,12 +94,19 @@ export function rootsOf(body, { at, triangle, inside, index, place, uv }, line) 
     const turn = (Math.atan2(Math.abs(x) * 1.05, z + 0.082) * 180) / Math.PI;
     over[i] = between(y, here, there) - between(turn, turns, line);
   }
+  // Of a head going bald, no roots where its hair is gone.
+  const gone = bare && Float32Array.from(over, (_, i) => {
+    const [x, y, z] = [0, 1, 2].map((c) => place[i * 3 + c] - mid[c] - [0, 0.025, -0.085][c]);
+    const l = Math.hypot(x, y, z) || 1;
+    return bare(new Vector3(x / l, y / l, z / l));
+  });
   return Float32Array.from(at, (k, n) => {
     if (uv[n * 2] > 0.9 || isEar(uv[n * 2], uv[n * 2 + 1])) return 0;
     const [f, a, b] = [triangle[k], inside[k * 2], inside[k * 2 + 1]];
     const up = over[index[f]] * (1 - a - b) + over[index[f + 1]] * a + over[index[f + 2]] * b;
     const grain = Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1;
-    return Math.min(1, Math.max(0, (up + 0.0025 + (grain - 0.5) * 0.003) / 0.006)) * 0.94;
+    const left = gone ? Math.max(0, 1 - 1.15 * (gone[index[f]] * (1 - a - b) + gone[index[f + 1]] * a + gone[index[f + 2]] * b)) : 1;
+    return Math.min(1, Math.max(0, (up + 0.0025 + (grain - 0.5) * 0.003) / 0.006)) * 0.94 * left * (thin < 1 ? thin * (0.6 + 0.8 * grain) : 1);
   });
 }
 
@@ -116,9 +124,9 @@ function sample(sheet, size, u, v, c) {
  * @param {{shaded: boolean, partings: Function|null, points: Float32Array}} head  `points`: where each vertex is now
  * @returns {(px: Uint8ClampedArray, look: object) => void}  paints a whole picture
  */
-export function skinPainter(body, { young, old, share }, { shaded, partings, points, line }) {
+export function skinPainter(body, { young, old, share }, { shaded, partings, points, line, bare: bald = null, thin = 1 }) {
   const { mouth, triangle, inside, index, place, at, uv, crown } = stillOf(body);
-  const roots = line && rootsOf(body, stillOf(body), line);
+  const roots = line && rootsOf(body, stillOf(body), line, bald, thin);
   const bare = new Uint8ClampedArray(young);
   if (old) for (let i = 0; i < bare.length; i += 1) bare[i] = young[i] * (1 - share) + old[i] * share;
   // How far each spot of the scalp is from a parting, for braids.
@@ -179,7 +187,7 @@ export function skinPainter(body, { young, old, share }, { shaded, partings, poi
       for (let n = 0; n < at.length; n += 1) if (roots[n] > 0) for (let c = 0; c < 3; c += 1) px[at[n] * 4 + c] += (ink[c] - px[at[n] * 4 + c]) * roots[n];
     }
     if (shaded || partings) {
-      const ink = [40, 34, 29];
+      const ink = shaded ? hexToRgb(look.hair || HAIR).map((c) => c * 0.5) : [40, 34, 29];
       for (let n = 0; n < at.length; n += 1) {
         if (crown[n] <= 0) continue;
         // Thinner toward the hairline, where hair is short and fine.

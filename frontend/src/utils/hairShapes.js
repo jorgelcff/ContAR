@@ -632,7 +632,7 @@ export function drawBraid(size) {
     for (const side of [0, 1]) {
       for (let k = 0; k < 26; k += 1) {
         const at = k / 26;
-        const l = 24 + 46 * Math.sin(at * Math.PI) + random() * 14;
+        const l = 36 + 32 * Math.sin(at * Math.PI) + random() * 14;
         ctx.strokeStyle = tone(l, l, l);
         ctx.lineWidth = size * 0.018;
         const y = (row + side * 0.5 + at * 0.44) * size;

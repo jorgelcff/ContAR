@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { BODY_ACCESSORIES, HAIR_STYLES, hexToRgb, isEar } from './avatarMaker';
-import { giveAid, growHair, headCloud, onHead, replaceLimb, turnEye, wearAccessory, wearGarments, wearOnBody, wearOnHead } from './avatarBuild';
+import { BODY_ACCESSORIES, HAIR_STYLES, hairSizes, hexToRgb, isEar } from './avatarMaker';
+import { giveAid, dressedCloud, growHair, headCloud, onHead, replaceLimb, turnEye, wearAccessory, wearGarments, wearOnBody, wearOnHead } from './avatarBuild';
 import { cloudOf } from './garments';
 import { COMBS, drawLock, hairLocks, ponytail, twoBraids } from './hairLocks';
+import { oneBraid, topKnot } from './hairLong';
 import { drawBraid, hairTint, headSurface, shouldersUnder } from './hairShapes';
 import { HAIR, SIZE, skinPainter } from './humanPaint';
 import { readPack } from './humanPack';
@@ -292,15 +293,17 @@ export async function buildHuman(look, { loadImage }) {
   scene.updateMatrixWorld(true);
   const stands = cloudOf(skin);
   // Everything measured on the head must see all of it, and what is worn hides the rest later.
-  const { partings = null, dyed: grown = [] } = style?.made ? growHair(scene, style.made) : {};
-  const locks = combed ? layHair(scene, ...combed, style) : [];
+  const sizes = hairSizes(look, style || {});
+  const { partings = null, dyed: grown = [] } = style?.made || style?.falls ? growHair(scene, style.id, { ...sizes, over: Boolean(look.over) && takesCoat(look.top) }) : {};
+  const locks = combed ? layHair(scene, ...combed, style, sizes) : [];
+  const comb = COMBS[style?.id];
   skin.geometry.setIndex(seen);
   const { aid, accessories = [], gaze } = look;
   const over = takesCoat(look.top) ? look.over : '';
   const dyeMade = wearGarments(scene, { skirt, over, seated: aid === 'wheelchair', belly: measuresOf(look).measures.belly || 0 });
   const dyeHead = wearOnHead(scene, look.headwear);
   const dataOf = (image) => image && canvasOf(image).ctx.getImageData(0, 0, SIZE, SIZE).data;
-  const paintSkin = skinPainter(body, { young: dataOf(youngSkin), old: dataOf(oldSkin), share: skins.share }, { shaded: Boolean(style?.made) && !partings, partings, points: stands, line: combed?.[0].more.line });
+  const paintSkin = skinPainter(body, { young: dataOf(youngSkin), old: dataOf(oldSkin), share: skins.share }, { shaded: Boolean(style?.made || style?.falls) && !partings, partings, points: stands, line: combed?.[0].more.line, bare: comb?.bare, thin: comb?.thin });
 
   const printed = printer(dyed, list);
   const paint = (colors) => {
@@ -310,8 +313,9 @@ export async function buildHuman(look, { loadImage }) {
     sheet.ctx.putImageData(px, 0, 0);
     skinMap.needsUpdate = true;
     browMaterial.color.set(now.hair || HAIR).multiplyScalar(0.8);
-    for (const material of locks) material.color.copy(material.userData.tint ? hairTint(now.hair || HAIR) : new THREE.Color(now.hair || HAIR));
-    for (const material of grown) material.color.copy(hairTint(now.hair || HAIR));
+    const [asIs, lit] = [new THREE.Color(now.hair || HAIR), hairTint(now.hair || HAIR)];
+    for (const material of locks) material.color.copy(asIs).multiplyScalar(material.userData.drawnDark ? 2 : 1);
+    for (const material of grown) material.color.copy(material.userData.plain ? asIs : lit);
     for (const { material, dye } of dyed) material.color.set(dyeOf(dye, now));
     printed(now);
     dyeMade({ ...now, trousers: dyeOf('skirt', now) });
@@ -345,7 +349,7 @@ export async function lookToFile(look, tools, name) {
  * what is close to the skin keeps how far it stood off it, and what hangs or
  * stands out grows with the head.
  */
-function layHair(model, hair, image, style) {
+function layHair(model, hair, image, style, { long, full }) {
   const { body, head, points, mid, size } = headCloud(model);
   const heart = new THREE.Vector3(0, 0.025, -0.085);
   const centre = mid.clone().addScaledVector(heart, size);
@@ -357,15 +361,18 @@ function layHair(model, hair, image, style) {
   const out = new Float32Array(place.length);
   const clear = hair.more.painted ? 0.0018 : 0.0013;
   const [p, d, near] = [0, 0, 0].map(() => new THREE.Vector3());
+  const heights = hair.more.painted ? lift.map((v) => v * full * (COMBS[style.id]?.bare ? 0.4 : 1)) : lift;
   // How much wider or longer than the other head this one is, over its hair.
   const reach = (x, y, z) => surface.around(new THREE.Vector3(x, y, z).normalize());
   const scale = new THREE.Vector3((reach(1, 0.5, 0) + reach(-1, 0.5, 0)) / 0.163, reach(0, 1, 0) / 0.093, (reach(0, 0.3, 1) + reach(0, 0.3, -1)) / 0.203);
   for (let i = 0; i < lift.length; i += 1) {
     p.fromArray(place, i * 3).sub(heart);
     d.copy(p).normalize();
+    // Longer or shorter from the ears down, where it only hangs.
+    if (long !== 1 && p.y < -0.05) p.y = -0.05 + (p.y + 0.05) * long;
     p.multiply(scale);
     const skin = surface.around(d);
-    near.copy(d).multiplyScalar(skin + Math.max(clear, lift[i] * size));
+    near.copy(d).multiplyScalar(skin + Math.max(clear, heights[i] * size));
     // Down the neck there is no head to keep to.
     const t = Math.min(1, Math.max(0, (lift[i] - 0.012) / 0.03, (-0.085 - place[i * 3 + 1]) / 0.03));
     near.lerp(p, t * t * (3 - 2 * t));
@@ -391,14 +398,19 @@ function layHair(model, hair, image, style) {
     for (let f = 0; f < locks.length; f += 3) if (!over[locks[f]] && !over[locks[f + 1]] && !over[locks[f + 2]]) kept.push(locks[f], locks[f + 1], locks[f + 2]);
   }
   kept = hair.more.painted ? inOnePiece(kept, out) : kept;
-  geometry.setIndex(kept);
+  const comb = COMBS[style.id];
+  const towards = (i) => d.fromArray(place, i * 3).sub(heart).normalize();
+  // The cap ends where scalp shows; of hair gone thin there is none, only locks over its roots.
+  geometry.setIndex(comb?.thin ? [] : comb?.bare ? kept.filter((_, n) => [0, 1, 2].every((k) => comb.bare(towards(kept[n - (n % 3) + k])) < 0.3)) : kept);
   geometry.computeVertexNormals();
   const material = cloth(image, { alphaTest: hair.more.painted ? 0.4 : 0.3, side: THREE.DoubleSide, roughness: 0.75 });
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.name = 'h_wig';
-  model.add(mesh);
-  mesh.updateMatrixWorld(true);
-  head.attach(mesh);
+  if (!comb?.thin) {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = 'h_wig';
+    model.add(mesh);
+    mesh.updateMatrixWorld(true);
+    head.attach(mesh);
+  }
 
   const dyed = [material];
   const pieces = [];
@@ -410,7 +422,6 @@ function layHair(model, hair, image, style) {
     return dyed.at(-1);
   };
   const band = new THREE.MeshStandardMaterial({ color: '#c0476b', roughness: 0.7 });
-  const comb = COMBS[style.id];
   if (comb) {
     const { line } = hair.more;
     const above = Float32Array.from(lift, (_, i) => {
@@ -418,17 +429,19 @@ function layHair(model, hair, image, style) {
       const k = Math.floor(at);
       return place[i * 3 + 1] - line[k] - (line[k + 1] - line[k]) * (at - k);
     });
-    pieces.push([hairLocks({ points: out, index: kept, above }, surface, comb, size), lock()]);
+    pieces.push([hairLocks({ points: out, index: kept, above }, surface, { ...comb, length: comb.length * long, lift: comb.lift * full, stand: (e) => Math.min(1, comb.stand(e) * full) }, size), lock()]);
   }
-  if (style.tied === 'tail') { const tail = ponytail(surface, size); pieces.push([tail.locks, lock()], [tail.bands, band]); }
-  if (style.tied === 'braids') {
-    const two = twoBraids(surface, shouldersUnder(points, centre), size);
+  if (style.tied === 'tail') { const tail = ponytail(surface, size, { long, full }); pieces.push([tail.locks, lock()], [tail.bands, band]); }
+  if (style.tied === 'knot') { const knot = topKnot(surface, size * full); pieces.push([knot.locks, lock()], [knot.bands, band]); }
+  if (style.tied === 'braids' || style.tied === 'braid') {
+    const two = (style.tied === 'braid' ? oneBraid : twoBraids)(surface, shouldersUnder(dressedCloud(model, points), centre), size, long);
     const map = new THREE.CanvasTexture(drawBraid(256));
     map.wrapS = map.wrapT = THREE.RepeatWrapping;
     map.colorSpace = THREE.SRGBColorSpace;
     map.flipY = false;
     const plait = new THREE.MeshStandardMaterial({ map, roughness: 0.75 });
-    plait.userData.tint = true;
+    // So that it is no lighter than the hair it comes from.
+    plait.userData.drawnDark = true;
     dyed.push(plait);
     pieces.push([two.braids, plait], [two.bands, band]);
   }

@@ -105,6 +105,9 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 26/12/2026 | A cor de cabelo escolhida vale também para crespo, tranças e dreads | Não fazia nada neles: uma pessoa idosa de cabelo crespo não podia ter cabelo grisalho | Defeito encontrado na conferência |
 | 26/12/2026 | Onze cabelos novos (39 no total): liso, ondulado, cacheado e crespo longos; chanel e liso no ombro; calvície parcial e cabelo ralo; coque alto, meio preso e trança única. Os cortes que permitem ganham controle de comprimento e de volume | Contados por tipo, os 28 eram onze curtos parecidos e só dois compridos, os dois lisos e nenhum abaixo do ombro; entre careca e cabelo cheio não havia nada, o que pesa nas pessoas idosas | Contagem da própria lista, a pedido do autor. Se a lista basta para as pessoas se reconhecerem, **só um teste com elas responde** |
 | 26/12/2026 | Os cabelos aparecem um tipo por vez, com o nome embaixo; a escolha volta ao comprimento e volume do corte quando se troca de corte | Trinta e nove miniaturas de uma vez ficam longe de percorrer no celular; a miniatura mostra o corte como ele vem | Projeto, a validar com quem usa |
+| 26/12/2026 | Os onze cabelos feitos por código em `ae99d41` foram refeitos. Chanel, liso no ombro, longo liso, coque e trança única, mais o rabo de cavalo, passam a ser modelos de artistas do MakeHuman, feitos para este corpo (CC0). Ondulado, cacheado, crespo solto e meio preso são derivados deles; calvície e cabelo ralo, do cabelo penteado para trás | O autor apontou que estavam muito estranhos. **Hipótese descartada:** que mechas longas geradas uma a uma por código bastassem. As contas (nada dentro da cabeça, peso, comprimento) passavam, e a aparência não | Uso pelo autor; guias de cabelo para jogos (ver Referências): camada cheia que dá o volume, fios no desenho, mechas soltas só na borda |
+| 26/12/2026 | Mais sete cortes dos mesmos artistas (46 no total): curto jogado de lado, penteado para trás, chanel virado para dentro, chanel com risca de lado, repicado com franja, liso com franja reta, longo sobre os ombros | Estavam nos mesmos dados, prontos para este corpo | Projeto, a validar com quem usa |
+| 26/12/2026 | Comprimento e volume só onde mudam algo: saíram da calvície, do coque alto e dos dois curtos novos; o longo sobre os ombros cresce no máximo 15% | Com pouco volume o cabelo entrava no couro cabeludo; mais comprido, o que cai no peito atravessava a camiseta | Conferência com os controles nos extremos |
 
 ### O criador diante das 17 diretrizes de Zhang et al.
 
@@ -164,6 +167,9 @@ Várias foram lidas só em parte ou por extração automática. **Abra o origina
 | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) e [versão em glTF](https://github.com/ch-bas/rocketbox-threejs) | 115 pessoas prontas, MIT, com formas de boca. Licença lida; todas vistas em miniatura | Trocar rosto, cabelo ou roupa; variedade: a maioria dos adultos comuns é branca, e há 4 crianças |
 | [Anny, Naver Labs](https://arxiv.org/abs/2511.03589) | Modelo de corpo de todas as idades feito sobre o MakeHuman. Só o resumo lido | Cabelo, roupa e textura |
 | Referência de crescimento da OMS, 5 a 19 anos | Estatura mediana por idade, média entre meninas e meninos, usada para a altura das crianças. Valores transcritos sem reabrir a tabela oficial: conferir antes de citar | Crianças brasileiras em particular |
+| [Curly hair, Thomas Sykutera](https://gamesartist.co.uk/curly-hair-character-breakdown-thomas-sykutera/); guia de cabelo para jogos do site 80.lv; Scheuermann, SIGGRAPH 2004 | Como se faz cabelo em tempo real: base opaca, camadas com falhas por cima, mechas finas na silhueta. Lidos em parte, por resumo automático | Cabelo crespo e cacheado têm pouco material; o que foi feito aqui foi ajustado à vista |
+| [Escala de Norwood, Healthline](https://www.healthline.com/health/norwood-scale) | Por onde o cabelo recua: têmporas e topo primeiro, faixa nos lados e atrás no fim. Lida por resumo automático. É fonte de divulgação, não artigo | Queda de cabelo em mulheres, que segue outro desenho |
+| Cabelos da comunidade do MakeHuman, por MargaretToigo, Cortu, RehmanPolanski, culturalibre e sonntag78 (makehumancommunity.org) | Modelos em CC0. Licença lida no pacote de onde vieram | A página de cada um não foi aberta |
 
 As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 
@@ -263,6 +269,9 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - 26/12/2026, variedade dos cabelos, branch `feat/cabelos-variedade`, computador sem GPU com Chromium, julgado em imagem parada: os cabelos soltos vistos em quatro poses, em adulto e criança, com jaleco, cadeira de rodas, óculos, fone e aparelho auditivo. Salvos, seis personagens com eles ficaram entre 0,81 e 1,34 MB e 44 a 86 mil triângulos; na primeira versão chegavam a 1,59 MB e 105 mil, e as mechas foram reduzidas.
 - Limites destes cabelos: são presos à cabeça e não balançam, então ao baixar muito a cabeça a parte que estava nas costas se afasta delas; em criança, a mecha da frente ainda some um pouco na camiseta sobre o ombro.
 - Não testado: celular real, RA e o desempenho de dois personagens de cabelo longo juntos.
+- 26/12/2026, cabelos refeitos, branch `feat/cabelos-refeitos`, computador sem GPU com Chromium, julgado em imagem parada e lado a lado com os de `ae99d41`: os dezenove cortes novos ou refeitos vistos de frente, de lado e de trás, em adulto e criança, em três poses, com casaco, óculos e fone, e com os controles nos extremos. Salvos, nove personagens ficaram entre 0,75 e 1,30 MB e 37 a 67 mil triângulos (o crespo solto, de 93 mil para 51 mil ao não subdividir a malha).
+- Limites: o cabelo longo segue as costas, mas não balança; no comprimento mínimo, o longo liso fica com a ponta irregular; na trança única loira aparecem manchas do desenho de origem.
+- Não testado: celular real, RA, e a opinião de quem tem cabelo cacheado ou crespo sobre como ficaram.
 
 ## Em aberto
 
@@ -327,7 +336,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 25/12/2026 | Poses refeitas, com movimento e expressão no rosto; estampas e cabelo curto do corpo novo | `3bb5167` |
 | 25/12/2026 | Corpo do MakeHuman acabado (cabelo, pele, roupa, arquivo menor) e único no criador | `90f7bae` |
 | 26/12/2026 | Cabelos em mechas e nove novos, acessórios medidos na orelha, lado da prótese, amputação, gravidez, muletas, andador e lista do que se usa | `f57d9e3` |
-| 26/12/2026 | Cabelos longos e médios, calvície parcial, presos, controle de comprimento e volume, lista por tipo | branch `feat/cabelos-variedade` |
+| 26/12/2026 | Cabelos longos e médios, calvície parcial, presos, controle de comprimento e volume, lista por tipo | `ae99d41` |
+| 26/12/2026 | Onze cabelos refeitos a partir de modelos de artistas, e sete novos | branch `feat/cabelos-refeitos` |
 
 ## Como manter
 

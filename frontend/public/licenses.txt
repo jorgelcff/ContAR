@@ -70,7 +70,12 @@ The colours were adapted to tint each character's own texture.
 The measured body of the character maker (frontend/public/characters/human):
 its shapes, skins, eyes, teeth and clothes are data of the MakeHuman project,
 released under CC0 1.0 (public domain). No credit is required; ContAR gives it.
-The hairs in the same folder come from the VALID library, under the MIT License
-above. ContAR changed and packed all of them (frontend/scripts/makehuman.py).
+Hair in the same folder comes from two places. The short styles come from the
+VALID library, under the MIT License above. The bobs, the longer hair, the tied
+styles and the combed one come from MakeHuman (CC0 1.0): its own hairs, and hairs shared with
+its community by MargaretToigo, Cortu, RehmanPolanski, culturalibre and
+sonntag78 (makehumancommunity.org). ContAR changed and packed all of them, and
+made the wavy, curly, coily, half up and balding ones out of these
+(frontend/scripts/makehuman.py, frontend/src/utils/hairLaid.js).
 https://static.makehumancommunity.org/about/license.html
 https://github.com/makehumancommunity/mpfb2

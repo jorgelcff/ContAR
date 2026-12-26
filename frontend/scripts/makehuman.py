@@ -109,6 +109,11 @@ WORN = {
     'cropped': ('male_casualsuit06', [([1], 'trousers')], ('leg', 1.12)),
     'sneakers': ('shoes05', [(None, 'shoes')], None),
 }
+HAIRS = {  # id: the hairstyle it comes from, made for this body by MakeHuman's artists
+    'bob': 'toigo_blunt_bob_with_bangs', 'lob': 'toigo_blunt_bob', 'curledbob': 'toigo_curled_under_bob', 'layers': 'sonntag78_junglebook_hair', 'longstraight': 'long01',
+    'longsleek': 'culturalibre_hair_01', 'flatfringe': 'cortu_straight_bangs', 'ponytail': 'ponytail01', 'topknot': 'rehmanpolanski_hair_bun_brown', 'onebraid': 'braid01',
+    'sidebob': 'bob02', 'combed': 'short04', 'swept': 'culturalibre_hair_02',
+}
 FACE = {k: v for k, v in dict(eyes='high-poly', lashes='eyelashes01', teeth='teeth_base', tongue='tongue01').items()}
 BROWS = ['eyebrow001', 'eyebrow004', 'eyebrow006', 'eyebrow009']
 loaded = {i: glb(H + PROXY[i]['file']) for i in {w[0] for w in WORN.values()} | set(FACE.values()) | set(BROWS)}
@@ -118,6 +123,7 @@ need[MAN['groundVerts']] = True
 for i, (A, _) in loaded.items():
     need[A['_REFS'].astype(int)] = True
     for a, b, _d in PROXY[i]['scale']: need[[a, b]] = True
+for v in HAIRS.values(): loaded[v] = glb(H + PROXY[v]['file'])  # after what is needed was counted: hair holds on to what the rest keeps
 KEPT = np.nonzero(need)[0]; NEW = np.full(N, -1); NEW[KEPT] = np.arange(len(KEPT))
 
 # ---- four ages
@@ -250,7 +256,7 @@ def put(p, name, proxy, take=None):
     refs, shares, off = A['_REFS'].astype(int)[use].copy(), A['_REFW'].astype(float)[use].copy(), A['_OFFS'][use].astype(float).copy()
     # Some hang from three vertices far off to one side: on another body those
     # spots flew away as spikes. They go with the nearest vertex instead.
-    wild = np.nonzero(np.abs(shares).max(1) > 2.2)[0]
+    wild = np.nonzero((np.abs(shares).max(1) > 2.2) | (NEW[refs] < 0).any(1))[0]
     if len(wild):
         spot = placed(proxy)[use][wild]; by = cKDTree(MID[:BODY]).query(spot)[1]
         s = np.array([abs(MID[a, k] - MID[b, k]) / d for k, (a, b, d) in enumerate(PROXY[proxy]['scale'])])
@@ -462,4 +468,36 @@ for f in sorted(x for x in os.listdir(sys.argv[5]) if x.endswith('.json')):
     p.save('hair-' + hid)
     x0, y0, x1, y1 = [int(round(z * 1024)) for z in (*lo, *hi)]
     webp(Image.fromarray(np.dstack([lum] * 3 + [a]).astype('u1')[y0:y1, x0:x1]).resize((512, 512), Image.LANCZOS), 'hair-' + hid, 80)
+# ---- hair made for this body, already held by it
+for hid, proxy in HAIRS.items():
+    p = Pack(); scale = put(p, 'p0', proxy); p.more = dict(scale=scale, laid=True); p.save('hair-' + hid)
+    a = np.asarray(Image.open(H + PROXY[proxy]['texture']).convert('RGBA')).astype('f4'); alpha = a[..., 3]; lum = a[..., :3] @ [.3, .59, .11]
+    # Drawn with broad black and white bands: the light here is real, so only the strands stay, and a little of the shade.
+    used = (alpha > 100).astype('f4'); w = nd.gaussian_filter(used, 40) + 1e-3; wide = nd.gaussian_filter(lum * used, 40) / w; wide = np.maximum(nd.gaussian_filter(lum * used, 9) / (nd.gaussian_filter(used, 9) + 1e-3), 1) if hid == 'onebraid' else wide; mean = (lum * used).sum() / used.sum()
+    near = nd.distance_transform_edt(used < .5, return_distances=False, return_indices=True)
+    # The braid's is all patches of black and white: more of the strands alone, there.
+    keep_, floor_ = (.38, 120) if hid == 'onebraid' else (.55, 45)
+    lum = np.clip(185 * (np.maximum(lum, 6) / np.maximum(wide, 12)) ** keep_ * (np.maximum(wide, 12) / mean) ** (.1 if hid == 'onebraid' else .25), floor_, 255)[tuple(near)]
+    save_ = lambda lum, alpha, name: webp(Image.fromarray(np.dstack([lum] * 3 + [alpha]).clip(0, 255).astype('u1')).resize((512, 512), Image.LANCZOS), 'hair-' + name, 82)
+    if hid == 'longstraight':
+        # Its upper half has no strands at all, only shade: some are drawn, going down as it does.
+        fine = nd.gaussian_filter(np.random.default_rng(3).standard_normal((1024, 1024)), (60, .8)); broad = nd.gaussian_filter(np.random.default_rng(4).standard_normal((1024, 1024)), (160, 5))
+        lum = np.clip(lum * (.94 + .085 * fine / fine.std() + .05 * broad / broad.std()), 45, 255)
+    save_(lum, alpha, hid)
+    if hid == 'longstraight':
+        # The same sheet with the waves drawn for 'layers', and each lock a little off its neighbour's beat.
+        yy, xx = np.mgrid[0:1024, 0:1024].astype('f4'); wavy_ = np.asarray(Image.open(H + PROXY[HAIRS['layers']]['texture']).convert('RGBA')).astype('f4')[60:900]
+        wavy_ = wavy_[..., :3] @ [.3, .59, .11]; wavy_ = 185 * (np.maximum(wavy_, 6) / np.maximum(nd.gaussian_filter(wavy_, 40), 12)) ** .6
+        across = np.abs((xx * 1.35) % 2046 - 1023); shift = np.clip((yy - 180) / 250, 0, 1) * 8 * np.sin(yy / 24 + nd.gaussian_filter1d(np.interp(np.arange(1024), np.arange(0, 1025, 32), np.random.default_rng(5).uniform(0, 3, 33)), 9)[None, :])
+        save_(nd.map_coordinates(wavy_, [np.abs((yy * 1.15) % 1678 - 839), across], order=1, mode='nearest'), nd.map_coordinates(alpha, [yy, np.clip(xx + shift, 0, 1023)], order=1, mode='nearest'), 'longwavy')
+    if hid == 'combed':
+        # Going bald: which spots still have hair, told in space and frayed strand by
+        # strand. `bareAt` of utils/hairLaid.js is the same, for the roots on the skin.
+        P = placed(proxy); A, I = loaded[proxy]; eye_ = np.mean([MID[b['head']].mean(0) for b in MAN['bones'] if b['name'].split(':')[-1] in ('LeftEye', 'RightEye')] or [placed('high-poly').mean(0)], 0)
+        where, inside_ = spread(A['TEXCOORD_0'].astype(float), P - eye_, I.reshape(-1, 3)); d = where - [0, .025, -.085]; d /= np.linalg.norm(d, axis=2, keepdims=True); x_, y_, z_ = d[..., 0], d[..., 1], d[..., 2]
+        sm = lambda t: (lambda q: q * q * (3 - 2 * q))(np.clip(t, 0, 1))
+        rng = np.random.default_rng(9); hairs_ = np.clip((lum - nd.gaussian_filter(lum, 12)) / 60, -1, 1) + .35 * nd.gaussian_filter(rng.standard_normal(lum.shape), 1.2) / .24
+        for name, bare, frayed in (('balding', sm((y_ - .3 - .1 * sm(-z_) + .14 * sm((z_ - .15) / .35)) / .2), .6),
+                                   ('thinning', np.maximum(sm((z_ - .56 + .3 * sm(np.abs(x_) / .5)) / .2) * sm((y_ - .22 - .1 * sm(np.abs(x_) / .5)) / .2), .12 + .6 * sm(1.3 - np.linalg.norm(d - [0, .93, -.36], axis=2) / .4)), .7)):
+            left = np.clip((.5 - bare + frayed * np.clip(hairs_, -1, 1) * .5) / .12 + .5, 0, 1); v_, u_ = np.mgrid[0:1024, 0:1024] / 1024; left[np.abs(u_ - .5) < .1 + (v_ - .49) * 1.64] = 1; save_(lum, alpha * left, name)  # not the loose strips, many of which share one drawing: humanBuild.js leaves them out
 print('total', sum(os.path.getsize(OUT + f) for f in os.listdir(OUT)) // 1024, 'KB')

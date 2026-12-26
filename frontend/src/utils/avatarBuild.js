@@ -7,8 +7,6 @@ import {
 import { artificialLeg, cane, crutch, sit, walker, wheelchair } from './aidShapes';
 import { cloudAt, drawSunflowers, lanyard, pump, sensor, sensorSpot } from './wearables';
 import { coatOf } from './coat';
-import { drawLock } from './hairLocks';
-import { FALLS, knotBand, looseHair } from './hairLong';
 import { cloudOf, drawCloth, skirtOf } from './garments';
 import { aroundNeck, drawVeil, faceEdge, hijab, knotOf, wrap } from './headwear';
 
@@ -131,7 +129,7 @@ function underCoat(model) {
  *   how far a spot of the skin is from a parting, for utils/humanPaint.js to
  *   draw them, and what takes the colour of hair
  */
-export function growHair(model, kind, { long = 1, full = 1, over = false } = {}) {
+export function growHair(model, kind, { long = 1, full = 1 } = {}) {
   const { body, head, points, mid, size } = headCloud(model);
   const centre = mid.clone().add(new THREE.Vector3(0, 0.025, -0.085).multiplyScalar(size));
   const at = spots(body);
@@ -149,17 +147,7 @@ export function growHair(model, kind, { long = 1, full = 1, over = false } = {})
   const noEar = (i) => isEar(at[i * 2], at[i * 2 + 1])
     // The shoulders neither: they pushed the last braids outward.
     || points[i * 3 + 1] < centre.y - 0.15 * size;
-  if (FALLS[kind]) {
-    const { length, lift, ...style } = FALLS[kind];
-    const surface = headSurface(points, index, centre, noEar, true);
-    // A coat is made after the hair, and hair lies on it too.
-    const shoulders = shouldersUnder(dressedCloud(model, points), centre);
-    const material = new THREE.MeshStandardMaterial({ map: drawn(drawLock(256)), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.68, vertexColors: true });
-    // Its picture is that of the locks of hairLocks.js, drawn for the colour as it is.
-    material.userData.plain = true;
-    pieces.push([looseHair(surface, growsWithin(points, body.geometry.userData.scalp, centre), { ...style, length: length * long, lift: lift * full }, { floor: (x, z) => shoulders(x, z) + (over ? 0.014 : 0), size }), material]);
-    if (style.tied) pieces.push([knotBand(surface, size), new THREE.MeshStandardMaterial({ color: '#c0476b', roughness: 0.7 }), 'h_hair_bands']);
-  } else if (['coils', 'afro', 'puffs', 'highpuff', 'flattop'].includes(kind)) {
+  if (['coils', 'afro', 'puffs', 'highpuff', 'flattop'].includes(kind)) {
     const patch = scalpPatch(points, at, index, isScalp, body.geometry.userData.scalp);
     const packed = new THREE.MeshStandardMaterial({ map: drawn(drawCoils(SIZE, false)), roughness: 0.95 });
     const holed = new THREE.MeshStandardMaterial({ map: drawn(drawCoils(SIZE, true)), roughness: 0.95, alphaTest: 0.5, side: THREE.DoubleSide });

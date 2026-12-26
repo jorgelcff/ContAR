@@ -36,7 +36,8 @@ export const NEW_LOOK = {
 /**
  * Hair for any head. `wig` was a VALID character's piece of hair, `painted` the
  * hair modelled on the head of one (both scripts/hairFromValid.mjs), `made` is
- * one of utils/hairShapes.js, `falls` one of utils/hairLong.js. `cap` is whose
+ * one of utils/hairShapes.js, `laid` one made for this body by MakeHuman's artists, or made out of
+ * one (utils/hairLaid.js). `cap` is whose
  * hair another style is made over (utils/hairLocks.js). `adjusts` is what of it
  * can be chosen: l its length, v its volume.
  */
@@ -45,13 +46,15 @@ const hairs = (group, list) => list.map((h) => ({ adjusts: '', ...h, group, pict
 export const HAIR_STYLES = [
   ...hairs('short', [
     { id: 'bald', labelKey: 'amHairBald' },
-    { id: 'balding', labelKey: 'amHairBalding', painted: true, cap: 'short', adjusts: 'lv' },
-    { id: 'thinning', labelKey: 'amHairThinning', painted: true, cap: 'short', adjusts: 'l' },
+    { id: 'balding', labelKey: 'amHairBalding', laid: true },
+    { id: 'thinning', labelKey: 'amHairThinning', laid: true },
     { id: 'fade', labelKey: 'amHairFade', painted: true, adjusts: 'lv' },
     { id: 'slick', labelKey: 'amHairSlick', painted: true, adjusts: 'lv' },
     { id: 'quiff', labelKey: 'amHairQuiff', painted: true, adjusts: 'lv' },
     { id: 'peak', labelKey: 'amHairPeak', painted: true, adjusts: 'v' },
     { id: 'short', labelKey: 'amHairShort', painted: true, adjusts: 'lv' },
+    { id: 'swept', labelKey: 'amHairSwept', laid: true },
+    { id: 'combed', labelKey: 'amHairCombed', laid: true },
     { id: 'wavy', labelKey: 'amHairWavy', painted: true, adjusts: 'lv' },
     { id: 'curlytop', labelKey: 'amHairCurlyTop', painted: true, cap: 'fade', adjusts: 'lv' },
     { id: 'sidepart', labelKey: 'amHairSidePart', painted: true, cap: 'slick', adjusts: 'v' },
@@ -60,18 +63,23 @@ export const HAIR_STYLES = [
     { id: 'bowl', labelKey: 'amHairBowl', painted: true, adjusts: 'v' },
   ]),
   ...hairs('medium', [
-    { id: 'bob', labelKey: 'amHairBob', falls: true, adjusts: 'lv' },
-    { id: 'lob', labelKey: 'amHairLob', falls: true, adjusts: 'lv' },
+    { id: 'bob', labelKey: 'amHairBob', laid: true, adjusts: 'lv' },
+    { id: 'lob', labelKey: 'amHairLob', laid: true, adjusts: 'lv' },
+    { id: 'curledbob', labelKey: 'amHairCurledBob', laid: true, adjusts: 'lv' },
+    { id: 'sidebob', labelKey: 'amHairSideBob', laid: true, adjusts: 'lv' },
+    { id: 'layers', labelKey: 'amHairLayers', laid: true, adjusts: 'lv' },
+    { id: 'flatfringe', labelKey: 'amHairFlatFringe', laid: true, adjusts: 'lv' },
     { id: 'straight', labelKey: 'amHairParted', wig: true, adjusts: 'l' },
     { id: 'fringe', labelKey: 'amHairFringe', wig: true, adjusts: 'l' },
     { id: 'curly', labelKey: 'amHairCurly', wig: true, adjusts: 'l' },
     { id: 'ringlets', labelKey: 'amHairRinglets', made: 'ringlets', adjusts: 'l' },
   ]),
   ...hairs('long', [
-    { id: 'longstraight', labelKey: 'amHairStraight', falls: true, adjusts: 'lv' },
-    { id: 'longwavy', labelKey: 'amHairLongWavy', falls: true, adjusts: 'lv' },
-    { id: 'longcurly', labelKey: 'amHairLongCurly', falls: true, adjusts: 'lv' },
-    { id: 'longcoily', labelKey: 'amHairLongCoily', falls: true, adjusts: 'lv' },
+    { id: 'longstraight', labelKey: 'amHairStraight', laid: true, adjusts: 'lv' },
+    { id: 'longsleek', labelKey: 'amHairLongSleek', laid: true, adjusts: 'lv' },
+    { id: 'longwavy', labelKey: 'amHairLongWavy', laid: true, adjusts: 'lv' },
+    { id: 'longcurly', labelKey: 'amHairLongCurly', laid: true, adjusts: 'lv' },
+    { id: 'longcoily', labelKey: 'amHairLongCoily', laid: true, adjusts: 'lv' },
   ]),
   ...hairs('coily', [
     { id: 'coils', labelKey: 'amHairCoils', made: 'coils', adjusts: 'v' },
@@ -85,10 +93,10 @@ export const HAIR_STYLES = [
   ]),
   ...hairs('tied', [
     { id: 'bun', labelKey: 'amHairBun', painted: true },
-    { id: 'topknot', labelKey: 'amHairTopKnot', painted: true, cap: 'bun', tied: 'knot', adjusts: 'v' },
-    { id: 'ponytail', labelKey: 'amHairPonytail', painted: true, cap: 'bun', tied: 'tail', adjusts: 'lv' },
-    { id: 'halfup', labelKey: 'amHairHalfUp', falls: true, adjusts: 'lv' },
-    { id: 'onebraid', labelKey: 'amHairOneBraid', painted: true, cap: 'bun', tied: 'braid', adjusts: 'l' },
+    { id: 'topknot', labelKey: 'amHairTopKnot', laid: true },
+    { id: 'ponytail', labelKey: 'amHairPonytail', laid: true, adjusts: 'l' },
+    { id: 'halfup', labelKey: 'amHairHalfUp', laid: true, adjusts: 'lv' },
+    { id: 'onebraid', labelKey: 'amHairOneBraid', laid: true, adjusts: 'l' },
     { id: 'twobraids', labelKey: 'amHairTwoBraids', painted: true, cap: 'bun', tied: 'braids', adjusts: 'l' },
     { id: 'pinned', labelKey: 'amHairPinned', painted: true },
   ]),

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { COMBS, hairLocks, ponytail, twoBraids } from './hairLocks';
+import { COMBS, hairLocks, twoBraids } from './hairLocks';
 import { hairTint, headSurface } from './hairShapes';
 import { HAIR_STYLES } from './avatarMaker';
 
@@ -37,10 +37,7 @@ describe('locks', () => {
 });
 
 describe('tied hair', () => {
-  it('hangs a tail behind, and a braid on each side, down to the shoulder', () => {
-    const tail = new THREE.Box3().setFromBufferAttribute(ponytail(surface).locks.attributes.position);
-    expect(tail.max.z).toBeLessThan(0);
-    expect(tail.min.y).toBeLessThan(-0.1);
+  it('hangs a braid on each side, down to the shoulder', () => {
     const two = new THREE.Box3().setFromBufferAttribute(twoBraids(surface, () => -0.14).braids.attributes.position);
     expect(two.min.x).toBeCloseTo(-two.max.x, 1);
     expect(two.min.y).toBeGreaterThan(-0.16);

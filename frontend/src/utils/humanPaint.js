@@ -106,7 +106,9 @@ export function rootsOf(body, { at, triangle, inside, index, place, uv }, line, 
     const up = over[index[f]] * (1 - a - b) + over[index[f + 1]] * a + over[index[f + 2]] * b;
     const grain = Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1;
     const left = gone ? Math.max(0, 1 - 1.15 * (gone[index[f]] * (1 - a - b) + gone[index[f + 1]] * a + gone[index[f + 2]] * b)) : 1;
-    return Math.min(1, Math.max(0, (up + 0.0025 + (grain - 0.5) * 0.003) / 0.006)) * 0.94 * left * (thin < 1 ? thin * (0.6 + 0.8 * grain) : 1);
+    // What is left of it ends little by little, on every side.
+    const edge = gone ? (up + 0.007 + (grain - 0.5) * 0.008) / 0.016 : (up + 0.0025 + (grain - 0.5) * 0.003) / 0.006;
+    return Math.min(1, Math.max(0, edge)) * 0.94 * left ** 0.7 * (thin < 1 ? thin * (0.6 + 0.8 * grain) : 1);
   });
 }
 

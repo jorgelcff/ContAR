@@ -2,6 +2,8 @@ import { newId } from '../utils/newId';
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import ErrorBoundary from '../components/ui/ErrorBoundary';
 import { normalizeAdvanceOn } from '../utils/sceneAdvance';
+import { storyPayload, storyToOpen } from '../utils/storyDraft';
+import useStoryAutosave, { markStorySaved } from '../hooks/useStoryAutosave';
 import { pickPreviewSource } from '../utils/scenePreview';
 import { classifyViewerError, NOT_FOUND } from '../utils/viewerError';
 import { rememberDraft, readDraft, forgetDraft, shouldRestoreDraft } from '../utils/sceneDraft';
@@ -23,7 +25,7 @@ import { useSceneStore, hadLocalAvatarOnInit } from '../store/useSceneStore';
 import useAudio from '../hooks/useAudio';
 import { useToast } from '../context/ToastContext';
 import { getScene, getStory, saveScene, saveStory, publishStory, uploadAudio, saveSceneCover, generateTTS } from '../api/sceneApi';
-import { forSave, missingAudio, withAudio } from '../utils/interactionDraft';
+import { missingAudio, withAudio } from '../utils/interactionDraft';
 import { defaultVoiceFor } from '../utils/ttsVoices';
 import { DEFAULT_MODEL } from '../utils/defaultModel';
 import { dialogueFromContent, storedSecond } from '../utils/dialogueDraft';
@@ -63,8 +65,8 @@ export default function EditorPage() {
     speechText,
     textDisplayMode, setTextDisplayMode,
     sceneTitle,
-    storyTitle, setStoryTitle,
-    storyDescription, setStoryDescription,
+    setStoryTitle,
+    setStoryDescription,
     storyScenes, setStoryScenes,
     sceneTitlesById, setSceneTitlesById,
     currentSceneId,
@@ -221,6 +223,14 @@ export default function EditorPage() {
   }, [isGuest, currentSceneId, avatarUrl, posePreset, readyAvatarUrl]);
   const [isStorySaving, setIsStorySaving] = useState(false);
   const [error, setError] = useState('');
+  // Which story has answered from the server: until it does, this browser's
+  // copy may be older than the one there, and sending it would undo work.
+  const [openedStoryId, setOpenedStoryId] = useState('');
+  const storySave = useStoryAutosave({
+    enabled: !isGuest && Boolean(currentStoryId) && openedStoryId === currentStoryId,
+    untitled: t('storyTitlePlaceholder'),
+    busy: isStorySaving,
+  });
 
   // ── Autosave ────────────────────────────────────────────────
   const [autosaveStatus, setAutosaveStatus] = useState(null); // null | 'saving' | Date
@@ -604,8 +614,6 @@ export default function EditorPage() {
     // reload) would otherwise overwrite those pending scenes with the database
     // copy that does not have them yet, and the user's work silently vanishes.
     const storeBefore = useSceneStore.getState();
-    const hasPendingScenes =
-      storeBefore.currentStoryId === routeStoryId && storeBefore.storyScenes.length > 0;
 
     if (routeStoryId !== currentStoryId) setCurrentStoryId(routeStoryId);
     if (!routeStoryId) return;
@@ -617,9 +625,14 @@ export default function EditorPage() {
 
     getStory(routeStoryId)
       .then((data) => {
-        setStoryTitle(data?.metadata?.title || '');
-        setStoryDescription(data?.metadata?.description || '');
         setIsStoryPublic(Boolean(data?.isPublic));
+        const version = data?.version || 0;
+        const open = storyToOpen(storeBefore, routeStoryId, version);
+        const metadata = { storyTitle: data?.metadata?.title || '', storyDescription: data?.metadata?.description || '' };
+        if (open !== 'local') {
+          setStoryTitle(metadata.storyTitle);
+          setStoryDescription(metadata.storyDescription);
+        }
         const scenes = Array.isArray(data?.scenes)
           ? [...data.scenes]
               .sort((a, b) => (a?.order ?? 0) - (b?.order ?? 0))
@@ -638,15 +651,18 @@ export default function EditorPage() {
         // Merge rather than replace: keep any scene the store already has for
         // this story that the database has not caught up with, appended after
         // the saved ones so the saved order still wins.
-        if (hasPendingScenes) {
+        if (open === 'merge') {
           const saved = new Set(scenes.map((s) => s.sceneId));
           const pending = storeBefore.storyScenes.filter(
             (s) => s.sceneId && !saved.has(s.sceneId),
           );
           setStoryScenes([...scenes, ...pending]);
-        } else {
+        } else if (open === 'server') {
           setStoryScenes(scenes);
         }
+        // Whatever differs from this was never sent, and now will be.
+        markStorySaved({ ...metadata, storyScenes: scenes }, routeStoryId, version);
+        setOpenedStoryId(routeStoryId);
         // Open the story's first scene for editing when entering a story
         // directly (no sceneId in the URL), so the editor isn't blank. The
         // scene-load effect picks up the added sceneId param.
@@ -846,7 +862,8 @@ export default function EditorPage() {
       // player can say them. Best effort: what fails is read by the device's
       // own voice in the player. The scene keeps no record of the voice its
       // narration was made with, so each language's default voice says these.
-      let entries = storyScenes;
+      await storySave.settle();
+      let entries = useSceneStore.getState().storyScenes;
       const missing = missingAudio(entries).slice(0, 40);
       if (missing.length) {
         const made = await Promise.all(missing.map(async (m) => {
@@ -861,25 +878,8 @@ export default function EditorPage() {
         useSceneStore.getState().setStoryScenes((now) => withAudio(now, made));
         entries = useSceneStore.getState().storyScenes;
       }
-      const payload = {
-        storyId: currentStoryId || undefined,
-        metadata: {
-          title: storyTitle || t('storyTitlePlaceholder'),
-          description: storyDescription || '',
-          language: 'en',
-        },
-        scenes: entries.map((item, index) => ({
-          sceneId: item.sceneId,
-          order: index,
-          transitionText: item.transitionText || '',
-          durationSeconds: Number(item.durationSeconds) || 0,
-          advanceOn: normalizeAdvanceOn(item.advanceOn),
-          markerUrl: item.markerUrl || '',
-          nodeId: item.nodeId || '',
-          ...(forSave(item.interaction) && { interaction: forSave(item.interaction) }),
-        })),
-      };
-      const result = await saveStory(payload);
+      const sent = { ...useSceneStore.getState(), storyScenes: entries };
+      const result = await saveStory(storyPayload(sent, t('storyTitlePlaceholder')));
       // The ids as the server kept them (it gives one to a scene that had none,
       // or a second copy of the same), so links made next point at the same nodes.
       if (Array.isArray(result?.nodes) && result.nodes.length === entries.length) {
@@ -887,6 +887,8 @@ export default function EditorPage() {
       }
       const savedStoryId = result?.storyId || currentStoryId || '';
       if (savedStoryId && !currentStoryId) setCurrentStoryId(savedStoryId);
+      markStorySaved(sent, savedStoryId, result?.version || 0);
+      setOpenedStoryId(savedStoryId);
       addToast(t('epStorySaved'), 'success');
       return savedStoryId;
     } catch (err) {
@@ -943,12 +945,17 @@ export default function EditorPage() {
   const savedTime = autosaveStatus instanceof Date
     ? autosaveStatus.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
     : '';
-  const saveStatusEl = isDirty ? (
+  // A published story waits for the author's own "update": see useStoryAutosave.
+  const storyWaits = storySave.unsaved && isStoryPublic && !isDirty;
+  const unsaved = isDirty || storySave.unsaved;
+  const saving = autosaveStatus === 'saving' || storySave.saving;
+  const unsavedText = t(storyWaits ? 'epStoryWaits' : 'epUnsavedChanges');
+  const saveStatusEl = unsaved && !storySave.saving ? (
     <span className="flex items-center gap-1.5 text-sm font-medium text-amber-400 shrink-0">
       <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
-      {t('epUnsavedChanges')}
+      {unsavedText}
     </span>
-  ) : autosaveStatus === 'saving' ? (
+  ) : saving ? (
     <span className="flex items-center gap-1.5 text-sm text-gray-400 shrink-0">
       <span className="h-4 w-4 animate-spin rounded-full border-2 border-gray-500 border-t-transparent" />
       {t('headerAutosaveSaving')}
@@ -959,9 +966,9 @@ export default function EditorPage() {
       {t('headerAutosaveSaved', { time: savedTime })}
     </span>
   ) : null;
-  const saveStatusCompactEl = isDirty ? (
-    <span title={t('epUnsavedChanges')} className="h-3 w-3 shrink-0 rounded-full bg-amber-400 animate-pulse" />
-  ) : autosaveStatus === 'saving' ? (
+  const saveStatusCompactEl = unsaved && !storySave.saving ? (
+    <span title={unsavedText} className="h-3 w-3 shrink-0 rounded-full bg-amber-400 animate-pulse" />
+  ) : saving ? (
     <span className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-gray-500 border-t-transparent" />
   ) : autosaveStatus instanceof Date ? (
     <Icon name="check" className="h-4 w-4 shrink-0 text-emerald-400" />

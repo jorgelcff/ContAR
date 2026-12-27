@@ -4,7 +4,7 @@ import Icon from '../ui/Icon';
 import PictogramPicker from './PictogramPicker';
 import { useSceneStore } from '../../store/useSceneStore';
 import { RULES } from '../../utils/interactionRules';
-import { END, toNodes, unevenBranches, validate } from '../../utils/storyGraph';
+import { END, meetingPoint, spillsOf, toNodes, unevenBranches, validate } from '../../utils/storyGraph';
 import { LANGUAGES, YES_NO_PICTOGRAMS, blankOption, changeKind, forSave, sceneName, setWords } from '../../utils/interactionDraft';
 import { getPictogramConfig, importArasaacPictogram } from '../../api/sceneApi';
 import { baseLanguage } from '../../utils/narration';
@@ -33,6 +33,10 @@ export default function InteractionDialog({ index, onClose }) {
   // dialog: the search, the results and a licence no longer pile up in the list.
   const [picking, setPicking] = useState('');
   const [filling, setFilling] = useState(false);
+  // Where the answers' scenes go next, while they would run into each other.
+  // null until touched: a new question then has its ways meet, and one that
+  // already existed stays as its author left it.
+  const [meetAt, setMeetAt] = useState(null);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -42,7 +46,12 @@ export default function InteractionDialog({ index, onClose }) {
   if (!entry) return null;
 
   // Checked as it would be saved, with this question in place.
-  const nodes = toNodes(storyScenes.map((s, i) => ({ ...s, order: i, interaction: i === index ? forSave(draft) : s.interaction })));
+  const drafted = toNodes(storyScenes.map((s, i) => ({ ...s, order: i, interaction: i === index ? forSave(draft) : s.interaction })));
+  const spills = ['choice', 'yesno'].includes(draft.kind) ? spillsOf(drafted, index) : [];
+  const isNew = !['choice', 'yesno'].includes(entry.interaction?.kind);
+  const meeting = meetAt ?? (isNew && spills.length ? meetingPoint(drafted, index) : '');
+  const goesTo = (scene, i) => (meeting && spills.some((s) => s.at === i) ? { ...(scene.interaction || { kind: 'none' }), next: meeting } : scene.interaction);
+  const nodes = drafted.map((n, i) => ({ ...n, interaction: goesTo(n, i) }));
   const problems = validate(nodes).filter((p) => p.nodeId === entry.nodeId);
   const kind = draft.kind || 'none';
   const choosing = kind === 'choice' || kind === 'yesno';
@@ -76,6 +85,7 @@ export default function InteractionDialog({ index, onClose }) {
   };
   const done = () => {
     updateStoryScene(index, 'interaction', forSave(draft));
+    if (meeting) spills.forEach(({ at }) => updateStoryScene(at, 'interaction', goesTo(storyScenes[at], at)));
     onClose();
   };
 
@@ -234,6 +244,22 @@ export default function InteractionDialog({ index, onClose }) {
           </label>
         )}
 
+        {spills.length > 0 && (
+          <div className={`flex flex-col gap-2 rounded-lg border p-3 ${meeting ? 'border-gray-700' : 'border-amber-600'}`}>
+            <p className={`text-sm ${meeting ? 'text-gray-200' : 'text-amber-200'}`}>
+              {t(meeting ? 'qMeetSet' : 'qSpill', { from: sceneName(storyScenes, sceneTitlesById, spills[0].at), into: sceneName(storyScenes, sceneTitlesById, spills[0].into) })}
+            </p>
+            <label className="flex flex-col gap-1 text-xs text-gray-400">
+              {t('qMeetAt')}
+              <select className={field} value={meeting} onChange={(e) => setMeetAt(e.target.value)}>
+                {storyScenes.map((s, i) => (i !== index && !spills.some((x) => x.at === i || x.into === i)
+                  ? <option key={s.nodeId || i} value={s.nodeId}>{sceneName(storyScenes, sceneTitlesById, i)}</option> : null))}
+                <option value={END}>{t('qGoEnd')}</option>
+                <option value="">{t('qMeetNone')}</option>
+              </select>
+            </label>
+          </div>
+        )}
         {choosing && unevenBranches(nodes, index) && <p className="text-xs text-amber-300">{t('qUneven')}</p>}
         {choosing && <p className="text-xs text-gray-400">{t('qNoWrongAnswer')}</p>}
         {asks && <p className="flex gap-1.5 text-xs text-gray-400"><Icon name="info" className="mt-0.5 h-3.5 w-3.5 shrink-0" />{t('qRecorded')}</p>}

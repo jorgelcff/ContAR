@@ -225,6 +225,23 @@ export default function LeftPanel({
   // was in the box still sitting there, so the Portuguese draft looked like it
   // had become the English one.
   useEffect(() => { setSpeechInput(speechText || ''); }, [speechText, editingLanguage]);
+  // The line is the scene's as soon as it is typed. It used to wait for a
+  // "set text" button: whoever typed and pressed "add scene" stored an empty
+  // scene under a "Saved" badge, and the words stayed in the next scene's box
+  // (seen on 2026-12-27, making a story from nothing). Shortly after the last
+  // key, and at once on leaving the box, which pressing any button does.
+  const speechTimerRef = useRef(null);
+  const typeSpeech = (text) => {
+    setSpeechInput(text);
+    clearTimeout(speechTimerRef.current);
+    speechTimerRef.current = setTimeout(() => setSpeechText(text), 400);
+  };
+  const commitSpeech = () => {
+    clearTimeout(speechTimerRef.current);
+    if (speechInput !== (speechText || '')) setSpeechText(speechInput);
+  };
+  // Never the words of one scene, or language, into another.
+  useEffect(() => () => clearTimeout(speechTimerRef.current), [currentSceneId, editingLanguage]);
 
   useEffect(() => () => {
     if (localBlobUrlRef.current) {
@@ -417,12 +434,8 @@ export default function LeftPanel({
   };
 
   // ── Speech handlers ─────────────────────────────────────────
-  const handleAddSpeech = () => setSpeechText(speechInput.trim());
-  const speechIsUnsaved = speechInput.trim() !== String(speechText || '').trim();
-  // Voicing the line also commits it: having to press "set text" first, and
-  // hearing the old line when you forgot, was a step nobody needed.
   const withSpeechSaved = (speak) => (text, ...rest) => {
-    if (speechIsUnsaved) handleAddSpeech();
+    commitSpeech();
     return speak(text, ...rest);
   };
   const showReady = readyOpen ?? !avatarUrl;
@@ -440,7 +453,7 @@ export default function LeftPanel({
     cena: Boolean(currentSceneId),
     historia: Boolean(isStoryPublic),
   };
-  const handleClearSpeech = () => { setSpeechInput(''); setSpeechText(''); };
+  const handleClearSpeech = () => { clearTimeout(speechTimerRef.current); setSpeechInput(''); setSpeechText(''); };
 
   // ── Story handlers ──────────────────────────────────────────
   const storyShareUrl = linkedStoryId
@@ -823,7 +836,7 @@ export default function LeftPanel({
                           // Keep what is in the box before moving on — losing
                           // a typed line to a language switch is not a thing
                           // anyone would expect.
-                          if (speechInput !== speechText) setSpeechText(speechInput);
+                          commitSpeech();
                           setEditingLanguage(code);
                         }}
                         title={code === narrationLanguage ? t('lpNarrationOriginal') : undefined}
@@ -857,18 +870,14 @@ export default function LeftPanel({
                 rows={5}
                 aria-label={t('speech')}
                 value={speechInput}
-                onChange={(e) => setSpeechInput(e.target.value)}
+                onChange={(e) => typeSpeech(e.target.value)}
+                onBlur={commitSpeech}
                 placeholder={t('speechPlaceholder')}
                 className={`${FIELD} resize-none`}
               />
-              {(speechIsUnsaved || speechText) && (
+              {(speechInput || speechText) && (
                 <div className="flex gap-2">
-                  {speechIsUnsaved && (
-                    <button onClick={handleAddSpeech} className={`${SECONDARY} flex-1`}>{t('addSpeech')}</button>
-                  )}
-                  {speechText && (
-                    <button onClick={handleClearSpeech} className={SECONDARY}>{t('clearSpeech')}</button>
-                  )}
+                  <button onClick={handleClearSpeech} className={SECONDARY}>{t('clearSpeech')}</button>
                 </div>
               )}
               </>)}

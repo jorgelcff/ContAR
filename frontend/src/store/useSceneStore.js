@@ -272,6 +272,10 @@ const createStorySlice = (set, get) => ({
   setCurrentSceneId: (id) => set({ currentSceneId: id }),
   setCurrentStoryId: (id) => set({ currentStoryId: id }),
   setIsStoryPublic: (v) => set({ isStoryPublic: Boolean(v) }),
+  // The story as the server last had it, { storyId, version, signature }
+  // (utils/storyDraft.js): what is on screen and differs was never sent.
+  storySaved: null,
+  setStorySaved: (storySaved) => set({ storySaved }),
 
   // Clears the avatar/speech/scene fields left over from whatever was being
   // edited before, so "new scene" / "new story" entry points start from a
@@ -382,6 +386,7 @@ export const useSceneStore = create(
         currentStoryId: state.currentStoryId,
         isStoryPublic: state.isStoryPublic,
         storyScenes: state.storyScenes,
+        storySaved: state.storySaved,
         sceneTitlesById: state.sceneTitlesById,
         timelineBlocks: state.timelineBlocks,
         timelineDuration: state.timelineDuration,

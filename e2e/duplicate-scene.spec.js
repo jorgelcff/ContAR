@@ -76,7 +76,6 @@ test.describe('Duplicating a scene in a story', () => {
     const box = page.locator('textarea').first();
     await expect(box).toHaveValue('A fala da cena original', { timeout: 15000 });
     await box.fill('Uma fala só da cópia');
-    await page.getByRole('button', { name: /definir texto da fala|definir fala/i }).first().click();
     await page.waitForTimeout(6500); // past the autosave window
 
     const original = await request.get(`${API_BASE}/api/scene/${sceneId}`, {

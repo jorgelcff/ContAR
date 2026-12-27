@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import Icon from '../ui/Icon';
 import InteractionDialog from './InteractionDialog';
 import { useSceneStore } from '../../store/useSceneStore';
-import { END, exitsOf, levels, toNodes, validate } from '../../utils/storyGraph';
+import { END, exitsOf, levels, spillsOf, toNodes, validate } from '../../utils/storyGraph';
 import { forSave, questionSummary, sceneName, withNodeIds } from '../../utils/interactionDraft';
 import { baseLanguage } from '../../utils/narration';
 
@@ -69,6 +69,7 @@ function StoryMap({ onClose }) {
   const nodes = nodesOf(storyScenes);
   const problems = validate(nodes);
   const depth = levels(nodes);
+  const spills = nodes.flatMap((_, i) => spillsOf(nodes, i));
   const columns = [];
   depth.forEach((d, i) => {
     const at = d < 0 ? 'away' : d;
@@ -117,6 +118,7 @@ function StoryMap({ onClose }) {
                         ))
                         : <li className="truncate">→ {where(exits[0])}</li>}
                     </ul>
+                    {spills.filter((s) => s.at === i).slice(0, 1).map((s) => <p key="spill" className="mt-1 text-amber-200">{t('mapSpill', { into: name(s.into) })}</p>)}
                     {mine.map((p) => <p key={p.code} className="mt-1 text-amber-200">{t(`graph_${p.code}`)}</p>)}
                   </article>
                 );
@@ -125,7 +127,7 @@ function StoryMap({ onClose }) {
           ))}
         </div>
         {problems.some((p) => !p.nodeId) && <p className="text-sm text-amber-200">{t('graph_too_many_nodes')}</p>}
-        <p className="text-sm">{problems.length ? t('mapProblems', { count: problems.length }) : t('mapAllGood')}</p>
+        <p className="text-sm">{problems.length ? t('mapProblems', { count: problems.length }) : t(spills.length ? 'mapSpills' : 'mapAllGood')}</p>
       </div>
     </dialog>
   );

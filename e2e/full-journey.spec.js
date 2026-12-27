@@ -44,7 +44,6 @@ test('full journey: register, build a scene, save a story, view it in AR', async
   // Fala tab: set narration text
   await page.locator('[data-tour="tab-fala"]').click();
   await page.getByPlaceholder(/texto da fala/i).fill('Esta é uma jornada de teste completa.');
-  await page.getByRole('button', { name: 'Definir texto da fala' }).click();
 
   // Cena tab: title + save scene into the story
   await page.locator('[data-tour="tab-cena"]').click();

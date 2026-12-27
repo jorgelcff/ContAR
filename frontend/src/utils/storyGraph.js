@@ -126,6 +126,33 @@ export function levels(nodes) {
   return depth;
 }
 
+/**
+ * Where one answer runs into another's. A scene with no link of its own goes on
+ * to the next in the list, which after a question is usually what a different
+ * answer leads to: a child who chose the first card watched all three. Lists
+ * [{ at, into }] of positions; a link the author made is never listed.
+ */
+export function spillsOf(nodes, index) {
+  const targets = new Set(exitsOf(nodes, index).filter((t) => t !== END && t !== index));
+  if (targets.size < 2) return [];
+  const spills = [];
+  for (const start of targets) {
+    let at = start;
+    while (at !== END && !asks(nodes[at]) && !nodes[at].interaction?.next) {
+      const next = at + 1 < nodes.length ? at + 1 : END;
+      if (targets.has(next)) { spills.push({ at, into: next }); break; }
+      at = next;
+    }
+  }
+  return spills;
+}
+
+/** The scene after the last branch, where the ways can meet again; END when there is none. */
+export function meetingPoint(nodes, index) {
+  const last = Math.max(...exitsOf(nodes, index).map((t) => (t === END ? -1 : t)));
+  return last >= 0 && last + 1 < nodes.length ? nodes[last + 1].nodeId : END;
+}
+
 /** Branches of one question that differ by more than a scene: the count will move. */
 export function unevenBranches(nodes, index) {
   const lengths = exitsOf(nodes, index).map((t) => (t === END ? 0 : longestToEnd(nodes, t)));

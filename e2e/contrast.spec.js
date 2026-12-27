@@ -29,7 +29,6 @@ test.describe('light theme contrast regressions', () => {
     await authedPage.locator('[data-tour="tab-fala"]').click();
     await authedPage.getByRole('button', { name: 'Legenda' }).click();
     await authedPage.getByPlaceholder(/texto da fala/i).fill('Teste de contraste da legenda.');
-    await authedPage.getByRole('button', { name: 'Definir texto da fala' }).click();
 
     const caption = authedPage.getByTestId('narration-caption');
     await expect(caption).toBeVisible();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { END, toNodes, exitsOf, nextOf, longestToEnd, validate, levels, unevenBranches } from './storyGraph';
+import { END, toNodes, exitsOf, nextOf, longestToEnd, validate, levels, meetingPoint, spillsOf, unevenBranches } from './storyGraph';
 import { RULES, confirmsChoice, remindAfter, mayUseDefault } from './interactionRules';
 
 const pic = { url: 'https://x/p.png' };
@@ -87,5 +87,24 @@ describe('the rules', () => {
     expect(mayUseDefault(asked, { calm: true, manualAdvance: false })).toBe(false);
     expect(mayUseDefault(asked, { calm: false, manualAdvance: true })).toBe(false);
     expect(mayUseDefault({}, { calm: false, manualAdvance: false })).toBe(false);
+  });
+});
+
+describe('answers that run into each other', () => {
+  const ask = (...to) => ({ kind: 'choice', options: to.map((next, i) => ({ optionId: `o${i}`, next })) });
+  const story = (links, question) => toNodes(['a', 'b', 'c', 'd', 'e'].map((id, order) => ({ nodeId: id, order, interaction: id === 'a' ? question : links[id] ? { kind: 'none', next: links[id] } : null })));
+  it('sees the next answer’s scene waiting in the list', () => {
+    const nodes = story({}, ask('b', 'c', 'd'));
+    expect(spillsOf(nodes, 0)).toEqual([{ at: 1, into: 2 }, { at: 2, into: 3 }]);
+    expect(meetingPoint(nodes, 0)).toBe('e');
+  });
+  it('follows a branch of two scenes, and leaves alone what the author linked', () => {
+    expect(spillsOf(story({}, ask('b', 'd')), 0)).toEqual([{ at: 2, into: 3 }]);
+    expect(spillsOf(story({ b: 'e', c: 'e' }, ask('b', 'c', 'd')), 0)).toEqual([]);
+    expect(spillsOf(story({ b: 'c' }, ask('b', 'c')), 0)).toEqual([]);
+  });
+  it('has nothing to say of one way, and meets at the end when no scene is left', () => {
+    expect(spillsOf(story({}, ask('b', 'b')), 0)).toEqual([]);
+    expect(meetingPoint(story({}, ask('d', 'e')), 0)).toBe(END);
   });
 });

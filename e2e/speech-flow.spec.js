@@ -20,7 +20,6 @@ test.describe('Editor — Fala tab', () => {
     // remaining generation button — it's driven by the committed speechText,
     // reachable via "Definir texto da fala".
     await authedPage.getByPlaceholder(/texto da fala/i).fill('Ola, este e um teste.');
-    await authedPage.getByRole('button', { name: 'Definir texto da fala' }).click();
 
     await expect(authedPage.getByRole('button', { name: 'Gerar fala' })).toBeVisible();
   });

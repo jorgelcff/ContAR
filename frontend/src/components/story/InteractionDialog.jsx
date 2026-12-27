@@ -97,7 +97,7 @@ export default function InteractionDialog({ index, onClose }) {
         <option value={END}>{t('qGoEnd')}</option>
         {storyScenes.map((s, i) => (
           <option key={s.nodeId || i} value={s.nodeId} disabled={!s.nodeId}>
-            {sceneName(storyScenes, sceneTitlesById, i)}{i === index ? ` (${t('qThisScene')})` : ''}
+            {sceneName(storyScenes, sceneTitlesById, i, t)}{i === index ? ` (${t('qThisScene')})` : ''}
           </option>
         ))}
       </select>
@@ -119,7 +119,7 @@ export default function InteractionDialog({ index, onClose }) {
       <div className="flex shrink-0 items-start gap-3 border-b border-gray-800 px-5 pb-3 pt-5 [@media(max-height:30rem)]:items-center [@media(max-height:30rem)]:py-1.5">
         <div className="min-w-0 flex-1 [@media(max-height:30rem)]:flex [@media(max-height:30rem)]:items-baseline [@media(max-height:30rem)]:gap-2">
           <h2 id="question-title" className="text-lg font-bold text-white [@media(max-height:30rem)]:shrink-0 [@media(max-height:30rem)]:text-base">{t('qTitle')}</h2>
-          <p className="truncate text-sm text-gray-400">{sceneName(storyScenes, sceneTitlesById, index)}</p>
+          <p className="truncate text-sm text-gray-400">{sceneName(storyScenes, sceneTitlesById, index, t)}</p>
         </div>
         <button type="button" onClick={onClose} aria-label={t('close')} className="grid h-9 w-9 place-items-center rounded-md hover:bg-gray-800 pointer-coarse:h-11 pointer-coarse:w-11">
           <Icon name="close" className="h-5 w-5" />
@@ -247,13 +247,13 @@ export default function InteractionDialog({ index, onClose }) {
         {spills.length > 0 && (
           <div className={`flex flex-col gap-2 rounded-lg border p-3 ${meeting ? 'border-gray-700' : 'border-amber-600'}`}>
             <p className={`text-sm ${meeting ? 'text-gray-200' : 'text-amber-200'}`}>
-              {t(meeting ? 'qMeetSet' : 'qSpill', { from: sceneName(storyScenes, sceneTitlesById, spills[0].at), into: sceneName(storyScenes, sceneTitlesById, spills[0].into) })}
+              {t(meeting ? 'qMeetSet' : 'qSpill', { from: sceneName(storyScenes, sceneTitlesById, spills[0].at, t), into: sceneName(storyScenes, sceneTitlesById, spills[0].into, t) })}
             </p>
             <label className="flex flex-col gap-1 text-xs text-gray-400">
               {t('qMeetAt')}
               <select className={field} value={meeting} onChange={(e) => setMeetAt(e.target.value)}>
                 {storyScenes.map((s, i) => (i !== index && !spills.some((x) => x.at === i || x.into === i)
-                  ? <option key={s.nodeId || i} value={s.nodeId}>{sceneName(storyScenes, sceneTitlesById, i)}</option> : null))}
+                  ? <option key={s.nodeId || i} value={s.nodeId}>{sceneName(storyScenes, sceneTitlesById, i, t)}</option> : null))}
                 <option value={END}>{t('qGoEnd')}</option>
                 <option value="">{t('qMeetNone')}</option>
               </select>

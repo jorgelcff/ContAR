@@ -32,19 +32,19 @@ test.describe('Editor — mobile story scene list', () => {
     await expect(list).toBeVisible();
     const upButtons = list.locator('button[title="Mover para cima"]');
     await expect(upButtons).toHaveCount(2);
-    await expect(list.getByText('#1 Primeira Cena')).toBeVisible();
-    await expect(list.getByText('#2 Segunda Cena')).toBeVisible();
+    await expect(list.getByText('1. Primeira Cena')).toBeVisible();
+    await expect(list.getByText('2. Segunda Cena')).toBeVisible();
 
     // Move the second scene up — one tap, no drag needed.
     await upButtons.nth(1).click();
-    await expect(list.getByText('#1 Segunda Cena')).toBeVisible();
-    await expect(list.getByText('#2 Primeira Cena')).toBeVisible();
+    await expect(list.getByText('1. Segunda Cena')).toBeVisible();
+    await expect(list.getByText('2. Primeira Cena')).toBeVisible();
 
     // Remove the first row (now "Segunda Cena" after the reorder above).
     await list.locator('button[title="Remover da história"]').first().click();
     await expect(list.getByText(/remover esta cena da história/i)).toBeVisible();
     await list.getByRole('button', { name: /^remover$/i }).click();
-    await expect(list.getByText('#1 Primeira Cena')).toBeVisible();
+    await expect(list.getByText('1. Primeira Cena')).toBeVisible();
     await expect(list.getByText(/segunda cena/i)).toHaveCount(0);
   });
 });

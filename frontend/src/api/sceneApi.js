@@ -219,10 +219,16 @@ export async function listCharacters() {
   return data.characters;
 }
 
-/** Keep a character: { url, name, source, thumbUrl }. */
+/** Keep a character: { url, name, source, thumbUrl, look }. */
 export async function keepCharacter(character) {
   const { data } = await api.post('/characters', character);
   return data;
+}
+
+/** The same character with another file: { url, storyId, exceptScene }. Returns how many scenes took it. */
+export async function replaceCharacter(id, body) {
+  const { data } = await api.post(`/characters/${encodeURIComponent(id)}/replace`, body);
+  return data.scenes;
 }
 
 /** Take a character off the list. Scenes that use it do not change. */

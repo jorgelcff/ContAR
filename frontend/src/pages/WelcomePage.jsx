@@ -5,8 +5,6 @@ import { SCENE_TEMPLATES } from '../data/sceneTemplates';
 import { useSceneStore } from '../store/useSceneStore';
 import Icon from '../components/ui/Icon';
 
-const ONBOARDING_KEY = 'avaturn:onboarding:done';
-
 function applyTemplate(template, store) {
   store.setPosePreset(template.posePreset);
   store.setSceneTitle(template.sceneTitle);

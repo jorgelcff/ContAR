@@ -21,7 +21,7 @@ function Picture({ character }) {
 }
 
 /** Characters the author uploaded, picked or used in a scene, ready to use again. */
-export default function MyCharacters({ onSelect }) {
+export default function MyCharacters({ onSelect, onAdjust }) {
   const { t } = useTranslation();
   const { user } = useAuth();
   const [characters, setCharacters] = useState(null);
@@ -84,6 +84,12 @@ export default function MyCharacters({ onSelect }) {
                   <span className="text-xs text-gray-400">{t('mcScenes', { count: c.scenes })}</span>
                 </span>
               </button>
+              {c.look && onAdjust && (
+                <button type="button" onClick={() => onAdjust(c)} aria-label={t('mkAdjustNamed', { name: nameOf(c) })} title={t('mkAdjustNamed', { name: nameOf(c) })}
+                  className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center rounded-lg bg-gray-900/80 text-gray-100 hover:bg-gray-900">
+                  <Icon name="edit" className="h-4 w-4" />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => remove(c)}

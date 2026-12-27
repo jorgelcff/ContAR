@@ -1,3 +1,4 @@
+import { stageHeld } from '../../utils/stagePause';
 import React, { useImperativeHandle, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { pickMouthSource } from '../../utils/lipsyncSources';
@@ -807,6 +808,7 @@ export default function SceneCanvas({
       animFrameRef.current = requestAnimationFrame(animate);
       clockRef.current.update();
       const delta = clockRef.current.getDelta();
+      if (stageHeld()) return;
       // Real audio position, if a scene has real sentence timing — see
       // AnimationController.setNarrationTimeline. Harmless when it doesn't:
       // that plan stays null and this call is a no-op.

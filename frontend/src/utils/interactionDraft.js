@@ -1,3 +1,4 @@
+import { numberedLabel } from './sceneLabel';
 import { newId } from './newId';
 import { END } from './storyGraph';
 import { RULES } from './interactionRules';
@@ -116,10 +117,7 @@ export function withAudio(entries, made) {
 }
 
 /** A scene's name in the editor: its number and title. */
-export function sceneName(entries, titles, i) {
-  const raw = String(titles?.[entries[i]?.sceneId] || '').trim();
-  return `${i + 1}. ${raw || entries[i]?.sceneId?.slice(0, 8) || ''}`;
-}
+export const sceneName = (entries, titles, i, t) => numberedLabel(titles?.[entries[i]?.sceneId], i, t);
 
 /** One line on a scene's card: what happens at its end. */
 export function questionSummary(interaction) {

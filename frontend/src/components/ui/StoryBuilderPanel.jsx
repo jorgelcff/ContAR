@@ -6,17 +6,8 @@ import { useNavigate } from 'react-router-dom';
 import Icon from './Icon';
 import { useSceneStore } from '../../store/useSceneStore';
 import StoryScriptButton from '../story/StoryScriptButton';
+import { numberedLabel } from '../../utils/sceneLabel';
 import { QuestionButton, StoryMapButton } from '../story/StoryChoices';
-
-const DEFAULT_TITLES = new Set(['untitled scene', 'untitled', 'sem título', 'sem titulo']);
-
-function resolveSceneTitle(sceneTitlesById, sceneId) {
-  const raw = String(sceneTitlesById?.[sceneId] || '').trim();
-  if (!raw || DEFAULT_TITLES.has(raw.toLowerCase())) {
-    return sceneId.slice(0, 8);
-  }
-  return raw;
-}
 
 export default function StoryBuilderPanel({ onAddScene, onDuplicateScene, isAddingScene }) {
   const { t } = useTranslation();
@@ -47,7 +38,7 @@ export default function StoryBuilderPanel({ onAddScene, onDuplicateScene, isAddi
   const handleDeleteCancel = () => setConfirmDeleteIndex(null);
 
   return (
-    <section className="shrink-0 border-t border-gray-700 bg-gray-900 px-4 pt-3 pb-2 hidden md:block">
+    <section data-tour="story-strip" className="shrink-0 border-t border-gray-700 bg-gray-900 px-4 pt-3 pb-2 hidden md:block">
       <div className="flex flex-col gap-2.5">
         <div className="flex items-center gap-3">
           <p className="text-sm font-semibold text-gray-200">{t('storyScenesTitle')}</p>
@@ -99,7 +90,7 @@ export default function StoryBuilderPanel({ onAddScene, onDuplicateScene, isAddi
                     aria-current={isActive ? 'true' : undefined}
                     title={isActive ? t('storySceneEditing') : undefined}
                   >
-                    {index + 1}. {resolveSceneTitle(sceneTitlesById, item.sceneId)}
+                    {numberedLabel(sceneTitlesById[item.sceneId], index, t)}
                   </span>
                   {!isPendingDelete && (
                     <>

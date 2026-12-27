@@ -12,8 +12,12 @@ const CharacterSchema = new mongoose.Schema({
   characterId: { type: String, required: true },
   url:         { type: String, required: true },
   name:        { type: String, default: '' },
-  source:      { type: String, enum: ['upload', 'avaturn', 'studio', 'valid', 'gallery', 'link', ''], default: '' },
+  source:      { type: String, enum: ['upload', 'avaturn', 'studio', 'valid', 'gallery', 'link', 'maker', ''], default: '' },
   thumbUrl:    { type: String, default: '' },
+  // What was chosen in the maker, as text, so that it can be opened again and
+  // changed: the file has only the result. As text because it is the browser's
+  // to read (cleanLook), and nothing here ever looks inside.
+  look:        { type: String, default: '' },
   // Taken off the list. A mark and not a deletion, or a character still used
   // in a scene would come straight back.
   hidden:      { type: Boolean, default: false },

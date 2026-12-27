@@ -126,7 +126,7 @@ test.describe('My characters', () => {
       : route.fulfill({ contentType: 'text/html', body: '<script>setTimeout(()=>parent.postMessage({event:"export",url:"https://assets.avaturn.dev/me.glb"},"*"),800)</script>' })));
     await openEditor(page);
     const link = await linkField(page);
-    await page.locator('[data-tour="avatar-upload"]').click();
+    await page.locator('[data-avaturn]').click();
     await expect(link).toHaveValue(/\/uploads\/models\//, { timeout: 30000 });
   });
 });

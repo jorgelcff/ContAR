@@ -76,7 +76,7 @@ function StoryMap({ onClose }) {
     (columns.find((c) => c.at === at) || columns[columns.push({ at, items: [] }) - 1]).items.push(i);
   });
   columns.sort((a, b) => (a.at === 'away') - (b.at === 'away') || a.at - b.at);
-  const name = (i) => sceneName(storyScenes, sceneTitlesById, i);
+  const name = (i) => sceneName(storyScenes, sceneTitlesById, i, t);
   const where = (target) => (target === END ? t('qGoEnd') : name(target));
 
   return (

@@ -18,7 +18,7 @@ import LeftPanel from '../components/ui/LeftPanel';
 import BottomNav from '../components/ui/BottomNav';
 import Icon from '../components/ui/Icon';
 import PlayGlyph from '../components/ui/PlayGlyph';
-import OnboardingOverlay, { shouldShowOnboarding } from '../components/ui/OnboardingOverlay';
+import { givenTitle, sceneLabel } from '../utils/sceneLabel';
 import WalkthroughTour, { shouldShowTour } from '../components/ui/WalkthroughTour';
 import StoryBuilderPanel from '../components/ui/StoryBuilderPanel';
 import { useSceneStore, hadLocalAvatarOnInit } from '../store/useSceneStore';
@@ -163,8 +163,7 @@ export default function EditorPage() {
     if (previewSource === 'speech') audio.speakWithWebSpeech(speechText);
   };
 
-  const [showOnboarding, setShowOnboarding] = useState(shouldShowOnboarding);
-  const [showTour, setShowTour] = useState(() => !shouldShowOnboarding() && shouldShowTour());
+  const [showTour, setShowTour] = useState(shouldShowTour);
   const [mobilePanelTab, setMobilePanelTab] = useState(null);
   // The phone's drawer leaves the stage in view above it (LeftPanel).
   const [stageShared, setStageShared] = useState(false);
@@ -505,7 +504,7 @@ export default function EditorPage() {
         const scale = avatar.transform?.scale || [1, 1, 1];
         useSceneStore.setState({
           currentSceneId: data.sceneId,
-          sceneTitle: source.metadata?.title || '',
+          sceneTitle: givenTitle(source.metadata?.title),
           avatarUrl: avatar.modelUrl || '',
           posePreset: avatar.posePreset || 'idle',
           transform: {
@@ -677,13 +676,13 @@ export default function EditorPage() {
   // ── Load missing scene titles ────────────────────────────────
   useEffect(() => {
     const sceneIds = [...new Set(storyScenes.map((s) => s.sceneId).filter(Boolean))];
-    const missing = sceneIds.filter((id) => !sceneTitlesById[id]);
+    const missing = sceneIds.filter((id) => sceneTitlesById[id] === undefined);
     if (!missing.length) return;
     let active = true;
     Promise.all(
       missing.map(async (id) => {
-        try { const s = await getScene(id); return [id, String(s?.metadata?.title || '').trim() || id]; }
-        catch { return [id, id]; }
+        try { const s = await getScene(id); return [id, sceneLabel(s?.metadata?.title, s?.content?.narrative?.text)]; }
+        catch { return [id, '']; }
       })
     ).then((entries) => {
       if (!active) return;
@@ -701,11 +700,11 @@ export default function EditorPage() {
     if (!currentSceneId) return;
     setSceneTitlesById((prev) => {
       const current = prev[currentSceneId];
-      const next = sceneTitle?.trim() || '';
+      const next = sceneLabel(sceneTitle, speechText);
       if (current === next) return prev;
       return { ...prev, [currentSceneId]: next };
     });
-  }, [currentSceneId, sceneTitle, setSceneTitlesById]);
+  }, [currentSceneId, sceneTitle, speechText, setSceneTitlesById]);
 
   // ── Handlers ─────────────────────────────────────────────────
   /**
@@ -724,7 +723,7 @@ export default function EditorPage() {
     setError('');
     try {
       const source = await getScene(item.sceneId);
-      const title = source?.metadata?.title || t('epUntitledScene');
+      const title = sceneLabel(source?.metadata?.title, source?.content?.narrative?.text) || t('epUntitledScene');
       const copy = await saveScene({
         // No sceneId: the server mints a new one rather than writing over the
         // scene being copied.
@@ -770,7 +769,7 @@ export default function EditorPage() {
           // If this scene wasn't in the story yet, add it (first-time add).
           if (savedId && !store.storyScenes.some((s) => s.sceneId === savedId)) {
             store.addStoryScene(savedId);
-            store.setSceneTitlesById({ [savedId]: store.sceneTitle?.trim() || '' });
+            store.setSceneTitlesById({ [savedId]: sceneLabel(store.sceneTitle, store.speechText) });
           }
         } catch (err) {
           // Changed in another tab since this one loaded it: no retry and no
@@ -1007,16 +1006,10 @@ export default function EditorPage() {
         </div>
       )}
       {/* Not for a guest. Someone who just scanned a QR code has ten seconds
-          of patience, and an eleven-step tour in front of "change the words
+          of patience, and a tour in front of "change the words
           and hear it" is the friction this mode exists to remove. The banner
           and a scene that is already filled in are the guidance here; the tour
           is waiting for them in the real editor once they have an account. */}
-      {showOnboarding && !isGuest && (
-        <OnboardingOverlay onDone={() => {
-          setShowOnboarding(false);
-          if (shouldShowTour()) setShowTour(true);
-        }} />
-      )}
       <WalkthroughTour isOpen={showTour && !isGuest} onClose={() => setShowTour(false)} />
       <Header onTour={isGuest ? undefined : () => setShowTour(true)} />
       {error && (

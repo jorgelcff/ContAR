@@ -25,6 +25,7 @@ export default function BottomNav({ activeTab, onTabChange }) {
         return (
           <button
             key={tab.id}
+            data-tour-phone={`tab-${tab.id}`}
             onClick={() => onTabChange(isActive ? null : tab.id)}
             className={`relative flex-1 flex flex-col items-center justify-center py-2.5 gap-0.5 transition-colors active:bg-gray-800 ${
               isActive ? 'text-cyan-400' : 'text-gray-400'

@@ -114,6 +114,10 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 27/12/2026 | Protótipo: a IA propõe um roteiro curto (abertura, pergunta, 2 ou 3 respostas e um final comum), e o autor lê, muda ou recusa antes de qualquer cena existir. As ligações entre cenas são do ContAR, não do modelo. Desligado por padrão (`STORY_SCRIPT_ENABLED`) | No percurso, decidir a situação e as respostas pesou mais que clicar. Nada gerado chega a quem assiste sem revisão, e o texto enviado não é guardado pelo ContAR | Projeto. As regras dadas ao modelo (nenhuma resposta errada, frases literais, não ensinar a esconder quem se é) são **a validar com especialistas** |
 | 27/12/2026 | A revisão do roteiro é o próprio fluxograma: as respostas saem da pergunta e chegam ao final, e os textos se editam dentro das caixas | Um desenho ao lado de um formulário seriam duas coisas a manter em acordo durante a leitura. Pedido do autor do projeto, ainda sem teste com terapeutas ou professores | Decisão de projeto |
 | 27/12/2026 | O autor pode pedir uma mudança em palavras. A IA recebe o rascunho já editado, e o que ela mexeu fica marcado, com volta ao texto anterior | A instrução pede que o resto fique igual, mas um modelo pode desobedecer: a marca mostra o que precisa ser relido. Decisão de projeto, a validar com especialistas | Decisão de projeto |
+| 27/12/2026 | O criador de personagens abre por cima da cena, e o que foi escolhido nele fica guardado com o personagem | Estava fora do menu, e um personagem salvo não podia ser reaberto: para trocar o cabelo, era preciso refazer tudo. O arquivo 3D guarda só o resultado | Percurso de autoria de 27/12. Decisão de projeto |
+| 27/12/2026 | Ao salvar um ajuste, a mudança vale para as outras cenas da mesma história, se o autor não desmarcar. Outras histórias não mudam | Trocar cena por cena levaria a histórias com duas versões do mesmo personagem. Mudar histórias já em uso sem aviso iria contra a previsibilidade | Decisão de projeto |
+| 27/12/2026 | O tutorial tem 5 passos, na ordem em que uma história é feita, e fala das perguntas com respostas | Eram 14 telas, 3 delas só em português, uma pedindo para clicar num botão que mudou de lugar, e nenhuma falava das perguntas | Percurso de autoria de 27/12. Decisão de projeto, ainda sem teste com quem é novo |
+| 27/12/2026 | Uma cena sem nome aparece pelo começo da fala ou, sem fala, pelo número | Aparecia um pedaço do código interno, como "87b5162a" | Percurso de autoria de 27/12 |
 
 ### O criador diante das 17 diretrizes de Zhang et al.
 
@@ -282,6 +286,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - 27/12/2026, percurso de autoria em `7458828`, computador com Chromium, banco de teste, voz e figuras simuladas, feito pelo Claude, que conhece o sistema: história fictícia de 5 cenas e uma pergunta de 3 respostas, criada do zero e assistida até o fim. Ao menos 4 cliques por cena, sem pose nem voz. Não mede tempo e **não substitui observar terapeutas e professores**.
 - 27/12/2026, correções e protótipo do roteiro, branch `feat/autoria-sem-perdas`, testes automáticos no Chromium: a fala, a ordem, as notas e as perguntas sobrevivem a recarregar; o roteiro vira história com todos os caminhos chegando ao fim, no computador e em tela de 390 px. **Não testado:** o modelo de verdade (a resposta foi escrita à mão no teste), a qualidade dos roteiros, a voz real e um celular real. Na suíte inteira de navegador, 4 testes falham: três já relatados em 23/12 (`multilingual-story`, `story-ending`, `story-scene-card`) e `mediated-session`, com outro aparelho, que falha igual em `7458828`.
 - 27/12/2026, fluxograma e pedido de mudança, branch `feat/roteiro-fluxograma`, Chromium: respostas lado a lado em 1280 px e empilhadas, cada uma com seu ramo, em 390 px; uma mudança pedida altera só o texto marcado, guarda o que o autor digitou e a figura escolhida, e pode ser desfeita (4 de 4 testes de navegador). **Não testado:** se o modelo de verdade respeita "mude só isto", figuras reais do ARASAAC nesta tela e um celular real.
+- 27/12/2026, criador no editor e primeiros passos, branch `feat/criador-no-editor`, Chromium: criar, usar na cena, reabrir com as mesmas escolhas e trocar nas outras cenas da história; o criador cabe em 390 px e guarda o que foi escolhido ao fechar; os 5 passos do tutorial apontam para algo visível em 1280 e em 390 px. O teste no tamanho de celular achou o criador sendo montado duas vezes ao mesmo tempo, já corrigido. Na suíte inteira, continuam falhando só os 4 testes já conhecidos. **Não testado:** memória e fluidez num celular real, com a cena parada por baixo do criador.
 
 ## Em aberto
 
@@ -300,7 +305,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - [ ] Desenhos dos sinais de pele, dos cabelos crespos, dos aparelhos e dos símbolos: conferir com quem tem ou usa. O desenho comercial do cordão de girassóis pode ter marca registrada fora do Brasil; o do ContAR é próprio, e isso não foi verificado
 - [ ] Cadeira de rodas: rodas que giram e braços que a empurram
 - [ ] Observar terapeutas e professores usando o criador: se entendem as abas, os controles e os nomes das silhuetas
-- [ ] Levar o criador para dentro do editor e permitir reabrir um personagem salvo para mudar
+- [x] Levar o criador para dentro do editor e permitir reabrir um personagem salvo para mudar (27/12/2026)
 - [ ] Detalhes de caimento a melhorar: pontas do véu levantam nos ombros, a barriga passa um pouco da cintura da saia no corpo maior, e um resto de sombra aparece no tornozelo sob a saia
 - [ ] Em RA, um personagem criança sozinho aparece do mesmo tamanho que um adulto; com dois, a diferença se mantém
 - [ ] Personagens do Rocketbox: ver em celular real, em RA e com voz real; validar com especialistas quais profissões faltam. O capacete de bombeiro e alguns uniformes são de fora do Brasil
@@ -352,6 +357,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 26/12/2026 | Onze cabelos refeitos a partir de modelos de artistas, e sete novos | `7458828` |
 | 27/12/2026 | Autoria: fala e história que não se perdem, respostas que não se misturam e protótipo de roteiro com IA, desligado | `39a8f65` |
 | 27/12/2026 | Roteiro com IA: fluxograma editável na revisão e pedido de mudança em palavras, desligado | branch `feat/roteiro-fluxograma` |
+| 27/12/2026 | Criador de personagens dentro do editor, personagem salvo que se reabre, tutorial de 5 passos e cenas sem nome reconhecíveis | branch `feat/criador-no-editor` |
 
 ## Como manter
 

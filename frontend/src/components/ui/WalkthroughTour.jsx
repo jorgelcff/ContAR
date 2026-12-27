@@ -1,24 +1,24 @@
 /* eslint-disable react-refresh/only-export-components */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const TOUR_KEY = 'contar:tour-done';
 
-function getSteps(t) {
-  return [
-    { id: 'welcome',       target: null,                           prefer: undefined, title: t('tourStep0Title'),  description: t('tourStep0Desc') },
-    { id: 'canvas',        target: '[data-tour="scene-canvas"]',  prefer: 'left',    title: t('tourStep1Title'),  description: t('tourStep1Desc') },
-    { id: 'left-panel',    target: '[data-tour="left-panel"]',    prefer: 'right',   title: t('tourStep2Title'),  description: t('tourStep2Desc') },
-    { id: 'tabs',          target: '[data-tour="panel-tabs"]',    prefer: 'right',   title: t('tourStep3Title'),  description: t('tourStep3Desc') },
-    { id: 'avatar-upload', target: '[data-tour="avatar-upload"]', prefer: 'right',   title: t('tourStep4Title'),  description: t('tourStep4Desc') },
-    { id: 'pose',          target: '[data-tour="pose-selector"]', prefer: 'right',   title: t('tourStep5Title'),  description: t('tourStep5Desc') },
-    { id: 'tab-fala',      target: '[data-tour="tab-fala"]',      prefer: 'right',   title: t('tourStep6Title'),  description: t('tourStep6Desc') },
-    { id: 'tab-cena',      target: '[data-tour="tab-cena"]',      prefer: 'right',   title: t('tourStep7Title'),  description: t('tourStep7Desc') },
-    { id: 'tab-historia',  target: '[data-tour="tab-historia"]',  prefer: 'right',   title: t('tourStep8Title'),  description: t('tourStep8Desc') },
-    { id: 'ar-btn',        target: '[data-tour="ar-btn"]',        prefer: 'bottom',  title: t('tourStep9Title'),  description: t('tourStep9Desc') },
-    { id: 'done',          target: null,                           prefer: undefined, title: t('tourStep10Title'), description: t('tourStep10Desc') },
-  ];
-}
+// The way a story is made, in the order it is made, and nothing else: there were
+// fourteen screens before the first click, three of them in Portuguese for
+// everyone, naming parts of the screen and never the questions with answers.
+// `at`: where to point, the first that is on this screen.
+const STEPS = [
+  { key: 'tourWho', at: ['tab-avatar'] },
+  { key: 'tourSay', at: ['tab-fala'] },
+  { key: 'tourScenes', at: ['story-strip', 'tab-historia'] },
+  { key: 'tourAsk', at: ['story-strip', 'tab-historia'] },
+  { key: 'tourShare', at: ['tab-historia'] },
+];
+
+const elementOf = ({ at }) => at
+  .flatMap((name) => [...document.querySelectorAll(`[data-tour="${name}"], [data-tour-phone="${name}"]`)])
+  .find((el) => el.getClientRects().length);
 
 export function shouldShowTour() {
   try { return !localStorage.getItem(TOUR_KEY); } catch { return false; }
@@ -29,10 +29,10 @@ function markDone() {
 }
 
 const PAD = 14;
-const TIP_W = 320;
+const TIP_W = 370;
 const TIP_H = 200;
 
-function computeTooltipStyle(spotlight, prefer, vw, vh) {
+function computeTooltipStyle(spotlight, vw, vh) {
   if (!spotlight) {
     return {
       position: 'fixed',
@@ -45,22 +45,22 @@ function computeTooltipStyle(spotlight, prefer, vw, vh) {
   const { top, left, width, height } = spotlight;
   const styles = [];
 
-  // prefer right
-  if (prefer !== 'left' && left + width + PAD + TIP_W < vw) {
+  // to the right
+  if (left + width + PAD + TIP_W < vw) {
     styles.push({
       position: 'fixed',
       top: Math.max(16, Math.min(top + height / 2 - TIP_H / 2, vh - TIP_H - 16)),
       left: left + width + PAD,
-      width: TIP_W,
+      width: Math.min(TIP_W, vw - 32),
     });
   }
-  // prefer left
+  // to the left
   if (!styles.length && left - PAD - TIP_W > 0) {
     styles.push({
       position: 'fixed',
       top: Math.max(16, Math.min(top + height / 2 - TIP_H / 2, vh - TIP_H - 16)),
       left: left - PAD - TIP_W,
-      width: TIP_W,
+      width: Math.min(TIP_W, vw - 32),
     });
   }
   // below
@@ -68,8 +68,8 @@ function computeTooltipStyle(spotlight, prefer, vw, vh) {
     styles.push({
       position: 'fixed',
       top: top + height + PAD,
-      left: Math.max(16, Math.min(left + width / 2 - TIP_W / 2, vw - TIP_W - 16)),
-      width: TIP_W,
+      left: Math.max(16, Math.min(left + width / 2 - TIP_W / 2, vw - Math.min(TIP_W, vw - 32) - 16)),
+      width: Math.min(TIP_W, vw - 32),
     });
   }
   // above
@@ -77,8 +77,8 @@ function computeTooltipStyle(spotlight, prefer, vw, vh) {
     styles.push({
       position: 'fixed',
       bottom: vh - top + PAD,
-      left: Math.max(16, Math.min(left + width / 2 - TIP_W / 2, vw - TIP_W - 16)),
-      width: TIP_W,
+      left: Math.max(16, Math.min(left + width / 2 - TIP_W / 2, vw - Math.min(TIP_W, vw - 32) - 16)),
+      width: Math.min(TIP_W, vw - 32),
     });
   }
 
@@ -87,7 +87,6 @@ function computeTooltipStyle(spotlight, prefer, vw, vh) {
 
 export default function WalkthroughTour({ isOpen, onClose }) {
   const { t } = useTranslation();
-  const STEPS = useMemo(() => getSteps(t), [t]);
 
   const [step, setStep] = useState(0);
   const [spotlight, setSpotlight] = useState(null);
@@ -97,8 +96,7 @@ export default function WalkthroughTour({ isOpen, onClose }) {
 
   const measure = useCallback(() => {
     setDims({ vw: window.innerWidth, vh: window.innerHeight });
-    if (!current?.target) { setSpotlight(null); return; }
-    const el = document.querySelector(current.target);
+    const el = elementOf(current);
     if (!el) { setSpotlight(null); return; }
     const r = el.getBoundingClientRect();
     setSpotlight({ top: r.top, left: r.left, width: r.width, height: r.height });
@@ -120,8 +118,8 @@ export default function WalkthroughTour({ isOpen, onClose }) {
 
   // Scroll target into view when step changes
   useEffect(() => {
-    if (!isOpen || !current?.target) return;
-    const el = document.querySelector(current.target);
+    if (!isOpen) return;
+    const el = elementOf(current);
     el?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
     const t = setTimeout(measure, 300);
     return () => clearTimeout(t);
@@ -129,12 +127,12 @@ export default function WalkthroughTour({ isOpen, onClose }) {
 
   const next = () => step < STEPS.length - 1 ? setStep((s) => s + 1) : close();
   const prev = () => step > 0 && setStep((s) => s - 1);
-  const close = () => { markDone(); onClose?.(); };
+  const close = () => { markDone(); setStep(0); onClose?.(); };
 
   if (!isOpen) return null;
 
   const { vw, vh } = dims;
-  const tipStyle = computeTooltipStyle(spotlight, current.prefer, vw, vh);
+  const tipStyle = computeTooltipStyle(spotlight, vw, vh);
 
   return (
     <>
@@ -179,7 +177,7 @@ export default function WalkthroughTour({ isOpen, onClose }) {
       )}
 
       {/* Tooltip card */}
-      <div style={{ ...tipStyle, zIndex: 9999 }} className="fixed rounded-2xl bg-gray-900 border border-cyan-700/60 shadow-2xl shadow-black/70 p-5 flex flex-col gap-3">
+      <div role="dialog" aria-label={t('headerTour')} style={{ ...tipStyle, zIndex: 9999 }} className="fixed rounded-2xl bg-gray-900 border border-cyan-700/60 shadow-2xl shadow-black/70 p-5 flex flex-col gap-3">
         {/* Progress dots */}
         <div className="flex gap-1.5 items-center">
           {STEPS.map((_, i) => (
@@ -188,30 +186,30 @@ export default function WalkthroughTour({ isOpen, onClose }) {
               className={`h-1.5 rounded-full transition-all duration-300 ${i === step ? 'w-6 bg-cyan-400' : 'w-1.5 bg-gray-600'}`}
             />
           ))}
-          <span className="ml-auto text-xs text-gray-500">{t('tourProgress', { current: step + 1, total: STEPS.length })}</span>
+          <span className="ml-auto text-xs text-gray-300">{t('tourProgress', { current: step + 1, total: STEPS.length })}</span>
         </div>
 
         <div>
-          <p className="text-sm font-bold text-white leading-snug">{current.title}</p>
-          <p className="mt-1 text-xs text-gray-300 leading-relaxed">{current.description}</p>
+          <p className="text-base font-bold text-white leading-snug">{t(`${current.key}Title`)}</p>
+          <p className="mt-1 text-sm text-gray-200 leading-relaxed">{t(`${current.key}Desc`)}</p>
         </div>
 
         <div className="flex items-center justify-between gap-2 pt-1">
-          <button onClick={close} className="text-xs text-gray-500 hover:text-gray-300 transition-colors shrink-0">
+          <button onClick={close} className="min-h-11 text-sm text-gray-300 hover:text-white shrink-0">
             {t('tourSkip')}
           </button>
           <div className="flex gap-2">
             {step > 0 && (
               <button
                 onClick={prev}
-                className="px-3 py-1.5 rounded-lg border border-gray-600 text-xs text-gray-300 hover:bg-gray-800 transition-colors"
+                className="min-h-11 whitespace-nowrap px-3 rounded-lg border border-gray-600 text-sm text-gray-200 hover:bg-gray-800 transition-colors"
               >
                 {t('tourPrev')}
               </button>
             )}
             <button
               onClick={next}
-              className="px-4 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-white text-xs font-semibold transition-colors"
+              className="min-h-11 whitespace-nowrap px-4 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-white text-sm font-semibold transition-colors"
             >
               {step === STEPS.length - 1 ? t('tourStart') : t('tourNext')}
             </button>

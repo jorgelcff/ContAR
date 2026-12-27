@@ -6,6 +6,7 @@ import CoverCard, { CoverCardSkeleton } from '../components/ui/CoverCard';
 import { listScenes, deleteScene, sceneCoverUrl } from '../api/sceneApi';
 import { timeAgo } from '../utils/timeAgo';
 import { useSceneStore } from '../store/useSceneStore';
+import { givenTitle } from '../utils/sceneLabel';
 import { useTranslation } from 'react-i18next';
 
 const PRIMARY = 'inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg bg-cyan-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-cyan-600';
@@ -37,7 +38,7 @@ export default function ScenesPage() {
   };
 
   const handleDelete = async (sceneId, scene) => {
-    if (!window.confirm(t('scenesDeleteConfirm', { title: scene.metadata?.title || '' }))) return;
+    if (!window.confirm(t('scenesDeleteConfirm', { title: givenTitle(scene.metadata?.title) || t('epUntitledScene') }))) return;
     setDeleting(sceneId);
     try {
       await deleteScene(sceneId);
@@ -89,7 +90,7 @@ export default function ScenesPage() {
                 <CoverCard
                   key={scene.sceneId}
                   id={scene.sceneId}
-                  title={scene.metadata?.title || t('scenesEmptyTitle')}
+                  title={givenTitle(scene.metadata?.title) || t('epUntitledScene')}
                   cover={sceneCoverUrl(scene.sceneId, scene.thumbnailAt)}
                   to={`/editor?sceneId=${id}`}
                   menu={[{

@@ -95,6 +95,51 @@ describe('characters', () => {
     expect(await me.list()).toHaveLength(1);
   });
 
+  it('keeps what was chosen in the maker, and what comes without it does not erase it', async () => {
+    const me = as(await createAuthedUser());
+    const look = { who: 'h3', years: 8, accessories: ['glasses'], tune: { eyes: 0.2 }, $where: 'x', 'a.b': 1 };
+    await me.keep({ url: A, name: 'Lia', source: 'maker', look });
+    await me.keep({ url: A });
+    expect((await me.list())[0]).toMatchObject({ name: 'Lia', source: 'maker', look });
+    // Not a look, or far too much of one: the character is kept without it.
+    for (const [i, bad] of ['x', [1], { a: 'x'.repeat(5000) }].entries()) await me.keep({ url: `https://a.com/${i}.glb`, look: bad });
+    expect((await me.list()).filter((c) => c.look)).toHaveLength(1);
+  });
+
+  describe('a character changed in the maker', () => {
+    const B = 'https://example.com/b.glb';
+    const setUp = async () => {
+      const user = await createAuthedUser();
+      const me = as(user);
+      const scenes = [await me.scene(A), await me.scene(`${A}?_t=3`), await me.scene('https://example.com/other.glb'), await me.scene(A)];
+      const { body: { storyId } } = await request(app).post('/api/story').set('Authorization', user.authHeader)
+        .send({ metadata: { title: 'Recreio' }, scenes: scenes.slice(0, 3).map((sceneId) => ({ sceneId })) });
+      await me.keep({ url: A, name: 'Lia', look: { who: 'h1' } });
+      const { body: { id } } = await me.keep({ url: A });
+      const replace = (body, who = user) => request(app).post(`/api/characters/${id}/replace`).set('Authorization', who.authHeader).send(body);
+      const models = () => Promise.all(scenes.map(async (s) => (await request(app).get(`/api/scene/${s}`).set('Authorization', user.authHeader)).body.content.avatar.modelUrl));
+      return { me, scenes, storyId, replace, models };
+    };
+
+    it('changes in the other scenes of that story, and nowhere else', async () => {
+      const { me, scenes, storyId, replace, models } = await setUp();
+      await me.keep({ url: B, name: 'Lia', look: { who: 'h2' } });
+      expect((await replace({ url: B, storyId, exceptScene: scenes[0] })).body).toEqual({ scenes: 1 });
+      expect(await models()).toEqual([A, B, 'https://example.com/other.glb', A]);
+      expect((await me.list()).filter((c) => c.name === 'Lia').map((c) => c.url)).toEqual([B]);
+    });
+
+    it('needs both to be the caller’s own', async () => {
+      const { storyId, replace, models } = await setUp();
+      expect((await replace({ url: B, storyId })).status).toBe(404);
+      const other = await createAuthedUser();
+      await as(other).keep({ url: B });
+      expect((await replace({ url: B, storyId }, other)).status).toBe(404);
+      expect((await replace({ url: 'nope', storyId })).status).toBe(400);
+      expect((await models()).slice(0, 1)).toEqual([A]);
+    });
+  });
+
   it('refuses addresses that are not web ones', async () => {
     const me = as(await createAuthedUser());
     for (const url of ['', 'blob:http://x/1', 'javascript:alert(1)', 'https://a.com/a b', { $ne: '' }, `https://a.com/${'x'.repeat(2000)}`]) {

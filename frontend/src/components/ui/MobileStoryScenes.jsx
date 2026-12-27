@@ -3,17 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import Icon from './Icon';
 import { useSceneStore } from '../../store/useSceneStore';
+import { numberedLabel } from '../../utils/sceneLabel';
 import { QuestionButton, StoryMapButton } from '../story/StoryChoices';
-
-const DEFAULT_TITLES = new Set(['untitled scene', 'untitled', 'sem título', 'sem titulo']);
-
-function resolveSceneTitle(sceneTitlesById, sceneId) {
-  const raw = String(sceneTitlesById?.[sceneId] || '').trim();
-  if (!raw || DEFAULT_TITLES.has(raw.toLowerCase())) {
-    return sceneId.slice(0, 8);
-  }
-  return raw;
-}
 
 // Touch-friendly counterpart to StoryBuilderPanel (which is desktop-only —
 // its reordering is drag-based, mouse-only). Reordering here is done with
@@ -61,7 +52,7 @@ export default function MobileStoryScenes() {
               }`}
             >
               <div className="text-sm text-gray-100 font-medium truncate flex items-center gap-1.5">
-                <span>#{index + 1} {resolveSceneTitle(sceneTitlesById, item.sceneId)}</span>
+                <span>{numberedLabel(sceneTitlesById[item.sceneId], index, t)}</span>
               </div>
 
               {!isPendingDelete && <QuestionButton index={index} className="min-h-10" />}

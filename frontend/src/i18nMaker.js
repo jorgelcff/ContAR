@@ -5,6 +5,12 @@ import i18n from './i18n';
 // visitor who scans a QR code. The same rules hold: four languages, all of them.
 
 const en = {
+  amIntroChange: "Change what you want. The scene takes the new version when you save.",
+  amSaveUse: "Save and use in the scene",
+  amSaveChanges: "Save changes",
+  amSaveOther: "Save as another",
+  amEverywhere: "Also change it in the other scenes of this story",
+  amChangeNote: "Other stories keep the character as it was.",
   amYears: "{{years}} years old",
   amAdjFigure: "Outline",
   amAdjFigureLow: "more curved",
@@ -283,6 +289,12 @@ const en = {
 };
 
 const pt = {
+  amIntroChange: "Mude o que quiser. A cena recebe a nova versão quando você salvar.",
+  amSaveUse: "Salvar e usar na cena",
+  amSaveChanges: "Salvar mudanças",
+  amSaveOther: "Salvar como outro",
+  amEverywhere: "Trocar também nas outras cenas desta história",
+  amChangeNote: "Outras histórias continuam com o personagem como estava.",
   amYears: "{{years}} anos",
   amAdjFigure: "Silhueta",
   amAdjFigureLow: "mais curva",
@@ -561,6 +573,12 @@ const pt = {
 };
 
 const es = {
+  amIntroChange: "Cambia lo que quieras. La escena recibe la nueva versión al guardar.",
+  amSaveUse: "Guardar y usar en la escena",
+  amSaveChanges: "Guardar cambios",
+  amSaveOther: "Guardar como otro",
+  amEverywhere: "Cambiarlo también en las otras escenas de esta historia",
+  amChangeNote: "Las demás historias conservan el personaje como estaba.",
   amYears: "{{years}} años",
   amAdjFigure: "Silueta",
   amAdjFigureLow: "más curva",
@@ -839,6 +857,12 @@ const es = {
 };
 
 const fr = {
+  amIntroChange: "Changez ce que vous voulez. La scène reçoit la nouvelle version à l’enregistrement.",
+  amSaveUse: "Enregistrer et utiliser dans la scène",
+  amSaveChanges: "Enregistrer les changements",
+  amSaveOther: "Enregistrer comme un autre",
+  amEverywhere: "Le changer aussi dans les autres scènes de cette histoire",
+  amChangeNote: "Les autres histoires gardent le personnage tel qu’il était.",
   amYears: "{{years}} ans",
   amAdjFigure: "Silhouette",
   amAdjFigureLow: "plus courbe",

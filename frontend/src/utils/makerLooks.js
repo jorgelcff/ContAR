@@ -4,16 +4,26 @@ import { cleanLook } from './humanLooks';
 
 const DRAFT = 'contar:avatar-draft';
 
+// Changes to a character already saved have a place of their own, or opening one
+// would throw away the new one left half made. One is enough: `of` says whose.
+const slot = (of) => (of ? `${DRAFT}:edit` : DRAFT);
+
 /** Kept in this browser only, so that closing the page does not lose it. */
-export function readDraft(storage = globalThis.localStorage) {
+export function readDraft(storage = globalThis.localStorage, of = '') {
   try {
-    const kept = JSON.parse(storage.getItem(DRAFT));
+    const kept = JSON.parse(storage.getItem(slot(of)));
+    if ((kept?.of || '') !== of) return null;
     const look = cleanLook(kept?.look);
     return look && { look, name: String(kept.name || '').slice(0, 60) };
   } catch { return null; }
 }
-export function keepDraft(draft, storage = globalThis.localStorage) {
-  try { storage.setItem(DRAFT, JSON.stringify(draft)); } catch { /* A full or blocked storage loses the draft, not the page. */ }
+export function keepDraft(draft, storage = globalThis.localStorage, of = '') {
+  try { storage.setItem(slot(of), JSON.stringify(of ? { ...draft, of } : draft)); } catch { /* A full or blocked storage loses the draft, not the page. */ }
+}
+
+/** Saved: the next one starts afresh. */
+export function dropDraft(storage = globalThis.localStorage, of = '') {
+  try { storage.removeItem(slot(of)); } catch { /* As above. */ }
 }
 
 /** What was chosen, one step at a time, to go back and forth. */

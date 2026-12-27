@@ -8,6 +8,7 @@ import { useSceneStore } from '../../store/useSceneStore';
 import { useToast } from '../../context/ToastContext';
 import { useDialogueEnabled } from '../../hooks/useAppConfig';
 import { keepCharacter, uploadModel } from '../../api/sceneApi';
+import { useMadeCharacter } from '../../hooks/useMadeCharacter';
 import { canonicalModelUrl } from '../../utils/modelUrl';
 import { modelSource } from '../../utils/modelSource';
 import { fileTitle, MAX_MODEL_MB, MAX_PICKED_MB, optimizeModel } from '../../utils/optimizeModel';
@@ -27,7 +28,9 @@ export default function SecondCharacterPanel({ view, onView, onRemoved, onWriteL
   const { addToast } = useToast();
   const enabled = useDialogueEnabled();
   const { avatarUrl, transform, setTransform, second, setSecond, setSecondTransform } = useSceneStore();
-  const [pickingMine, setPickingMine] = useState(false);
+  // What is open over the scene: { creator, start } of AvatarCreatorModal.
+  const [opened, setOpened] = useState(null);
+  const made = useMadeCharacter(second?.modelUrl);
   const [address, setAddress] = useState('');
   const fileRef = useRef(null);
   const blobRef = useRef('');
@@ -90,7 +93,8 @@ export default function SecondCharacterPanel({ view, onView, onRemoved, onWriteL
       </p>
       {[
         { key: 'same', label: t('dlgSameAsFirst'), hint: t('dlgSameAsFirstHint'), icon: 'avatar', go: () => choose(sameModel), off: !sameModel },
-        { key: 'mine', label: t('mcTitle'), hint: t('dlgMineHint'), icon: 'avatar', go: () => setPickingMine(true) },
+        { key: 'mine', label: t('mcTitle'), hint: t('dlgMineHint'), icon: 'avatar', go: () => setOpened({ creator: 'mine' }) },
+        { key: 'maker', label: t('mkCreate'), hint: t('mkHint'), icon: 'avatar', go: () => setOpened({ creator: 'maker' }) },
         { key: 'upload', label: t('dlgUploadModel'), hint: t('dlgUploadHint'), icon: 'upload', go: () => fileRef.current?.click() },
       ].filter((o) => !o.off).map((o) => (
         <button key={o.key} onClick={o.go} className="flex min-h-14 items-center gap-3 rounded-lg border border-gray-600 px-3 py-2 text-left hover:bg-gray-700">
@@ -131,11 +135,12 @@ export default function SecondCharacterPanel({ view, onView, onRemoved, onWriteL
   return (
     <section data-testid="second-setup" data-model-url={second?.modelUrl || ''} aria-label={t('dlgSecondShort')} className="flex flex-col gap-5">
       <input ref={fileRef} type="file" accept=".glb,.vrm,model/gltf-binary,model/vrm" onChange={pickModel} className="hidden" />
-      {pickingMine && (
+      {opened && (
         <AvatarCreatorModal
-          creator="mine"
-          onExport={(url) => { setPickingMine(false); choose(canonicalModelUrl(url)); }}
-          onClose={() => setPickingMine(false)}
+          {...opened}
+          current={second?.modelUrl}
+          onExport={(url) => { setOpened(null); choose(canonicalModelUrl(url)); }}
+          onClose={() => setOpened(null)}
         />
       )}
 
@@ -146,6 +151,7 @@ export default function SecondCharacterPanel({ view, onView, onRemoved, onWriteL
               <p className="min-w-0 flex-1 truncate text-sm text-gray-300">{uploading ? t('dlgUploading') : modelSource(second.modelUrl, avatarUrl, t)}</p>
               <button onClick={() => onView('choose')} className={SECONDARY}>{t('dlgChange')}</button>
             </div>
+            {made && <button onClick={() => setOpened({ creator: 'maker', start: made })} className={SECONDARY}>{t('mkAdjust')}</button>}
 
             <label className="flex flex-col gap-2">
               <span className={HEADING}>{t('dlgPose')}</span>

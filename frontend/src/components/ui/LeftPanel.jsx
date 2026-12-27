@@ -13,6 +13,7 @@ import StoryScriptButton from '../story/StoryScriptButton';
 import MobileStoryScenes from './MobileStoryScenes';
 import { TooltipIcon } from './Tooltip';
 import { useSceneStore } from '../../store/useSceneStore';
+import { useMadeCharacter } from '../../hooks/useMadeCharacter';
 import { keepCharacter, uploadModel } from '../../api/sceneApi';
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../auth/AuthContext';
@@ -201,7 +202,10 @@ export default function LeftPanel({
   // Avatar tab state
   const [urlInput, setUrlInput] = useState(avatarUrl);
   const [showCreatorModal, setShowCreatorModal]             = useState(false);
-  const [selectedCreator, setSelectedCreator]     = useState('avaturn');
+  const [selectedCreator, setSelectedCreator]     = useState('maker');
+  // A character of the maker to change, or null to make another.
+  const [creatorStart, setCreatorStart] = useState(null);
+  const made = useMadeCharacter(avatarUrl);
   const [isUploadingGlb, setIsUploadingGlb] = useState(false);
   const localGlbInputRef = useRef(null);
   const localBlobUrlRef = useRef('');
@@ -347,6 +351,7 @@ export default function LeftPanel({
       setUrlInput(address);
       setAvatarUrl(address);
       remember(address, meta);
+      if (meta.source === 'maker') addToast(meta.scenes ? t('mkInScenes', { count: meta.scenes }) : t('mkInScene'), 'success');
       return;
     }
     // Fresh out of Avaturn, which can answer an edit with the address it gave
@@ -445,7 +450,7 @@ export default function LeftPanel({
   // On a phone the open tab belongs to the page's bottom bar.
   const goToTab = (id) => { setActiveTab(id); if (mobilePanelTab) onMobileTab?.(id); };
 
-  const openCreator = (id) => { setSelectedCreator(id); setShowCreatorModal(true); };
+  const openCreator = (id, start = null) => { setSelectedCreator(id); setCreatorStart(start); setShowCreatorModal(true); };
 
   // What each tab already has, shown on the tab itself.
   const tabDone = {
@@ -561,12 +566,12 @@ export default function LeftPanel({
 
             <div className="flex flex-col gap-2">
               <p className={HEADING}>{t('rcOther')}</p>
-              <button data-tour="avatar-upload" onClick={() => openCreator('avaturn')} className={PRIMARY}>
-                {avatarUrl ? t('editAvatar') : t('openAvatarCreator')}
-              </button>
+              {made && <button onClick={() => openCreator('maker', made)} className={PRIMARY}>{t('mkAdjust')}</button>}
+              <button data-tour="avatar-upload" onClick={() => openCreator('maker')} className={made ? SECONDARY : PRIMARY}>{t('mkCreate')}</button>
+              <button onClick={() => openCreator('mine')} className={SECONDARY}>{t('mcTitle')}</button>
               <div className="grid grid-cols-2 gap-2">
                 <button onClick={() => openCreator('gallery')} className={SECONDARY}>{t('lpGallery')}</button>
-                <button onClick={() => openCreator('mine')} className={SECONDARY}>{t('mcTitle')}</button>
+                <button data-avaturn onClick={() => openCreator('avaturn')} className={SECONDARY}>Avaturn</button>
               </div>
               <button onClick={handlePickLocalGlb} disabled={isUploadingGlb} title="GLB / VRM" className={SECONDARY}>
                 <Icon name="upload" className="h-4 w-4" />
@@ -575,15 +580,6 @@ export default function LeftPanel({
             </div>
 
             <input ref={localGlbInputRef} type="file" accept=".glb,.vrm,model/gltf-binary,model/vrm" onChange={handleLocalGlbChange} className="hidden" />
-
-            {/* Opens in a full-screen modal (Avaturn's SDK needs a sizable container) */}
-            {showCreatorModal && (
-              <AvatarCreatorModal
-                creator={selectedCreator}
-                onExport={handleCharacterPicked}
-                onClose={() => setShowCreatorModal(false)}
-              />
-            )}
 
             {/* Pose */}
             <div data-tour="pose-selector" className="flex flex-col gap-2">
@@ -1151,6 +1147,18 @@ export default function LeftPanel({
   // ── Render: sidebar (desktop) + drawer (mobile) ──────────────
   return (
     <>
+      {/* Once, and not inside the content, which on a phone is in both the
+          hidden sidebar and the drawer: two makers were built at a time. */}
+      {showCreatorModal && (
+        <AvatarCreatorModal
+          creator={selectedCreator}
+          start={creatorStart}
+          current={avatarUrl}
+          onExport={handleCharacterPicked}
+          onClose={() => setShowCreatorModal(false)}
+        />
+      )}
+
       {/* Desktop sidebar */}
       <aside data-tour="left-panel" className="hidden md:flex md:w-80 md:shrink-0 md:flex-col bg-gray-800 border-r border-gray-700 overflow-hidden">
         {tabBar}

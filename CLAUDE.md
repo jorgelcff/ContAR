@@ -131,7 +131,9 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   O segundo personagem (`SecondCharacterPanel.jsx`) segue as mesmas regras.
   "Meus personagens" (`/api/characters`) junta o que foi guardado e o que as cenas usam.
   No celular, `utils/capTextures.js` reduz texturas a 1024 ao carregar.
-- **Criar personagem** (`/teste/avatar`, prova de conceito fora do menu): corpo do MakeHuman (CC0). Regras em `utils/human.js`; escolhas comuns em
+- **Criar personagem** (`components/maker/CharacterMaker.jsx`, aberto pelo editor em `AvatarCreatorModal` e sozinho em `/teste/avatar`): corpo do MakeHuman (CC0).
+  As escolhas ficam em `Character.look`, e por elas um personagem salvo se reabre (`hooks/useMadeCharacter.js`); `POST /api/characters/:id/replace` troca o antigo nas outras cenas daquela história.
+  Enquanto está aberto, o palco do editor para de desenhar (`utils/stagePause.js`). O conteúdo do `LeftPanel` existe duas vezes no celular: diálogo pesado vai fora dele. Regras em `utils/human.js`; escolhas comuns em
   `utils/avatarMaker.js`; pessoas prontas, sorteio e leitura de rascunho em `utils/humanLooks.js`; desfazer e rascunho em `utils/makerLooks.js`;
   montagem e arquivo salvo em `utils/humanBuild.js`; pele em `utils/humanPaint.js`; o que se veste e segura em `utils/avatarBuild.js`.
   Nada de lista de trabalho em `userData` no arquivo salvo: `lookToFile` limpa, porque elas triplicavam o tamanho.
@@ -158,6 +160,7 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
 - **Enquadramento** (`utils/stageFraming.js`): a imagem desce sob as marcas de cena e,
   numa pergunta, mostra os personagens da cintura para cima, acima das respostas. Com dois
   personagens que não cabem lado a lado, recua e desliza só o necessário (`fitAcross`).
+- **Nome de cena**: sempre por `utils/sceneLabel.js`, que não mostra id nem "Untitled Scene". O tutorial (`WalkthroughTour.jsx`) segue a ordem de criar uma história.
 - **Editor**: a aba Personagens escolhe e posiciona os dois; a aba Fala só tem vozes e falas.
 - **Editor no celular**: na aba Personagens, o palco fica acima
   do painel (`sharesStage` em `LeftPanel.jsx`, 46dvh também em `EditorPage.jsx`: mude os dois).

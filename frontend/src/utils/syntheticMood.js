@@ -109,10 +109,15 @@ export function injectMood(model, boneMapper) {
       const corner = corners[n];
       const blink = shape(`eyeBlink${side}`);
       const fields = {
+        // The whole mouth widens and curves, a little more the further from its
+        // middle. Lifted by the corners alone it was a "V", a grin of malice.
         mouthSmile: (x, y) => {
-          const pull = bell(x - s * (corner.x - middle), y - corner.y, 0.24 * D, 0.2 * D) * smooth(0.02 * D, 0.3 * D, x);
-          const cheek = bell(x - s * (corner.x - middle) - 0.12 * D, y - corner.y - 0.42 * D, 0.26 * D, 0.2 * D);
-          return [0.13 * pull, 0.2 * pull + 0.07 * cheek, -0.06 * pull + 0.06 * cheek];
+          const out = Math.max(0, x) / (s * (corner.x - middle));
+          const past = Math.exp(-(Math.max(0, out - 1) ** 2) / 0.18);
+          const near = bell(0, y - corner.y, 1, 0.26 * D);
+          const cheek = bell(x - s * (corner.x - middle) - 0.14 * D, y - corner.y - 0.42 * D, 0.28 * D, 0.2 * D);
+          const lift = Math.min(1, out) ** 2 * past * near;
+          return [0.18 * Math.min(1, out) * past * near, 0.19 * lift + 0.09 * cheek, -0.08 * lift + 0.07 * cheek];
         },
         mouthFrown: (x, y) => {
           const pull = bell(x - s * (corner.x - middle), y - corner.y, 0.2 * D, 0.16 * D) * smooth(0.02 * D, 0.3 * D, x);

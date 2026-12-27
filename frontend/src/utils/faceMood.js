@@ -12,8 +12,9 @@ const RL = (name, w) => ({ [`R${name}`]: w, [`L${name}`]: w });
 const inner = (w) => ({ browInnerUp: w, ...two('browInnerUp', w) });
 
 const ARKIT = {
-  joy: { ...two('mouthSmile', 1), ...two('mouthUpperUp', 0.3), ...two('mouthLowerDown', 0.2), ...two('cheekSquint', 0.7), ...two('eyeSquint', 0.35), ...two('browOuterUp', 0.25), viseme_I: 0.4 },
-  warmth: { ...two('mouthSmile', 0.55), ...two('cheekSquint', 0.25) },
+  // Wide as well as curved: a smile of the corners alone looked malicious.
+  joy: { ...two('mouthSmile', 0.7), ...two('mouthStretch', 0.4), ...two('cheekSquint', 0.8), ...two('eyeSquint', 0.4), jawOpen: 0.08, viseme_I: 0.35 },
+  warmth: { ...two('mouthSmile', 0.5), ...two('cheekSquint', 0.25) },
   sadness: { ...two('mouthFrown', 0.85), ...inner(0.85), ...two('eyeSquint', 0.35) },
   surprise: { ...inner(1), ...two('browOuterUp', 0.55), ...two('eyeWide', 0.8), jawOpen: 0.25 },
   anger: { ...two('browDown', 1.15), ...two('eyeSquint', 0.4), ...two('noseSneer', 0.5), ...two('mouthPress', 0.4), ...two('mouthFrown', 0.25) },
@@ -81,16 +82,20 @@ export function moodFor(preset, face) {
 // Its shapes have ARKit's names and go about half as far: at the same weights a
 // smile there could not be told from a face at rest.
 const ROCKETBOX = 1.7;
-// Its smile lifts the corners little, and with the upper lip raised it was a snarl.
-const ROCKETBOX_JOY = { ...two('mouthSmile', 1.2), ...two('mouthDimple', 0.3), ...two('cheekSquint', 0.6), ...two('eyeSquint', 0.2), ...two('browOuterUp', 0.25), jawOpen: 0.07 };
+// Its two sides were not made alike: sad, one corner fell twice as far as the
+// other, and "stretch" pulls the left one down. Measured, and evened here.
+const ROCKETBOX_EVEN = { mouthFrownLeft: 0.7, mouthFrownRight: 1.5, mouthStretchLeft: 0.6 };
+// Its smile alone curves a mouth that stays narrow, a smirk: the dimples and an
+// "ee" widen it, and the brow lifts so that the eyes smile too.
+const ROCKETBOX_JOY = { ...two('mouthSmile', 0.82), ...two('mouthDimple', 0.47), ...two('mouthStretch', 0.48), ...two('cheekSquint', 0.6), ...two('eyeSquint', 0.3), browInnerUp: 0.18, AA_VI_12_I: 0.5 };
 // Some smile with a sound's shape, the one that shows the teeth, for want of another.
-const opensMouth = (name) => /jawOpen|MouthOpen|viseme_/.test(name);
+const opensMouth = (name) => /jawOpen|MouthOpen|viseme_|AA_VI_/.test(name);
 
 /** The weights of a feeling on this kind of face, by plain name. */
 export function moodShapes(kind, mood) {
   const shapes = (kind === 'rocketbox' && mood === 'joy') ? ROCKETBOX_JOY : ({ valid: VALID, vrm: VRM }[kind] || ARKIT)[mood] || {};
   if (kind !== 'rocketbox') return shapes;
-  return Object.fromEntries(Object.entries(shapes).map(([name, w]) => [name, w * (opensMouth(name) ? 1 : ROCKETBOX)]));
+  return Object.fromEntries(Object.entries(shapes).map(([name, w]) => [name, w * (opensMouth(name) ? 1 : ROCKETBOX * (ROCKETBOX_EVEN[name] ?? 1))]));
 }
 
 const EASE = 0.28;

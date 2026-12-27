@@ -1,0 +1,101 @@
+const { test, expect, registerUser } = require('./fixtures');
+const { API_BASE } = require('./config');
+
+// The model is never called here: its answer is written below. What is tested
+// is what the author can do with a proposal, and the story it becomes.
+const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a1b20000000049454e44ae426082', 'hex');
+const scene = (title, text) => ({ title, text });
+const SCRIPT = {
+  opening: scene('O recreio', 'Este é o Leo. É hora do recreio. O Leo quer jogar bola.'),
+  question: 'O que o Leo pode fazer?',
+  answers: [
+    { label: 'Perguntar se pode jogar', picture: 'perguntar', scene: scene('Ele pergunta', 'O Leo pergunta se pode jogar. Talvez digam sim, talvez peçam para esperar.') },
+    { label: 'Olhar primeiro', picture: 'olhar', scene: scene('Ele olha', 'O Leo olha o jogo por um tempo.') },
+    { label: 'Chamar a professora', picture: 'professora', scene: scene('Ele chama', 'O Leo chama a professora. Eles conversam.') },
+  ],
+  ending: scene('Fim do recreio', 'O recreio acabou. O Leo volta para a sala.'),
+};
+
+async function open(page, request, { on = true } = {}) {
+  const asked = [];
+  await page.route('**/api/config', (r) => r.fulfill({ json: { dialogue: true, storyScript: on } }));
+  await page.route('**/api/story-script', (r) => { asked.push(r.request().postDataJSON()); return r.fulfill({ json: { script: SCRIPT } }); });
+  await page.route('**/api/pictograms/search**', (r) => r.fulfill({ json: { results: ['1', '2'].map((ref) => ({ ref, keyword: 'x', preview: `https://pictos.e2e.test/${ref}.png` })) } }));
+  await page.route('**/api/media/pictogram/arasaac', (r) => { const { ref } = r.request().postDataJSON(); return r.fulfill({ json: { source: 'arasaac', ref, url: `https://pictos.e2e.test/${ref}.png`, license: 'CC BY-NC-SA', credit: 'ARASAAC' } }); });
+  await page.route('https://pictos.e2e.test/**', (r) => r.fulfill({ contentType: 'image/png', body: PNG }));
+  const user = await registerUser(request);
+  const headers = { Authorization: `Bearer ${user.token}` };
+  const { storyId } = await (await request.post(`${API_BASE}/api/story`, { headers, data: { metadata: { title: 'Recreio' }, scenes: [] } })).json();
+  await page.addInitScript((token) => {
+    localStorage.setItem('auth:token', token);
+    localStorage.setItem('avaturn:onboarding:done', '1');
+    localStorage.setItem('contar:tour-done', '1');
+  }, user.token);
+  await page.goto(`/editor?storyId=${storyId}`);
+  await page.locator('[data-tour="tab-fala"]').waitFor({ timeout: 20000, state: 'attached' });
+  const get = async (path) => (await request.get(`${API_BASE}/api/${path}`, { headers })).json();
+  return { asked, story: () => get(`story/${storyId}`), scene: (id) => get(`scene/${id}`), scenes: () => get('scene') };
+}
+const button = (page) => page.locator('[data-script-button]').filter({ visible: true });
+
+test.describe('A script proposed by the AI', () => {
+  test('is reviewed first, and becomes an ordinary story only when accepted', async ({ page, request }) => {
+    test.setTimeout(90_000);
+    const { asked, story, scene: getScene, scenes } = await open(page, request);
+    await button(page).click();
+    const dialog = page.getByRole('dialog', { name: 'Começar com um roteiro' });
+    await expect(dialog.getByText('Não escreva nome nem dado de ninguém.', { exact: false })).toBeVisible();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/ask.png` });
+    await dialog.getByLabel('Qual é a situação?').fill('No recreio, um menino quer entrar no jogo de bola.');
+    await dialog.getByRole('button', { name: 'Propor um roteiro' }).click();
+    await expect(dialog.getByText('Isto é um rascunho feito por IA.', { exact: false })).toBeVisible();
+    expect(asked).toEqual([{ situation: 'No recreio, um menino quer entrar no jogo de bola.', goal: '', language: 'pt' }]);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/review.png` });
+
+    // Refused in part, changed in part.
+    await dialog.getByRole('button', { name: 'Tirar a resposta 3' }).click();
+    await dialog.getByLabel('Palavras do cartão').first().fill('Pedir para jogar');
+    await dialog.getByRole('button', { name: 'Outra figura para “Olhar primeiro”' }).click();
+    // Escape must not throw a review away, and nothing exists on the server yet.
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeVisible();
+    expect((await story()).scenes).toHaveLength(0);
+    expect((await scenes()).scenes).toHaveLength(0);
+
+    await dialog.getByRole('button', { name: 'Criar 4 cenas' }).click();
+    await expect(dialog).toBeHidden({ timeout: 20000 });
+    await expect(page.locator('[data-scene-card]')).toHaveCount(4);
+    if (process.env.SHOTS) { await page.waitForTimeout(3000); await page.screenshot({ path: `${process.env.SHOTS}/made.png` }); }
+    await expect.poll(async () => (await story()).scenes.length, { timeout: 15000 }).toBe(4);
+    const saved = (await story()).scenes;
+    expect(saved[0].interaction.options.map((o) => [o.label.pt.text, o.next, o.pictogram.ref])).toEqual([
+      ['Pedir para jogar', saved[1].nodeId, '1'], ['Olhar primeiro', saved[2].nodeId, '2'],
+    ]);
+    expect([saved[1], saved[2]].map((s) => s.interaction.next)).toEqual([saved[3].nodeId, saved[3].nodeId]);
+    expect((await getScene(saved[1].sceneId)).content.narrative.text).toBe(SCRIPT.answers[0].scene.text);
+    // Never offered over scenes that exist.
+    await expect(button(page)).toHaveCount(0);
+    // The first scene is on the bench, with its own words.
+    await page.locator('[data-tour="tab-fala"]').click();
+    await expect(page.getByPlaceholder(/texto da fala/i)).toHaveValue(SCRIPT.opening.text, { timeout: 15000 });
+  });
+
+  test('is not offered where the server has it off', async ({ page, request }) => {
+    await open(page, request, { on: false });
+    await expect(page.getByRole('button', { name: 'Adicionar cena' }).filter({ visible: true })).toBeVisible();
+    await expect(page.locator('[data-script-button]')).toHaveCount(0);
+  });
+
+  test('fits a phone, from the História tab', async ({ page, request }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, request);
+    await page.locator('nav').filter({ visible: true }).getByText('História', { exact: true }).last().click();
+    await button(page).click();
+    const dialog = page.getByRole('dialog', { name: 'Começar com um roteiro' });
+    await dialog.getByLabel('Qual é a situação?').fill('No recreio, um menino quer jogar bola.');
+    await dialog.getByRole('button', { name: 'Propor um roteiro' }).click();
+    await expect(dialog.getByRole('button', { name: 'Criar 5 cenas' })).toBeInViewport();
+    expect(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(0);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/phone.png` });
+  });
+});

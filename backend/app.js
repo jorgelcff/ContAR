@@ -11,6 +11,8 @@ const authRoutes = require('./routes/authRoutes');
 const ttsRoutes = require('./routes/ttsRoutes');
 const mediaRoutes = require('./routes/mediaRoutes');
 const boneMapRoutes = require('./routes/boneMapRoutes');
+const storyScriptRoutes = require('./routes/storyScriptRoutes');
+const { scriptEnabled } = require('./utils/storyScript');
 const statsRoutes = require('./routes/statsRoutes');
 const { sessionRoutes, consentRoutes, guardianRoutes } = require('./routes/sessionRoutes');
 const { groupRoutes, inviteRoutes, adminRoutes } = require('./routes/groupRoutes');
@@ -55,6 +57,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/tts', ttsRoutes);
 app.use('/api/media', mediaRoutes);
 app.use('/api/bones', boneMapRoutes);
+app.use('/api/story-script', storyScriptRoutes);
 app.use('/api/stats', statsRoutes);
 app.use('/api/sessions', sessionRoutes);
 app.use('/api/consents', consentRoutes);
@@ -70,7 +73,7 @@ app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 // What this server offers the player and the editor, switchable without a
 // rebuild: DIALOGUE_ENABLED=false plays a two-character scene with its first
 // character saying every line (utils/dialogue.js).
-app.get('/api/config', (_req, res) => res.json({ dialogue: dialogueEnabled() }));
+app.get('/api/config', (_req, res) => res.json({ dialogue: dialogueEnabled(), storyScript: scriptEnabled() }));
 
 // Whatever a handler did not catch itself: the reason stays in the log, and the
 // caller gets JSON like everywhere else instead of Express's HTML page.

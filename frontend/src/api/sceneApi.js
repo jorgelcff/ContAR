@@ -337,6 +337,12 @@ export async function getUserList() {
 
 // ── What this server offers ────────────────────────────────────────────────
 
+/** A script for a story, proposed by the AI for the author to review (backend/utils/storyScript.js). */
+export async function proposeScript(request) {
+  const { data } = await api.post('/story-script', request, { timeout: 90_000 });
+  return data.script;
+}
+
 let appConfig;
 /** { dialogue }: asked once per visit; a server that does not answer has it all on. */
 export function getAppConfig() {

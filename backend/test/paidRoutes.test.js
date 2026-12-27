@@ -10,6 +10,7 @@ describe('the endpoints that spend money', () => {
   const routes = [
     { name: 'TTS',          method: 'post',   path: '/api/tts/generate',  body: { text: 'olá' } },
     { name: 'bone mapping', method: 'post',   path: '/api/bones/map',     body: { bones: ['Hips'] } },
+    { name: 'story script', method: 'post',   path: '/api/story-script',  body: { situation: 'Pedir para brincar' } },
     { name: 'audio upload', method: 'post',   path: '/api/media/audio',   body: {} },
     { name: 'model upload', method: 'post',   path: '/api/media/model',   body: {} },
   ];

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import './i18nMaker'; // adds its own to them
+import './i18nScript'; // and so does this
 import i18n, { resources } from './i18n';
 
 const languages = Object.keys(resources);

@@ -91,7 +91,7 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
 - **i18n**: `frontend/src/i18n.js`, quatro blocos (`en`, `pt`, `es`, `fr`).
   Toda chave nova vai nos quatro, com acentos corretos, em NFC. Um script que
   escreveu português sem acentos já chegou à página de privacidade.
-  Exceção: os textos do criador (`am*`) ficam em `src/i18nMaker.js`, fora do pacote inicial, que tem limite de 700 KB.
+  Exceção: os textos do criador (`am*`) ficam em `src/i18nMaker.js` e os do roteiro (`sc*`) em `src/i18nScript.js`, fora do pacote inicial, que tem limite de 700 KB.
 - Lógica testável vai em `frontend/src/utils/*.js` com `*.test.js` ao lado.
 - Comentários explicam **por quê** (o bug, a medição, o caso real), não o quê.
 - Commits com corpo explicando causa e evidência.
@@ -186,6 +186,11 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   termo (`backend/consent/terms.js`) é criar versão, nunca editar a publicada.
 - **Autosave**: tenta de novo sozinho em erro passageiro; rascunho local em
   `utils/sceneDraft.js`.
+  A história se salva à parte (`hooks/useStoryAutosave.js`, `utils/storyDraft.js`): só em rascunho e só depois
+  que o servidor respondeu; a publicada espera o botão.
+- **Roteiro com IA** (protótipo, desligado sem `STORY_SCRIPT_ENABLED=true`): regras e limites em
+  `backend/utils/storyScript.js`, tela em `components/story/StoryScriptDialog.jsx`, textos em `src/i18nScript.js`.
+  O autor revisa antes de criar; o texto digitado não é guardado nem vai para o log.
 - **Diálogo** (dois personagens em turnos): `docs/historias-interativas.md`,
   seção 5. Um personagem é um `components/3d/AvatarActor.js`; o segundo e os
   turnos ficam em `components/3d/DialogueStage.js` (2D) e `ARDialogue` em

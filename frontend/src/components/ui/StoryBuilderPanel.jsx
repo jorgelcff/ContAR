@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import Icon from './Icon';
 import { useSceneStore } from '../../store/useSceneStore';
+import StoryScriptButton from '../story/StoryScriptButton';
 import { QuestionButton, StoryMapButton } from '../story/StoryChoices';
 
 const DEFAULT_TITLES = new Set(['untitled scene', 'untitled', 'sem título', 'sem titulo']);
@@ -51,6 +52,7 @@ export default function StoryBuilderPanel({ onAddScene, onDuplicateScene, isAddi
         <div className="flex items-center gap-3">
           <p className="text-sm font-semibold text-gray-200">{t('storyScenesTitle')}</p>
           <StoryMapButton />
+          <StoryScriptButton />
         </div>
 
         {storyScenes.length === 0 && (

@@ -9,6 +9,7 @@ import SecondCharacterPanel from './SecondCharacterPanel';
 import { TONE } from './dialogueStyles';
 import Icon from './Icon';
 import StoryQrModal from './StoryQrModal';
+import StoryScriptButton from '../story/StoryScriptButton';
 import MobileStoryScenes from './MobileStoryScenes';
 import { TooltipIcon } from './Tooltip';
 import { useSceneStore } from '../../store/useSceneStore';
@@ -1071,6 +1072,7 @@ export default function LeftPanel({
                 placeholder={t('storyDescriptionPlaceholder')} className={`${FIELD} resize-none`} />
             </label>
 
+            <StoryScriptButton className="md:hidden" />
             <MobileStoryScenes />
 
             {/* Publishing is the step that matters until it is done; from then

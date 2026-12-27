@@ -45,7 +45,6 @@ test.describe('Trying the editor without an account', () => {
     await page.locator('[data-tour="tab-fala"]').click();
 
     await page.locator('textarea').first().fill('Uma frase que eu acabei de escrever');
-    await page.getByRole('button', { name: /definir texto da fala|definir fala/i }).first().click();
 
     // The browser's own voice needs no server, so this is the part that has to
     // work before anyone is asked for anything.

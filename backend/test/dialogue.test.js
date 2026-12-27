@@ -111,10 +111,10 @@ describe('a scene with two characters', () => {
   });
 
   it('says whether this server plays dialogue, switchable without a rebuild', async () => {
-    expect((await request(app).get('/api/config')).body).toEqual({ dialogue: true });
+    expect((await request(app).get('/api/config')).body).toMatchObject({ dialogue: true });
     process.env.DIALOGUE_ENABLED = 'false';
     try {
-      expect((await request(app).get('/api/config')).body).toEqual({ dialogue: false });
+      expect((await request(app).get('/api/config')).body).toMatchObject({ dialogue: false });
     } finally {
       delete process.env.DIALOGUE_ENABLED;
     }

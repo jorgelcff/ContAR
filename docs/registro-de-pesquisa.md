@@ -108,6 +108,10 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 26/12/2026 | Os onze cabelos feitos por código em `ae99d41` foram refeitos. Chanel, liso no ombro, longo liso, coque e trança única, mais o rabo de cavalo, passam a ser modelos de artistas do MakeHuman, feitos para este corpo (CC0). Ondulado, cacheado, crespo solto e meio preso são derivados deles; calvície e cabelo ralo, do cabelo penteado para trás | O autor apontou que estavam muito estranhos. **Hipótese descartada:** que mechas longas geradas uma a uma por código bastassem. As contas (nada dentro da cabeça, peso, comprimento) passavam, e a aparência não | Uso pelo autor; guias de cabelo para jogos (ver Referências): camada cheia que dá o volume, fios no desenho, mechas soltas só na borda |
 | 26/12/2026 | Mais sete cortes dos mesmos artistas (46 no total): curto jogado de lado, penteado para trás, chanel virado para dentro, chanel com risca de lado, repicado com franja, liso com franja reta, longo sobre os ombros | Estavam nos mesmos dados, prontos para este corpo | Projeto, a validar com quem usa |
 | 26/12/2026 | Comprimento e volume só onde mudam algo: saíram da calvície, do coque alto e dos dois curtos novos; o longo sobre os ombros cresce no máximo 15% | Com pouco volume o cabelo entrava no couro cabeludo; mais comprido, o que cai no peito atravessava a camiseta | Conferência com os controles nos extremos |
+| 27/12/2026 | A fala é da cena assim que digitada, sem botão para confirmar | Criando uma história do zero, o texto digitado sumia ao clicar em "Adicionar cena": a cena era salva vazia, e o texto ficava no campo da seguinte | Defeito encontrado em percurso de autoria |
+| 27/12/2026 | A história em rascunho se salva sozinha; a publicada espera o botão "Atualizar", e o topo avisa que falta | O topo dizia "Salvo" e o servidor tinha 0 de 5 cenas; uma nota sumiu ao recarregar. A publicada não muda sozinha para não mudar embaixo de quem assiste | Defeito encontrado em percurso de autoria; a exceção é decisão de projeto |
+| 27/12/2026 | Numa pergunta nova, as cenas das respostas seguem para um ponto de encontro, e não para a cena de outra resposta. O autor pode mudar, e o mapa avisa quando elas se misturam | Por padrão, quem escolhia a primeira resposta assistia também às outras duas, e o mapa dizia que estava tudo certo | Decisão de projeto, a validar com autores |
+| 27/12/2026 | Protótipo: a IA propõe um roteiro curto (abertura, pergunta, 2 ou 3 respostas e um final comum), e o autor lê, muda ou recusa antes de qualquer cena existir. As ligações entre cenas são do ContAR, não do modelo. Desligado por padrão (`STORY_SCRIPT_ENABLED`) | No percurso, decidir a situação e as respostas pesou mais que clicar. Nada gerado chega a quem assiste sem revisão, e o texto enviado não é guardado pelo ContAR | Projeto. As regras dadas ao modelo (nenhuma resposta errada, frases literais, não ensinar a esconder quem se é) são **a validar com especialistas** |
 
 ### O criador diante das 17 diretrizes de Zhang et al.
 
@@ -170,6 +174,7 @@ Várias foram lidas só em parte ou por extração automática. **Abra o origina
 | [Curly hair, Thomas Sykutera](https://gamesartist.co.uk/curly-hair-character-breakdown-thomas-sykutera/); guia de cabelo para jogos do site 80.lv; Scheuermann, SIGGRAPH 2004 | Como se faz cabelo em tempo real: base opaca, camadas com falhas por cima, mechas finas na silhueta. Lidos em parte, por resumo automático | Cabelo crespo e cacheado têm pouco material; o que foi feito aqui foi ajustado à vista |
 | [Escala de Norwood, Healthline](https://www.healthline.com/health/norwood-scale) | Por onde o cabelo recua: têmporas e topo primeiro, faixa nos lados e atrás no fim. Lida por resumo automático. É fonte de divulgação, não artigo | Queda de cabelo em mulheres, que segue outro desenho |
 | Cabelos da comunidade do MakeHuman, por MargaretToigo, Cortu, RehmanPolanski, culturalibre e sonntag78 (makehumancommunity.org) | Modelos em CC0. Licença lida no pacote de onde vieram | A página de cada um não foi aberta |
+| [Desativações da OpenAI](https://developers.openai.com/api/docs/deprecations) e [página do gpt-6-luna](https://developers.openai.com/api/docs/models/gpt-6-luna) | O `gpt-4o-mini`, usado no mapeamento de ossos, será desligado em 14/01/2027, com `gpt-6-luna` como substituto; este aceita saída em formato fixo. Lidas por extração automática em 27/12/2026 | Que o roteiro sai bom: o modelo ainda não foi chamado pelo ContAR |
 
 As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 
@@ -272,6 +277,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - 26/12/2026, cabelos refeitos, branch `feat/cabelos-refeitos`, computador sem GPU com Chromium, julgado em imagem parada e lado a lado com os de `ae99d41`: os dezenove cortes novos ou refeitos vistos de frente, de lado e de trás, em adulto e criança, em três poses, com casaco, óculos e fone, e com os controles nos extremos. Salvos, nove personagens ficaram entre 0,75 e 1,30 MB e 37 a 67 mil triângulos (o crespo solto, de 93 mil para 51 mil ao não subdividir a malha).
 - Limites: o cabelo longo segue as costas, mas não balança; no comprimento mínimo, o longo liso fica com a ponta irregular; na trança única loira aparecem manchas do desenho de origem.
 - Não testado: celular real, RA, e a opinião de quem tem cabelo cacheado ou crespo sobre como ficaram.
+- 27/12/2026, percurso de autoria em `7458828`, computador com Chromium, banco de teste, voz e figuras simuladas, feito pelo Claude, que conhece o sistema: história fictícia de 5 cenas e uma pergunta de 3 respostas, criada do zero e assistida até o fim. Ao menos 4 cliques por cena, sem pose nem voz. Não mede tempo e **não substitui observar terapeutas e professores**.
+- 27/12/2026, correções e protótipo do roteiro, branch `feat/autoria-sem-perdas`, testes automáticos no Chromium: a fala, a ordem, as notas e as perguntas sobrevivem a recarregar; o roteiro vira história com todos os caminhos chegando ao fim, no computador e em tela de 390 px. **Não testado:** o modelo de verdade (a resposta foi escrita à mão no teste), a qualidade dos roteiros, a voz real e um celular real. Na suíte inteira de navegador, 4 testes falham: três já relatados em 23/12 (`multilingual-story`, `story-ending`, `story-scene-card`) e `mediated-session`, com outro aparelho, que falha igual em `7458828`.
 
 ## Em aberto
 
@@ -299,6 +306,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - [ ] Validar com especialistas quais emoções oferecer e se as expressões e os gestos são reconhecidos, inclusive por pessoas autistas
 - [ ] Escolher a expressão do rosto separada da pose
 - [ ] Mão que ainda entra na saia ao correr e dançar
+- [ ] Avaliar os roteiros da IA com especialistas antes de ligar o recurso, e citar a OpenAI na página de privacidade
+- [ ] Trocar o modelo do mapeamento de ossos até 14/01/2027 (`OPENAI_MODEL`)
 
 ## Histórico de entregas
 
@@ -337,7 +346,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 25/12/2026 | Corpo do MakeHuman acabado (cabelo, pele, roupa, arquivo menor) e único no criador | `90f7bae` |
 | 26/12/2026 | Cabelos em mechas e nove novos, acessórios medidos na orelha, lado da prótese, amputação, gravidez, muletas, andador e lista do que se usa | `f57d9e3` |
 | 26/12/2026 | Cabelos longos e médios, calvície parcial, presos, controle de comprimento e volume, lista por tipo | `ae99d41` |
-| 26/12/2026 | Onze cabelos refeitos a partir de modelos de artistas, e sete novos | branch `feat/cabelos-refeitos` |
+| 26/12/2026 | Onze cabelos refeitos a partir de modelos de artistas, e sete novos | `7458828` |
+| 27/12/2026 | Autoria: fala e história que não se perdem, respostas que não se misturam e protótipo de roteiro com IA, desligado | branch `feat/autoria-sem-perdas` |
 
 ## Como manter
 

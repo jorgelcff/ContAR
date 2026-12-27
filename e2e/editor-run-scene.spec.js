@@ -33,7 +33,6 @@ test.describe('Running a scene inside the editor', () => {
     await dismissTourIfShown(page);
     const textarea = page.locator('textarea').first();
     await textarea.fill('Olá, esta é uma cena de teste.');
-    await page.getByRole('button', { name: /definir texto da fala|definir fala/i }).first().click();
 
     const run = page.getByRole('button', { name: /reproduzir cena/i });
     await expect(run).toBeEnabled();
@@ -87,7 +86,6 @@ test.describe('The play control and the caption', () => {
     await page.locator('textarea').first().fill(
       'Uma narração comprida o bastante para a legenda ocupar bastante espaço na base do canvas e subir algumas linhas.',
     );
-    await page.getByRole('button', { name: /definir texto da fala|definir fala/i }).first().click();
     await page.getByRole('button', { name: /^legenda$/i }).click();
     await page.getByTestId('narration-caption').waitFor({ timeout: 15000 });
   }

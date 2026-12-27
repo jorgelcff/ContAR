@@ -54,7 +54,8 @@ Example: {"hips":"Pelvis","spine":"Spine_01","leftUpperArm":"arm.L"}`;
 
   try {
     const completion = await client.chat.completions.create({
-      model: 'gpt-4o-mini',
+      // Shut down by OpenAI on 2027-01-14: set OPENAI_MODEL before that.
+      model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
       messages: [{ role: 'user', content: prompt }],
       temperature: 0,
       response_format: { type: 'json_object' },

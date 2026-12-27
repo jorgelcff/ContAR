@@ -1,5 +1,5 @@
 const { makeStoryScript } = require('../controllers/storyScriptController');
-const { LIMITS, readScript, systemPrompt, scriptEnabled } = require('../utils/storyScript');
+const { LIMITS, readScript, systemPrompt, scriptEnabled, userPrompt } = require('../utils/storyScript');
 
 const scene = (text) => ({ title: 'Cena', text });
 const whole = {
@@ -49,6 +49,19 @@ describe('a story script proposed by the model', () => {
     const long = readScript({ ...whole, answers: [...whole.answers, ...whole.answers].map((a) => ({ ...a, label: 'x'.repeat(200) })) });
     expect(long.answers).toHaveLength(LIMITS.maxAnswers);
     expect(long.answers[0].label).toHaveLength(LIMITS.label);
+  });
+
+  it('changes the draft the author has on screen, and asks nothing without one', async () => {
+    const seen = [];
+    const answer = async (request) => { seen.push(request); return { content: JSON.stringify(whole) }; };
+    const edited = { ...whole, opening: scene('O Leo chegou ao pátio.') };
+    expect((await call(answer, { ...ask, change: 'mais curto' })).code).toBe(400);
+    expect((await call(answer, { ...ask, change: ' ', script: edited })).code).toBe(400);
+    expect(seen).toHaveLength(0);
+    expect((await call(answer, { ...ask, change: 'Deixe a resposta 2 mais curta', script: edited })).code).toBe(200);
+    expect(userPrompt(seen[0])).toContain('O Leo chegou ao pátio.');
+    expect(userPrompt(seen[0])).toContain('Deixe a resposta 2 mais curta');
+    expect(userPrompt({ situation: 'x', goal: '' })).not.toContain('draft');
   });
 
   it('does not log what the author typed', async () => {

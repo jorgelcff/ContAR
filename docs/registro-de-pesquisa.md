@@ -112,6 +112,8 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 27/12/2026 | A história em rascunho se salva sozinha; a publicada espera o botão "Atualizar", e o topo avisa que falta | O topo dizia "Salvo" e o servidor tinha 0 de 5 cenas; uma nota sumiu ao recarregar. A publicada não muda sozinha para não mudar embaixo de quem assiste | Defeito encontrado em percurso de autoria; a exceção é decisão de projeto |
 | 27/12/2026 | Numa pergunta nova, as cenas das respostas seguem para um ponto de encontro, e não para a cena de outra resposta. O autor pode mudar, e o mapa avisa quando elas se misturam | Por padrão, quem escolhia a primeira resposta assistia também às outras duas, e o mapa dizia que estava tudo certo | Decisão de projeto, a validar com autores |
 | 27/12/2026 | Protótipo: a IA propõe um roteiro curto (abertura, pergunta, 2 ou 3 respostas e um final comum), e o autor lê, muda ou recusa antes de qualquer cena existir. As ligações entre cenas são do ContAR, não do modelo. Desligado por padrão (`STORY_SCRIPT_ENABLED`) | No percurso, decidir a situação e as respostas pesou mais que clicar. Nada gerado chega a quem assiste sem revisão, e o texto enviado não é guardado pelo ContAR | Projeto. As regras dadas ao modelo (nenhuma resposta errada, frases literais, não ensinar a esconder quem se é) são **a validar com especialistas** |
+| 27/12/2026 | A revisão do roteiro é o próprio fluxograma: as respostas saem da pergunta e chegam ao final, e os textos se editam dentro das caixas | Um desenho ao lado de um formulário seriam duas coisas a manter em acordo durante a leitura. Pedido do autor do projeto, ainda sem teste com terapeutas ou professores | Decisão de projeto |
+| 27/12/2026 | O autor pode pedir uma mudança em palavras. A IA recebe o rascunho já editado, e o que ela mexeu fica marcado, com volta ao texto anterior | A instrução pede que o resto fique igual, mas um modelo pode desobedecer: a marca mostra o que precisa ser relido. Decisão de projeto, a validar com especialistas | Decisão de projeto |
 
 ### O criador diante das 17 diretrizes de Zhang et al.
 
@@ -279,6 +281,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - Não testado: celular real, RA, e a opinião de quem tem cabelo cacheado ou crespo sobre como ficaram.
 - 27/12/2026, percurso de autoria em `7458828`, computador com Chromium, banco de teste, voz e figuras simuladas, feito pelo Claude, que conhece o sistema: história fictícia de 5 cenas e uma pergunta de 3 respostas, criada do zero e assistida até o fim. Ao menos 4 cliques por cena, sem pose nem voz. Não mede tempo e **não substitui observar terapeutas e professores**.
 - 27/12/2026, correções e protótipo do roteiro, branch `feat/autoria-sem-perdas`, testes automáticos no Chromium: a fala, a ordem, as notas e as perguntas sobrevivem a recarregar; o roteiro vira história com todos os caminhos chegando ao fim, no computador e em tela de 390 px. **Não testado:** o modelo de verdade (a resposta foi escrita à mão no teste), a qualidade dos roteiros, a voz real e um celular real. Na suíte inteira de navegador, 4 testes falham: três já relatados em 23/12 (`multilingual-story`, `story-ending`, `story-scene-card`) e `mediated-session`, com outro aparelho, que falha igual em `7458828`.
+- 27/12/2026, fluxograma e pedido de mudança, branch `feat/roteiro-fluxograma`, Chromium: respostas lado a lado em 1280 px e empilhadas, cada uma com seu ramo, em 390 px; uma mudança pedida altera só o texto marcado, guarda o que o autor digitou e a figura escolhida, e pode ser desfeita (4 de 4 testes de navegador). **Não testado:** se o modelo de verdade respeita "mude só isto", figuras reais do ARASAAC nesta tela e um celular real.
 
 ## Em aberto
 
@@ -347,7 +350,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 26/12/2026 | Cabelos em mechas e nove novos, acessórios medidos na orelha, lado da prótese, amputação, gravidez, muletas, andador e lista do que se usa | `f57d9e3` |
 | 26/12/2026 | Cabelos longos e médios, calvície parcial, presos, controle de comprimento e volume, lista por tipo | `ae99d41` |
 | 26/12/2026 | Onze cabelos refeitos a partir de modelos de artistas, e sete novos | `7458828` |
-| 27/12/2026 | Autoria: fala e história que não se perdem, respostas que não se misturam e protótipo de roteiro com IA, desligado | branch `feat/autoria-sem-perdas` |
+| 27/12/2026 | Autoria: fala e história que não se perdem, respostas que não se misturam e protótipo de roteiro com IA, desligado | `39a8f65` |
+| 27/12/2026 | Roteiro com IA: fluxograma editável na revisão e pedido de mudança em palavras, desligado | branch `feat/roteiro-fluxograma` |
 
 ## Como manter
 

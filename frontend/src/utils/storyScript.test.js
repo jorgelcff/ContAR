@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { entriesOf, isWhole, sceneToSave, scenesOf } from './storyScript';
+import { changedParts, entriesOf, isWhole, sceneToSave, scenesOf } from './storyScript';
 import { exitsOf, spillsOf, toNodes, validate, END } from './storyGraph';
 
 const scene = (text) => ({ title: text, text });
@@ -27,6 +27,13 @@ describe('a script made into a story', () => {
     expect(isWhole(script)).toBe(true);
     expect(isWhole({ ...script, ending: scene(' ') })).toBe(false);
     expect(isWhole({ ...script, answers: script.answers.slice(0, 1) })).toBe(false);
+  });
+  it('knows what a change touched, also with an answer taken out', () => {
+    expect(changedParts(script, script)).toEqual([]);
+    expect(changedParts(script, { ...script, question: 'E agora?', ending: scene('Acabou') })).toEqual(['ending', 'question']);
+    expect(changedParts(script, { ...script, answers: script.answers.slice(1) })).toEqual([]);
+    const [first, second, third] = script.answers;
+    expect(changedParts(script, { ...script, answers: [first, { ...second, scene: scene('Curto') }, { ...third, label: 'Outra', scene: scene('Nova') }] })).toEqual(['scene1', 'label2', 'scene2']);
   });
   it('keeps the author’s words, in their language', () => {
     expect(scenesOf(script)).toHaveLength(5);

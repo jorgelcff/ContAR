@@ -3,7 +3,7 @@ const { API_BASE } = require('./config');
 
 // The model is never called here: its answer is written below. What is tested
 // is what the author can do with a proposal, and the story it becomes.
-const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a1b20000000049454e44ae426082', 'hex');
+const drawing = (url) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><circle cx="40" cy="40" r="34" fill="${url.endsWith('1.png') ? '#0e7490' : '#c2410c'}"/></svg>`;
 const scene = (title, text) => ({ title, text });
 const SCRIPT = {
   opening: scene('O recreio', 'Este é o Leo. É hora do recreio. O Leo quer jogar bola.'),
@@ -16,13 +16,13 @@ const SCRIPT = {
   ending: scene('Fim do recreio', 'O recreio acabou. O Leo volta para a sala.'),
 };
 
-async function open(page, request, { on = true } = {}) {
+async function open(page, request, { on = true, reply = () => SCRIPT } = {}) {
   const asked = [];
   await page.route('**/api/config', (r) => r.fulfill({ json: { dialogue: true, storyScript: on } }));
-  await page.route('**/api/story-script', (r) => { asked.push(r.request().postDataJSON()); return r.fulfill({ json: { script: SCRIPT } }); });
+  await page.route('**/api/story-script', (r) => { const body = r.request().postDataJSON(); asked.push(body); return r.fulfill({ json: { script: reply(body) } }); });
   await page.route('**/api/pictograms/search**', (r) => r.fulfill({ json: { results: ['1', '2'].map((ref) => ({ ref, keyword: 'x', preview: `https://pictos.e2e.test/${ref}.png` })) } }));
   await page.route('**/api/media/pictogram/arasaac', (r) => { const { ref } = r.request().postDataJSON(); return r.fulfill({ json: { source: 'arasaac', ref, url: `https://pictos.e2e.test/${ref}.png`, license: 'CC BY-NC-SA', credit: 'ARASAAC' } }); });
-  await page.route('https://pictos.e2e.test/**', (r) => r.fulfill({ contentType: 'image/png', body: PNG }));
+  await page.route('https://pictos.e2e.test/**', (r) => r.fulfill({ contentType: 'image/svg+xml', body: drawing(r.request().url()) }));
   const user = await registerUser(request);
   const headers = { Authorization: `Bearer ${user.token}` };
   const { storyId } = await (await request.post(`${API_BASE}/api/story`, { headers, data: { metadata: { title: 'Recreio' }, scenes: [] } })).json();
@@ -80,6 +80,47 @@ test.describe('A script proposed by the AI', () => {
     await expect(page.getByPlaceholder(/texto da fala/i)).toHaveValue(SCRIPT.opening.text, { timeout: 15000 });
   });
 
+  test('is drawn as a flow, and changed by asking in words', async ({ page, request }) => {
+    test.setTimeout(90_000);
+    // Answers as the model would: the draft it was sent, with one text shorter.
+    const reply = (body) => (body.change
+      ? { ...body.script, answers: body.script.answers.map((a, k) => (k === 1 ? { ...a, scene: { ...a.scene, text: 'O Leo olha.' } } : a)) }
+      : SCRIPT);
+    const { asked } = await open(page, request, { reply });
+    await button(page).click();
+    const dialog = page.getByRole('dialog', { name: 'Começar com um roteiro' });
+    await dialog.getByLabel('Qual é a situação?').fill('No recreio, um menino quer entrar no jogo de bola.');
+    await dialog.getByRole('button', { name: 'Propor um roteiro' }).click();
+
+    // The answers part side by side, under the question and over the ending.
+    const box = (name) => dialog.getByRole('textbox', { name }).boundingBox();
+    const answers = await Promise.all([0, 1, 2].map((k) => dialog.getByLabel('O que acontece depois').nth(k).boundingBox()));
+    expect(new Set(answers.map((b) => Math.round(b.y))).size).toBe(1);
+    expect(answers[0].x).toBeLessThan(answers[1].x);
+    expect((await box(/^Pergunta/)).y).toBeLessThan(answers[0].y);
+    expect((await box(/^Final/)).y).toBeGreaterThan(answers[0].y);
+
+    await dialog.getByLabel('Palavras do cartão').first().fill('Pedir para jogar');
+    await dialog.getByRole('button', { name: 'Outra figura para “Olhar primeiro”' }).click();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/flow.png` });
+    await dialog.getByLabel('O que deve mudar?').fill('Deixe a resposta 2 mais curta');
+    await dialog.getByRole('button', { name: 'Pedir a mudança' }).click();
+    await expect(dialog.getByText('A IA mudou 1 texto', { exact: false })).toBeVisible();
+    // What the author had typed went along, and stays.
+    expect(asked[1].change).toBe('Deixe a resposta 2 mais curta');
+    expect(asked[1].script.answers[0].label).toBe('Pedir para jogar');
+    await expect(dialog.getByLabel('Palavras do cartão').first()).toHaveValue('Pedir para jogar');
+    await expect(dialog.locator('[data-changed]')).toHaveCount(1);
+    await expect(dialog.locator('[data-changed] textarea')).toHaveValue('O Leo olha.');
+    await expect(dialog.locator('[data-changed]')).toBeInViewport();
+    await expect(dialog.getByRole('button', { name: 'Outra figura para “Olhar primeiro”' }).locator('img')).toHaveAttribute('src', /2\.png/);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/changed.png` });
+
+    await dialog.getByRole('button', { name: 'Voltar aos textos de antes' }).click();
+    await expect(dialog.getByLabel('O que acontece depois').nth(1)).toHaveValue(SCRIPT.answers[1].scene.text);
+    await expect(dialog.getByLabel('Palavras do cartão').first()).toHaveValue('Pedir para jogar');
+  });
+
   test('is not offered where the server has it off', async ({ page, request }) => {
     await open(page, request, { on: false });
     await expect(page.getByRole('button', { name: 'Adicionar cena' }).filter({ visible: true })).toBeVisible();
@@ -96,6 +137,10 @@ test.describe('A script proposed by the AI', () => {
     await dialog.getByRole('button', { name: 'Propor um roteiro' }).click();
     await expect(dialog.getByRole('button', { name: 'Criar 5 cenas' })).toBeInViewport();
     expect(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(0);
-    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/phone.png` });
+    if (process.env.SHOTS) {
+      await page.screenshot({ path: `${process.env.SHOTS}/phone.png` });
+      await dialog.getByLabel('O que deve mudar?').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${process.env.SHOTS}/phone2.png` });
+    }
   });
 });

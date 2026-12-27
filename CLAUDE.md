@@ -190,7 +190,7 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   que o servidor respondeu; a publicada espera o botão.
 - **Roteiro com IA** (protótipo, desligado sem `STORY_SCRIPT_ENABLED=true`): regras e limites em
   `backend/utils/storyScript.js`, tela em `components/story/StoryScriptDialog.jsx`, textos em `src/i18nScript.js`.
-  O autor revisa antes de criar; o texto digitado não é guardado nem vai para o log.
+  A revisão é o fluxograma, com os textos editáveis nas caixas; `changedParts` marca o que a IA mudou a pedido. O autor revisa antes de criar; o texto digitado não é guardado nem vai para o log.
 - **Diálogo** (dois personagens em turnos): `docs/historias-interativas.md`,
   seção 5. Um personagem é um `components/3d/AvatarActor.js`; o segundo e os
   turnos ficam em `components/3d/DialogueStage.js` (2D) e `ARDialogue` em

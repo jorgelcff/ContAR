@@ -14,6 +14,22 @@ export const isWhole = (script) => Boolean(script.question.trim())
   && script.answers.length >= 2 && script.answers.every((a) => a.label.trim())
   && scenesOf(script).every((s) => s.text.trim());
 
+/**
+ * What a change asked of the AI touched, field by field, so the author rereads
+ * only that: the model is told to leave the rest alone, and may not.
+ * An answer is known by its words or its scene, for one may have been taken out.
+ */
+export function changedParts(before, after) {
+  const changed = ['opening', 'ending'].filter((key) => before[key].text !== after[key].text);
+  if (before.question !== after.question) changed.push('question');
+  after.answers.forEach((a, k) => {
+    const old = before.answers.find((b) => b.label === a.label || b.scene.text === a.scene.text);
+    if (old?.label !== a.label) changed.push(`label${k}`);
+    if (old?.scene.text !== a.scene.text) changed.push(`scene${k}`);
+  });
+  return changed;
+}
+
 /** What one scene saves: the character standing still, saying its words. */
 export const sceneToSave = (scene, { modelUrl, language, recording = {} }) => ({
   metadata: { title: scene.title.trim() || scene.text.trim().slice(0, 40), theme: '' },

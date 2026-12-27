@@ -17,7 +17,8 @@ const ask = async (request) => {
 };
 
 /**
- * POST /api/story-script { situation, goal?, language? } → { script }.
+ * POST /api/story-script { situation, goal?, language?, script?, change? } → { script }.
+ * With a change, the draft comes along and the whole story comes back.
  * Nothing is kept: neither what was asked nor what came back, and the log has
  * only the kind of failure, for an author may type more than they should.
  */

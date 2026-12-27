@@ -77,5 +77,8 @@ describe('a story script proposed by the model', () => {
     expect(userPrompt({ situation: 'x', goal: '', language: 'pt', script: whole, change: 'mais curto' })).not.toContain('Names to take from');
   });
 
+  // Asked for something concrete to end a scene on, it wrote "hands in the lap".
+  it('tells the model to leave the gaze and still hands out', () => expect(systemPrompt('pt')).toMatch(/Never write where the character looks, nor that hands/));
+
   it('tells the model that no answer is wrong', () => expect(systemPrompt('pt')).toMatch(/Never call one right, wrong/));
 });

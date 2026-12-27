@@ -42,6 +42,7 @@ Rules:
 - Short, literal, concrete sentences, one idea each. No idioms, irony, metaphors or rhetorical questions. At most 3 sentences in a scene.
 - Third person, about a fictional character. No commands to the viewer, no "must" or "should".
 - Do not say what autistic people are like, do not diagnose, and do not teach hiding who one is, such as forcing eye contact or stopping harmless movements.
+- Never write where the character looks, nor that hands or body are kept still, in the lap or in place, not even as a detail. If the request asks for eye contact or a still body, write the same moment without it.
 - Nothing sudden or frightening.
 - The narrator is alone on screen: do not depend on objects or other people being seen.
 - When the character says, asks or answers something, write the words themselves in quotation marks, as that person would say them aloud: short, everyday, in full. Not that the character "asks to join" or "says it is bothering": the words. Every answer that is about talking has them, in its scene.

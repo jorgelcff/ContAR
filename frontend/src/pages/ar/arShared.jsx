@@ -25,6 +25,7 @@ import { injectSyntheticJaw } from '../../utils/syntheticJaw';
 import { AvatarActor } from '../../components/3d/AvatarActor';
 import { DialogueStage } from '../../components/3d/DialogueStage';
 import { createSpeechMouth, SHUT } from '../../utils/speechMouth';
+import { faceOf } from '../../utils/faceMood';
 import { secondCharacter } from '../../utils/dialogue';
 import { useDialogueEnabled } from '../../hooks/useAppConfig';
 
@@ -110,6 +111,12 @@ export function resolveScenePosePreset(story, storyId, fallback) {
     return story.currentScene.content.avatar.posePreset;
   }
   return fallback || 'idle';
+}
+
+/** And for the face chosen apart from it ('' leaves it to the pose). */
+export function resolveSceneFace(story, storyId, fallback) {
+  const avatar = storyId && story.currentScene?.content?.avatar;
+  return avatar ? faceOf(avatar) : fallback || '';
 }
 
 // How narration text is shown ('bubble' | 'subtitle' | 'none'): a story scene's
@@ -340,7 +347,7 @@ export class ARDialogue {
     this.first = first;
     this.secondRaw = second;
     const url = second ? normalizeAvatarUrl(second.modelUrl) : '';
-    this.stage.setSecond(url ? { modelUrl: url, posePreset: posePreset || second.posePreset || 'idle' } : null, { motion });
+    this.stage.setSecond(url ? { modelUrl: url, posePreset: posePreset || second.posePreset || 'idle', face: faceOf(second) } : null, { motion });
   }
 
   /** The first character has (re)arrived: stand the second beside it again. */

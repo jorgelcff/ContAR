@@ -15,6 +15,7 @@ import useAudio from '../hooks/useAudio';
 import usePlayback from '../hooks/usePlayback';
 import { voiceFromAudio } from '../hooks/narrationVoice';
 import { useCalm, useViewerPrefs } from '../store/useViewerPrefs';
+import { faceOf } from '../utils/faceMood';
 import { calmPreset, captionMode } from '../utils/viewerPrefs';
 import PlayerSettings from '../components/player/PlayerSettings';
 import RecordingNotice from '../components/sessions/RecordingNotice';
@@ -40,6 +41,7 @@ import {
   readSavedScale,
   resolveSceneAvatarUrl,
   resolveSceneDisplayMode,
+  resolveSceneFace,
   resolveScenePosePreset,
   saveScale,
   secondBesideCentre,
@@ -53,7 +55,7 @@ const SceneCanvas = lazy(() => import('../components/3d/SceneCanvas'));
 // every render would retrigger the narration-timeline effect for no reason.
 const EMPTY_SENTENCE_TIMELINE = [];
 
-function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language = '', narrativeAudioUrl, narrativeText, narrativeMouth = '', narrativeIsFallback, posePreset, displayMode, onBack }) {
+function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language = '', narrativeAudioUrl, narrativeText, narrativeMouth = '', narrativeIsFallback, posePreset, face = '', displayMode, onBack }) {
   const { t } = useTranslation();
   const containerRef = useRef(null);
   // Root handed to WebXR as the dom-overlay: transparent and click-through, so
@@ -70,6 +72,7 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
   const poseRigRef = useRef(null);
   const clockRef = useRef(new THREE.Clock());
   const effectivePoseRef = useRef('idle');
+  const effectiveFaceRef = useRef('');
   const narrationTextRef = useRef('');
   // A dialogue's second character (ARDialogue in ./ar/arShared.jsx).
   const dialogueRef = useRef(null);
@@ -124,6 +127,8 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
   });
   const { motionRef, posePreset: effectivePosePreset, displayMode: effectiveDisplayMode } = viewer;
   effectivePoseRef.current = effectivePosePreset;
+  const effectiveFace = resolveSceneFace(story, storyId, face);
+  effectiveFaceRef.current = effectiveFace;
   const narrationText = storyId
     ? (story.hasStarted ? story.narration.text : '')
     : (narrativeText || '');
@@ -554,6 +559,7 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
         poseRigRef.current = rig;
         if (lipSyncRef.current) lipSyncRef.current.dispose();
         lipSyncRef.current = createARLipSync(model, rig.boneMapper);
+        rig.feel(effectiveFaceRef.current);
         rig.apply(effectivePoseRef.current);
         rig.setNarrationText(narrationTextRef.current);
         rig.setNarrationTimeline(sentenceTimelineRef.current);
@@ -577,9 +583,10 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
 
   // Re-apply the pose when the scene's pose changes without the model changing.
   useEffect(() => {
+    poseRigRef.current?.feel(effectiveFace);
     poseRigRef.current?.apply(effectivePosePreset);
     poseRigRef.current?.usePreset(effectivePosePreset);
-  }, [effectivePosePreset]);
+  }, [effectivePosePreset, effectiveFace]);
 
   // ── Narration text (drives the speaker gesture layer's sentence-by-sentence
   // accents — see AnimationController.setNarrationText) ───────────────────
@@ -599,7 +606,7 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
     });
   // Keyed on what changes the stage, not on the scene object's identity.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [supported, dialogue.secondUrl, secondPose, viewer.calm, JSON.stringify(dialogue.second?.transform), JSON.stringify(dialogue.first?.transform)]);
+  }, [supported, dialogue.secondUrl, secondPose, dialogue.second?.face, viewer.calm, JSON.stringify(dialogue.second?.transform), JSON.stringify(dialogue.first?.transform)]);
   useEffect(() => {
     dialogueRef.current?.setMotion(motionRef.current);
   }, [motionRef, viewer.calm]);
@@ -856,6 +863,7 @@ export default function ARPage() {
   const storedNarrativeAudioUrl = useSceneStore((s) => s.narrativeAudioUrl);
   const storedSpeechText = useSceneStore((s) => s.speechText);
   const storedPosePreset = useSceneStore((s) => s.posePreset);
+  const storedFace = useSceneStore((s) => s.face);
   const storedTextDisplayMode = useSceneStore((s) => s.textDisplayMode);
 
   // Resolve effective URL: query param → stored avatar (non-blob) → default
@@ -929,6 +937,7 @@ export default function ARPage() {
   const effectiveNarrativeAudioUrl = fetchedNarration?.audioUrl || storedNarrativeAudioUrl;
   const effectiveSpeechText = fetchedNarration?.text || storedSpeechText;
   const effectivePosePreset = fetchedScene?.content?.avatar?.posePreset || storedPosePreset;
+  const effectiveFace = fetchedScene ? faceOf(fetchedScene.content?.avatar) : storedFace;
   const effectiveTextDisplayMode = fetchedScene?.content?.narrative?.displayMode || storedTextDisplayMode;
   // Said plainly rather than silently substituted — same reasoning as the
   // story viewer's own fallback notice (StoryViewerPage.jsx).
@@ -1016,6 +1025,7 @@ export default function ARPage() {
         narrativeMouth={fetchedNarration?.mouth}
         narrativeIsFallback={effectiveNarrativeIsFallback}
         posePreset={effectivePosePreset}
+        face={effectiveFace}
         displayMode={effectiveTextDisplayMode}
         onBack={backToChooser}
       />
@@ -1039,6 +1049,7 @@ export default function ARPage() {
         narrativeMouth={fetchedNarration?.mouth}
         narrativeIsFallback={effectiveNarrativeIsFallback}
         posePreset={effectivePosePreset}
+        face={effectiveFace}
         displayMode={effectiveTextDisplayMode}
         onBack={backToChooser}
       />
@@ -1437,6 +1448,7 @@ function ThreeJsFallbackScene({ modelUrl, storyId, language = '', narrativeAudio
               avatarUrl={avatarUrl}
               transform={transform}
               posePreset={posePreset}
+              face={faceOf(currentScene?.content?.avatar)}
               speechText={speechText}
               sentenceTimeline={audio.sentenceTimeline}
               textDisplayMode={captionMode(captions, currentScene?.content?.narrative?.displayMode || 'bubble')}

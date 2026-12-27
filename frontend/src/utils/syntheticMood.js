@@ -112,7 +112,7 @@ export function injectMood(model, boneMapper) {
         mouthSmile: (x, y) => {
           const pull = bell(x - s * (corner.x - middle), y - corner.y, 0.24 * D, 0.2 * D) * smooth(0.02 * D, 0.3 * D, x);
           const cheek = bell(x - s * (corner.x - middle) - 0.12 * D, y - corner.y - 0.42 * D, 0.26 * D, 0.2 * D);
-          return [0.12 * pull, 0.15 * pull + 0.05 * cheek, -0.05 * pull + 0.05 * cheek];
+          return [0.13 * pull, 0.2 * pull + 0.07 * cheek, -0.06 * pull + 0.06 * cheek];
         },
         mouthFrown: (x, y) => {
           const pull = bell(x - s * (corner.x - middle), y - corner.y, 0.2 * D, 0.16 * D) * smooth(0.02 * D, 0.3 * D, x);

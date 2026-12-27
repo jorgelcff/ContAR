@@ -91,7 +91,7 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
 - **i18n**: `frontend/src/i18n.js`, quatro blocos (`en`, `pt`, `es`, `fr`).
   Toda chave nova vai nos quatro, com acentos corretos, em NFC. Um script que
   escreveu português sem acentos já chegou à página de privacidade.
-  Exceção: os textos do criador (`am*`) ficam em `src/i18nMaker.js` os do roteiro (`sc*`) em `src/i18nScript.js` e os do cenário (`pl*`, `pr*`, `sp*`) em `src/i18nStage.js`, fora do pacote inicial, que tem limite de 700 KB.
+  Exceção: os textos do criador (`am*`) ficam em `src/i18nMaker.js`, os do roteiro (`sc*`) em `src/i18nScript.js` e os do cenário e do rosto (`pl*`, `pr*`, `sp*`, `fc*`) em `src/i18nStage.js`, fora do pacote inicial, que tem limite de 700 KB.
 - Lógica testável vai em `frontend/src/utils/*.js` com `*.test.js` ao lado.
 - Comentários explicam **por quê** (o bug, a medição, o caso real), não o quê.
 - Commits com corpo explicando causa e evidência.
@@ -104,7 +104,7 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   demanda** por `utils/animationLibrary.js` — só a pose em uso, mais `idle`.
   Nome exato de preset vence palavra-chave (`"disagree"` contém `"agree"`).
 - **Poses por código**: `utils/staticPoses.js` (onde vai cada mão, medido no corpo do personagem; `BEATS` diz como se move, sempre curto e com pausa).
-  Quem as move é `_updateLiving` no `AnimationController`. A emoção no rosto está em `utils/faceMood.js` (qual pose tem qual); rostos só com visemas
+  Quem as move é `_updateLiving` no `AnimationController`. A emoção no rosto está em `utils/faceMood.js` (qual pose tem qual, e `FACES`, o que o autor escolhe à parte em `avatar.face`; o servidor repete em `backend/utils/face.js`: mude os dois). `data-face` no palco diz ao e2e a emoção de cada um. Rostos só com visemas
   ganham sobrancelha e sorriso em `utils/syntheticMood.js`. A lista do editor é `utils/poseMenu.js`: pose nova entra lá, nos quatro idiomas (há teste).
 - **Retarget** alinha a orientação dos corpos (`bodyFrame` em `utils/retarget.js`):
   o `run.glb` tem o personagem virado para −Z.

@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { faceOf } from '../utils/faceMood';
 import { stageFromContent } from '../utils/stageSet';
 import { pickNarration } from '../utils/narration';
 import ViewerError from '../components/ui/ViewerError';
@@ -135,7 +136,7 @@ export default function ViewerPage() {
               vrmaUrl={scene?.content?.avatar?.vrmaUrl || ''}
               animSpeed={scene?.content?.avatar?.animSpeed ?? 1}
               animLoopOnce={Boolean(scene?.content?.avatar?.animLoopOnce)}
-              vrmExpression={scene?.content?.avatar?.vrmExpression || ''}
+              face={faceOf(scene?.content?.avatar)}
               place={stageSet.place}
               props={stageSet.props}
               analyserRef={audio.analyserRef}

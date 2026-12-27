@@ -1,8 +1,19 @@
 import i18n from './i18n';
 
-// The texts of the place and the things of a scene (components/ui/StagePanel.jsx),
+// The texts of the place and the things of a scene (components/ui/StagePanel.jsx) and of
+// the faces (FacePicker.jsx),
 // apart because only an author needs them: the first download has a limit.
 const en = {
+  fcTitle: "Expression on the face",
+  fcPose: "The one that comes with the pose",
+  fcNone: "This character’s face has no shapes for expressions.",
+  fcNeutral: "No emotion",
+  fcJoy: "Joy",
+  fcWarmth: "Light smile",
+  fcSadness: "Sadness",
+  fcWorry: "Worry",
+  fcAnger: "Anger",
+  fcSurprise: "Surprise",
   plTitle: "Where it happens",
   plNone: "No place",
   plClassroom: "Classroom",
@@ -32,6 +43,16 @@ const en = {
 };
 
 const pt = {
+  fcTitle: "Expressão do rosto",
+  fcPose: "A que vem com a pose",
+  fcNone: "O rosto deste personagem não tem formas para expressões.",
+  fcNeutral: "Sem emoção",
+  fcJoy: "Alegria",
+  fcWarmth: "Sorriso leve",
+  fcSadness: "Tristeza",
+  fcWorry: "Preocupação",
+  fcAnger: "Raiva",
+  fcSurprise: "Surpresa",
   plTitle: "Onde acontece",
   plNone: "Sem cenário",
   plClassroom: "Sala de aula",
@@ -61,6 +82,16 @@ const pt = {
 };
 
 const es = {
+  fcTitle: "Expresión de la cara",
+  fcPose: "La que viene con la pose",
+  fcNone: "La cara de este personaje no tiene formas para expresiones.",
+  fcNeutral: "Sin emoción",
+  fcJoy: "Alegría",
+  fcWarmth: "Sonrisa leve",
+  fcSadness: "Tristeza",
+  fcWorry: "Preocupación",
+  fcAnger: "Enojo",
+  fcSurprise: "Sorpresa",
   plTitle: "Dónde ocurre",
   plNone: "Sin escenario",
   plClassroom: "Aula",
@@ -90,6 +121,16 @@ const es = {
 };
 
 const fr = {
+  fcTitle: "Expression du visage",
+  fcPose: "Celle qui vient avec la pose",
+  fcNone: "Le visage de ce personnage n’a pas de formes pour les expressions.",
+  fcNeutral: "Sans émotion",
+  fcJoy: "Joie",
+  fcWarmth: "Léger sourire",
+  fcSadness: "Tristesse",
+  fcWorry: "Inquiétude",
+  fcAnger: "Colère",
+  fcSurprise: "Surprise",
   plTitle: "Où cela se passe",
   plNone: "Sans décor",
   plClassroom: "Salle de classe",

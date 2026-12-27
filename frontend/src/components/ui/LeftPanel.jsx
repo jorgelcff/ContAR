@@ -8,6 +8,7 @@ import DialoguePanel from './DialoguePanel';
 import SecondCharacterPanel from './SecondCharacterPanel';
 import { TONE } from './dialogueStyles';
 import Icon from './Icon';
+import FacePicker from './FacePicker';
 import StagePanel from './StagePanel';
 import StoryQrModal from './StoryQrModal';
 import StoryScriptButton from '../story/StoryScriptButton';
@@ -122,6 +123,7 @@ export default function LeftPanel({
     speechText, setSpeechText,
     narrationLanguage, editingLanguage, setEditingLanguage, filledNarrationLanguages,
     lipsyncCapability,
+    faces,
     sceneTitle, setSceneTitle,
     storyTitle, setStoryTitle,
     storyDescription, setStoryDescription,
@@ -129,7 +131,7 @@ export default function LeftPanel({
     currentStoryId: linkedStoryId,
     animSpeed, setAnimSpeed,
     animLoopOnce, setAnimLoopOnce,
-    vrmExpression, setVrmExpression,
+    face, setFace,
   } = useSceneStore();
 
   const DEFAULT_TRANSFORM = { positionX: 0, positionY: 0, positionZ: 0, rotationX: 0, rotationY: 0, rotationZ: 0, scale: 1 };
@@ -535,6 +537,7 @@ export default function LeftPanel({
             onView={openSecond}
             onRemoved={() => openSecond('')}
             onWriteLines={() => { setFalaChoice({ scene: currentSceneId, mode: 'dialogue' }); goToTab('fala'); }}
+            faces={faces?.[1]}
             uploading={secondUploading}
             setUploading={setSecondUploading}
           />
@@ -612,6 +615,8 @@ export default function LeftPanel({
               </select>
             </div>
 
+            <FacePicker value={face} onChange={setFace} moods={faces?.[0]} />
+
             {/* Model's own embedded animations — selectable directly, in
                 addition to the Mixamo-based poses above. */}
             {avatarClips.length > 0 && (
@@ -642,35 +647,6 @@ export default function LeftPanel({
                   })}
                 </div>
               </div>
-            )}
-
-            {/* VRM Expressions — only shown for .vrm avatars */}
-            {avatarUrl && /\.vrm(\?|$)/i.test(avatarUrl) && (
-            <div className="flex flex-col gap-2">
-              <p className={HEADING}>{t('lpExpressionVrm')}</p>
-              <div className="grid grid-cols-3 gap-1.5">
-                {[
-                  { value: '',          label: t('lpExprNeutral') },
-                  { value: 'happy',     label: t('lpExprHappy') },
-                  { value: 'sad',       label: t('lpExprSad') },
-                  { value: 'angry',     label: t('lpExprAngry') },
-                  { value: 'surprised', label: t('lpExprSurprised') },
-                  { value: 'relaxed',   label: t('lpExprRelaxed') },
-                ].map(({ value, label }) => (
-                  <button
-                    key={value}
-                    onClick={() => setVrmExpression(value)}
-                    className={`py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                      (vrmExpression ?? '') === value
-                        ? 'bg-gray-200 text-gray-900'
-                        : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
             )}
 
             <More label={t('moreOptions')}>

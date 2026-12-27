@@ -1,5 +1,5 @@
 import { newId } from '../utils/newId';
-import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ErrorBoundary from '../components/ui/ErrorBoundary';
 import { normalizeAdvanceOn } from '../utils/sceneAdvance';
 import { storyPayload, storyToOpen } from '../utils/storyDraft';
@@ -28,6 +28,7 @@ import { getScene, getStory, saveScene, saveStory, publishStory, uploadAudio, sa
 import { missingAudio, withAudio } from '../utils/interactionDraft';
 import { defaultVoiceFor } from '../utils/ttsVoices';
 import { DEFAULT_MODEL } from '../utils/defaultModel';
+import { faceOf } from '../utils/faceMood';
 import { stageFromContent } from '../utils/stageSet';
 import { dialogueFromContent, storedSecond } from '../utils/dialogueDraft';
 import { postKeepingAlive } from '../api/sessionsApi';
@@ -79,7 +80,7 @@ export default function EditorPage() {
     timelineBlocks,
     animSpeed,
     animLoopOnce,
-    vrmExpression,
+    face,
     second,
     dialogueLines,
     voices,
@@ -178,6 +179,9 @@ export default function EditorPage() {
   // 'jawOnly' or 'none'. Drives whether the speech panel claims lip sync is
   // synced or admits the model cannot show it.
   const [lipsyncCapability, setLipsyncCapability] = useState(null);
+  // Which feelings each character's face can show; null until it is on stage.
+  const [faces, setFaces] = useState([null, null]);
+  const onFaces = useCallback((which, moods) => setFaces((was) => was.map((m, i) => (i === which ? moods : m))), []);
 
   // A guest arrives with an empty studio otherwise, which demonstrates
   // nothing. Seed the bundled character and a line to hear it say, once.
@@ -376,7 +380,7 @@ export default function EditorPage() {
     saveNowRef.current = () => { clearTimeout(autosaveTimerRef.current); attempt(0); };
     return () => { clearTimeout(autosaveTimerRef.current); saveNowRef.current = null; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [avatarUrl, speechText, sceneTitle, posePreset, transform, timelineBlocks, currentSceneId, narrativeAudioUrl, textDisplayMode, animSpeed, animLoopOnce, vrmExpression, vrmaUrl, second, dialogueLines, voices, place, props, saveConflict, searchParams, settledSceneId, editingElsewhere]);
+  }, [avatarUrl, speechText, sceneTitle, posePreset, transform, timelineBlocks, currentSceneId, narrativeAudioUrl, textDisplayMode, animSpeed, animLoopOnce, face, vrmaUrl, second, dialogueLines, voices, place, props, saveConflict, searchParams, settledSceneId, editingElsewhere]);
 
   useEffect(() => {
     const hidden = () => { if (document.visibilityState === 'hidden') saveNowRef.current?.(); };
@@ -463,7 +467,7 @@ export default function EditorPage() {
         textDisplayMode: beforeClear.textDisplayMode,
         animSpeed: beforeClear.animSpeed,
         animLoopOnce: beforeClear.animLoopOnce,
-        vrmExpression: beforeClear.vrmExpression,
+        face: beforeClear.face,
         vrmaUrl: beforeClear.vrmaUrl,
       }
       : null;
@@ -484,7 +488,7 @@ export default function EditorPage() {
       // scene inherited the previous one's playback settings.
       animSpeed: 1,
       animLoopOnce: false,
-      vrmExpression: '',
+      face: '',
       vrmaUrl: '',
     });
 
@@ -544,7 +548,7 @@ export default function EditorPage() {
           textDisplayMode: narrative.displayMode || 'bubble',
           animSpeed: Number(avatar.animSpeed) || 1,
           animLoopOnce: Boolean(avatar.animLoopOnce),
-          vrmExpression: avatar.vrmExpression || '',
+          face: faceOf(avatar),
           vrmaUrl: avatar.vrmaUrl || '',
           // The second character and the lines, if the scene is a dialogue.
           ...(() => {
@@ -1061,6 +1065,7 @@ export default function EditorPage() {
           avatarClips={avatarClips}
           jawApi={jawApi}
           lipsyncCapability={lipsyncCapability}
+          faces={faces}
         />
         <div className="flex-1 flex flex-col overflow-hidden">
           <div className="hidden md:flex shrink-0 items-center gap-3 px-4 py-2 border-b border-gray-800 bg-gray-950">
@@ -1114,7 +1119,8 @@ export default function EditorPage() {
                   vrmaUrl={vrmaUrl}
                   animSpeed={animSpeed}
                   animLoopOnce={animLoopOnce}
-                  vrmExpression={vrmExpression}
+                  face={face}
+                  onFaces={onFaces}
                   // Not while a character is chosen on a phone: in half a stage
                   // the words were cut at the top, and they are not what is looked at.
                   textDisplayMode={stageShared ? 'none' : textDisplayMode}

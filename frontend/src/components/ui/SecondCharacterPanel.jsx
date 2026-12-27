@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
 import AvatarCreatorModal from './AvatarCreatorModal';
+import FacePicker from './FacePicker';
 import ReadyCharacters from './ReadyCharacters';
 import { FIELD, HEADING, LINK, PRIMARY, SECONDARY } from './dialogueStyles';
 import { useSceneStore } from '../../store/useSceneStore';
@@ -23,7 +24,7 @@ import { placementPreset, PLACEMENTS, presetFor } from '../../utils/dialoguePlac
  *
  * @param view  'choose' (which model) or 'adjust' (pose and place)
  */
-export default function SecondCharacterPanel({ view, onView, onRemoved, onWriteLines, uploading, setUploading }) {
+export default function SecondCharacterPanel({ view, onView, onRemoved, onWriteLines, faces, uploading, setUploading }) {
   const { t } = useTranslation();
   const { addToast } = useToast();
   const enabled = useDialogueEnabled();
@@ -163,6 +164,8 @@ export default function SecondCharacterPanel({ view, onView, onRemoved, onWriteL
                 ))}
               </select>
             </label>
+
+            <FacePicker value={second.face || ''} onChange={(face) => setSecond({ face })} moods={faces} />
 
             <div className="flex flex-col gap-2">
               <p className={HEADING}>{t('dlgWhere')}</p>

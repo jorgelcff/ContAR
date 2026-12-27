@@ -17,6 +17,7 @@ import { VRMLoaderPlugin } from '@pixiv/three-vrm';
 import { VRMAnimationLoaderPlugin, createVRMAnimationClip } from '@pixiv/three-vrm-animation';
 import SpeechBubble from './SpeechBubble';
 import { AvatarActor } from './AvatarActor';
+import { faceOf } from '../../utils/faceMood';
 import { StageSet } from './StageSet';
 import { DialogueStage } from './DialogueStage';
 import { stagedTransform } from '../../utils/dialogue';
@@ -200,7 +201,8 @@ export default function SceneCanvas({
   vrmaUrl,
   animSpeed,
   animLoopOnce,
-  vrmExpression,
+  // The face the author chose, or '' for the pose's own (utils/faceMood.js).
+  face = '',
   textDisplayMode = "bubble",
   // Rigging aids (bone-mapping panel and its toggle) are authoring tools —
   // off unless the editor asks for them, so they never surface in the public
@@ -209,6 +211,8 @@ export default function SceneCanvas({
   onAvatarClips,
   onJawApi,
   onLipsyncCapability,
+  // Told which feelings each face can show, as (0 or 1, list of moods).
+  onFaces,
   onAvatarStatus,
   // The stage as a title card: the urucum disc behind the narrator, who steps
   // aside to leave room for the words laid over the canvas.
@@ -265,6 +269,7 @@ export default function SceneCanvas({
   // the callback identity (which would re-run the whole loader).
   const onAvatarClipsRef = useRef(onAvatarClips);
   const posePresetRef = useRef(posePreset);
+  const faceRef = useRef(face);
   const transformRef = useRef(transform);
   const loaderRef = useRef(null);
   const vrmaLoaderRef = useRef(null);
@@ -342,6 +347,8 @@ export default function SceneCanvas({
   const [jawRadius, setJawRadius] = useState(0.05);
   const [jawBaseWorldPos, setJawBaseWorldPos] = useState(null);
   const jawJitterPhaseRef = useRef(0);
+  const onFacesRef = useRef(onFaces);
+  useEffect(() => { onFacesRef.current = onFaces; }, [onFaces]);
   const onLipsyncCapabilityRef = useRef(onLipsyncCapability);
   useEffect(() => {
     onLipsyncCapabilityRef.current = onLipsyncCapability;
@@ -805,6 +812,7 @@ export default function SceneCanvas({
       onSettled: (url) => {
         secondModelRef.current = stage.model;
         setSecondSettled(url);
+        if (stage.actor) onFacesRef.current?.(1, stage.actor.mood.moods);
       },
     });
     stageRef.current = stage;
@@ -1151,6 +1159,9 @@ export default function SceneCanvas({
 
       controls.update();
       composeStage(delta);
+      // For the tests: the feeling on each face.
+      const feeling = actorRef.current ? [actorRef.current, stageRef.current?.actor].map((a) => a?.mood.mood || '').join() : '';
+      if (container.dataset.face !== feeling) container.dataset.face = feeling;
       renderer.render(scene, camera);
     };
     animate();
@@ -1209,18 +1220,19 @@ export default function SceneCanvas({
 
   /* ── The second character, in a dialogue ──────────────────────────── */
   const secondPose = second?.posePreset || 'idle';
+  const secondFace = faceOf(second);
   const secondTransform = useMemo(() => (twoOnStage ? stagedTransform(second) : null), [twoOnStage, second]);
   useEffect(() => {
     secondTransformRef.current = secondTransform;
     const stage = stageRef.current;
     if (!stage) return;
-    stage.setSecond(secondUrl ? { modelUrl: secondUrl, posePreset: calm ? calmPreset(secondPose) : secondPose } : null, {
+    stage.setSecond(secondUrl ? { modelUrl: secondUrl, posePreset: calm ? calmPreset(secondPose) : secondPose, face: secondFace } : null, {
       motion: { pace, calm },
     });
     if (!secondUrl) secondModelRef.current = null;
   // pace and calm reach a loaded actor through setMotion above.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [secondUrl, secondPose, secondTransform]);
+  }, [secondUrl, secondPose, secondFace, secondTransform]);
   // The second character's words, for its gestures, while it has the floor.
   useEffect(() => {
     stageRef.current?.setLine(listening ? lineText : '');
@@ -1434,7 +1446,9 @@ export default function SceneCanvas({
         // Store VRM instance (null for non-VRM GLB models like Avaturn)
         vrmRef.current = actor.vrm;
 
+        actor.feel(faceRef.current);
         actor.apply(posePreset);
+        onFacesRef.current?.(0, actor.mood.moods);
         animController.setNarrationText(speechText);
         animController.setNarrationTimeline(sentenceTimeline);
 
@@ -1528,6 +1542,14 @@ export default function SceneCanvas({
     if (containerRef.current) containerRef.current.dataset.place = place;
   }, [place, props]);
 
+  // The body below is moved without the actor, so the face has to be told: it
+  // kept the first pose's feeling, and a scene of the same character after a
+  // sad one was still sad.
+  useEffect(() => {
+    faceRef.current = face;
+    actorRef.current?.feel(face, posePreset);
+  }, [face, posePreset]);
+
   useEffect(() => {
     if (!avatarRef.current) return;
     applyPosePreset(
@@ -1611,30 +1633,6 @@ export default function SceneCanvas({
   useEffect(() => {
     animControllerRef.current?.setNarrationTimeline(sentenceTimeline);
   }, [sentenceTimeline]);
-
-  // ── VRM expression ───────────────────────────────────────────
-  useEffect(() => {
-    const vrm = vrmRef.current;
-    if (!vrm?.expressionManager) return;
-    const mgr = vrm.expressionManager;
-    // Reset all known expressions first
-    ["happy", "sad", "angry", "surprised", "relaxed", "neutral"].forEach(
-      (name) => {
-        try {
-          mgr.setValue(name, 0);
-        } catch {
-          /* ignore unsupported */
-        }
-      },
-    );
-    if (vrmExpression && vrmExpression !== "neutral") {
-      try {
-        mgr.setValue(vrmExpression, 1);
-      } catch {
-        /* ignore */
-      }
-    }
-  }, [vrmExpression]);
 
   const handleAiMapBones = async () => {
     const model = avatarRef.current;

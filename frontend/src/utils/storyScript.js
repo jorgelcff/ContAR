@@ -35,7 +35,7 @@ export const sceneToSave = (scene, { modelUrl, language, recording = {} }) => ({
   metadata: { title: scene.title.trim() || scene.text.trim().slice(0, 40), theme: '' },
   content: {
     avatar: {
-      modelUrl, posePreset: 'idle', animSpeed: 1, animLoopOnce: false, vrmExpression: '', vrmaUrl: '',
+      modelUrl, posePreset: 'idle', animSpeed: 1, animLoopOnce: false, vrmaUrl: '',
       transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
     },
     narrative: {

@@ -12,6 +12,7 @@
  * are left out of the document rather than stored empty.
  */
 
+const { cleanFace } = require('./face');
 const { mouthTrack } = require('./mouthTrack');
 
 // Must match NARRATION_LANGUAGES in controllers/sceneController.js.
@@ -64,6 +65,7 @@ function secondCharacter(raw) {
   return {
     modelUrl,
     posePreset: str(raw.posePreset, 80) || 'idle',
+    ...(cleanFace(raw.face) ? { face: raw.face } : {}),
     animSpeed: Number.isFinite(speed) ? Math.min(4, Math.max(0.1, speed)) : 1,
     transform: {
       position: numbers(t.position, [0.6, 0, 0]),

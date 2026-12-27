@@ -5,6 +5,7 @@ const { mayOpenThroughGroup } = require('../utils/groupStories');
 const { releaseUnusedAudio } = require('../utils/audioCleanup');
 const sceneEditors = require('../utils/sceneEditors');
 const { mouthTrack } = require('../utils/mouthTrack');
+const { cleanFace } = require('../utils/face');
 const { sanitizeStage } = require('../utils/stageSet');
 const { DialogueError, sanitizeDialogue, sanitizeVoices } = require('../utils/dialogue');
 
@@ -119,6 +120,7 @@ async function saveScene(req, res) {
       if (err instanceof DialogueError) return res.status(400).json({ error: err.message, code: err.code });
       throw err;
     }
+    if (content.avatar?.face !== undefined) content.avatar = { ...content.avatar, face: cleanFace(content.avatar.face) };
     const { place, props } = sanitizeStage(rawContent);
     if (place) content.place = place; else delete content.place;
     if (props.length) content.props = props; else delete content.props;

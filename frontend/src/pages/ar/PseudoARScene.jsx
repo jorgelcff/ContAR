@@ -17,6 +17,7 @@ import {
   normalizeAvatarUrl,
   resolveSceneAvatarUrl,
   resolveSceneDisplayMode,
+  resolveSceneFace,
   resolveScenePosePreset,
   saveScale,
   useARStory,
@@ -58,7 +59,7 @@ function useHeight() {
   return [ref, height];
 }
 
-export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, language = '', narrativeAudioUrl, narrativeText, narrativeMouth = '', narrativeIsFallback, posePreset, displayMode, onBack }) {
+export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, language = '', narrativeAudioUrl, narrativeText, narrativeMouth = '', narrativeIsFallback, posePreset, face = '', displayMode, onBack }) {
   const { t } = useTranslation();
   const containerRef = useRef(null);
   const videoRef = useRef(null);
@@ -73,6 +74,7 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
   const poseRigRef = useRef(null);
   const clockRef = useRef(new THREE.Clock());
   const effectivePoseRef = useRef('idle');
+  const effectiveFaceRef = useRef('');
   const narrationTextRef = useRef('');
   const sentenceTimelineRef = useRef([]);
   // Lip sync
@@ -159,6 +161,8 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
   });
   const { motionRef, posePreset: effectivePosePreset, displayMode: effectiveDisplayMode } = viewer;
   effectivePoseRef.current = effectivePosePreset;
+  const effectiveFace = resolveSceneFace(story, storyId, face);
+  effectiveFaceRef.current = effectiveFace;
   const narrationText = storyId
     // The chosen language's text. This read the original's text directly, so
     // a visitor hearing a translation read the subtitle in another language.
@@ -466,6 +470,7 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
         poseRigRef.current = rig;
         if (lipSyncRef.current) lipSyncRef.current.dispose();
         lipSyncRef.current = createARLipSync(model, rig.boneMapper);
+        rig.feel(effectiveFaceRef.current);
         rig.apply(effectivePoseRef.current);
         rig.setNarrationText(narrationTextRef.current);
         rig.setNarrationTimeline(sentenceTimelineRef.current);
@@ -490,9 +495,10 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
   // Re-apply the pose when the scene's pose changes without the model changing
   // (e.g. advancing to a story scene that reuses the same avatar).
   useEffect(() => {
+    poseRigRef.current?.feel(effectiveFace);
     poseRigRef.current?.apply(effectivePosePreset);
     poseRigRef.current?.usePreset(effectivePosePreset);
-  }, [effectivePosePreset]);
+  }, [effectivePosePreset, effectiveFace]);
 
   // ── Narration text (drives the speaker gesture layer's sentence-by-sentence
   // accents — see AnimationController.setNarrationText) ───────────────────
@@ -512,7 +518,7 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
     });
   // Keyed on what changes the stage, not on the scene object's identity.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [attempt, dialogue.secondUrl, secondPose, viewer.calm, JSON.stringify(dialogue.second?.transform), JSON.stringify(dialogue.first?.transform)]);
+  }, [attempt, dialogue.secondUrl, secondPose, dialogue.second?.face, viewer.calm, JSON.stringify(dialogue.second?.transform), JSON.stringify(dialogue.first?.transform)]);
   useEffect(() => {
     dialogueRef.current?.setMotion(motionRef.current);
   }, [motionRef, viewer.calm]);

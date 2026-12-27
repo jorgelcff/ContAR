@@ -12,25 +12,30 @@ const RL = (name, w) => ({ [`R${name}`]: w, [`L${name}`]: w });
 const inner = (w) => ({ browInnerUp: w, ...two('browInnerUp', w) });
 
 const ARKIT = {
-  joy: { ...two('mouthSmile', 0.75), ...two('cheekSquint', 0.5), ...two('eyeSquint', 0.25), ...two('browOuterUp', 0.2) },
-  warmth: { ...two('mouthSmile', 0.4), ...two('cheekSquint', 0.2) },
-  sadness: { ...two('mouthFrown', 0.7), ...inner(0.85), ...two('eyeSquint', 0.2) },
+  joy: { ...two('mouthSmile', 1), ...two('mouthUpperUp', 0.3), ...two('mouthLowerDown', 0.2), ...two('cheekSquint', 0.7), ...two('eyeSquint', 0.35), ...two('browOuterUp', 0.25), viseme_I: 0.4 },
+  warmth: { ...two('mouthSmile', 0.55), ...two('cheekSquint', 0.25) },
+  sadness: { ...two('mouthFrown', 0.85), ...inner(0.85), ...two('eyeSquint', 0.35) },
   surprise: { ...inner(1), ...two('browOuterUp', 0.55), ...two('eyeWide', 0.8), jawOpen: 0.25 },
   anger: { ...two('browDown', 1.15), ...two('eyeSquint', 0.4), ...two('noseSneer', 0.5), ...two('mouthPress', 0.4), ...two('mouthFrown', 0.25) },
-  worry: { ...inner(0.9), ...two('mouthFrown', 0.35), ...two('mouthStretch', 0.3), ...two('eyeWide', 0.25) },
+  worry: { ...inner(0.9), ...two('mouthFrown', 0.15), ...two('mouthStretch', 0.5), ...two('eyeWide', 0.5) },
   attention: { ...inner(0.25), ...two('browOuterUp', 0.2), ...two('mouthSmile', 0.25) },
   thought: { ...two('browDown', 0.35), ...two('eyeSquint', 0.2), ...two('mouthPress', 0.25) },
 };
 
 const VALID = {
-  joy: { ...RL('smileClose', 0.8), ...RL('squint', 0.25), ...RL('browUp', 0.2) },
-  warmth: { ...RL('smileClose', 0.45) },
-  sadness: { ...RL('mouthSad', 0.7), ...RL('sad', 0.8), ...RL('browUp', 0.35) },
+  joy: { ...RL('smileClose', 0.9), ...RL('smileOpen', 0.8), ...RL('squint', 0.3), ...RL('browUp', 0.3) },
+  warmth: { ...RL('smileClose', 0.95), ...RL('browUp', 0.15) },
+  sadness: { ...RL('mouthSad', 1.1), ...RL('sad', 1.1), ...RL('browUp', 0.5) },
   surprise: { ...RL('browUp', 0.9), RRbrowUp: 0.9, LLbrowUp: 0.9, ...RL('eyeOpen', 0.8), MouthOpen: 0.3, t_MouthOpen: 0.3 },
   anger: { ...RL('browDown', 0.9), RRbrowDown: 0.5, LLbrowDown: 0.5, ...RL('squint', 0.35), ...RL('mouthSad', 0.25) },
-  worry: { ...RL('pityful', 0.9), ...RL('mouthSad', 0.4), ...RL('eyeOpen', 0.2) },
+  worry: { ...RL('pityful', 1.2), ...RL('sad', 0.6), ...RL('browUp', 0.4), ...RL('mouthSad', 0.4), ...RL('eyeOpen', 0.35) },
   attention: { ...RL('browUp', 0.3), ...RL('smileClose', 0.25) },
   thought: { ...RL('browDown', 0.35), ...RL('squint', 0.25) },
+};
+
+// A VRM has whole expressions instead, the same few in every file.
+const VRM = {
+  joy: { happy: 0.9 }, warmth: { happy: 0.4 }, sadness: { sad: 0.9 }, surprise: { surprised: 0.9 }, anger: { angry: 0.9 },
 };
 
 export const MOODS = Object.keys(ARKIT);
@@ -41,14 +46,49 @@ export const MOOD_OF = {
   sad: 'sadness', surprised: 'surprise', angry: 'anger', worried: 'worry', listen: 'attention', think: 'thought', shrug: 'attention',
 };
 
+/**
+ * What an author can put on a face apart from the pose. Attention and thought
+ * are not offered: without the body that goes with them, nobody could tell them
+ * from a face at rest. The server repeats the
+ * list (backend/utils/face.js): change both. '' is not here: it leaves the face
+ * to the pose, as in every scene before this.
+ */
+export const FACES = [
+  { id: 'neutral', labelKey: 'fcNeutral' },
+  { id: 'joy', labelKey: 'fcJoy' },
+  { id: 'warmth', labelKey: 'fcWarmth' },
+  { id: 'sadness', labelKey: 'fcSadness' },
+  { id: 'worry', labelKey: 'fcWorry' },
+  { id: 'anger', labelKey: 'fcAnger' },
+  { id: 'surprise', labelKey: 'fcSurprise' },
+].map((f) => ({ ...f, picture: `/characters/moods/${f.id}.webp` }));
+
+// What VRM scenes saved, when they had a choice of their own.
+const FROM_VRM = { happy: 'joy', relaxed: 'warmth', sad: 'sadness', angry: 'anger', surprised: 'surprise' };
+
+/** The face chosen for a saved character, or '' for the pose's own. */
+export function faceOf(avatar) {
+  if (FACES.some((f) => f.id === avatar?.face)) return avatar.face;
+  return FROM_VRM[avatar?.vrmExpression] || '';
+}
+
+/** The feeling to show: the one chosen, else the pose's. Null for none. */
+export function moodFor(preset, face) {
+  if (face) return face === 'neutral' ? null : face;
+  return MOOD_OF[String(preset || 'idle').toLowerCase()] || null;
+}
+
 // Its shapes have ARKit's names and go about half as far: at the same weights a
 // smile there could not be told from a face at rest.
 const ROCKETBOX = 1.7;
-const opensMouth = (name) => /jawOpen|MouthOpen/.test(name);
+// Its smile lifts the corners little, and with the upper lip raised it was a snarl.
+const ROCKETBOX_JOY = { ...two('mouthSmile', 1.2), ...two('mouthDimple', 0.3), ...two('cheekSquint', 0.6), ...two('eyeSquint', 0.2), ...two('browOuterUp', 0.25), jawOpen: 0.07 };
+// Some smile with a sound's shape, the one that shows the teeth, for want of another.
+const opensMouth = (name) => /jawOpen|MouthOpen|viseme_/.test(name);
 
 /** The weights of a feeling on this kind of face, by plain name. */
 export function moodShapes(kind, mood) {
-  const shapes = (kind === 'valid' ? VALID : ARKIT)[mood] || {};
+  const shapes = (kind === 'rocketbox' && mood === 'joy') ? ROCKETBOX_JOY : ({ valid: VALID, vrm: VRM }[kind] || ARKIT)[mood] || {};
   if (kind !== 'rocketbox') return shapes;
   return Object.fromEntries(Object.entries(shapes).map(([name, w]) => [name, w * (opensMouth(name) ? 1 : ROCKETBOX)]));
 }
@@ -58,12 +98,21 @@ const EASE = 0.28;
 const WHILE_TALKING = 0.45;
 const onMouth = (name) => /mouth|smile/i.test(name);
 
+/** The shapes each expression of a VRM moves, as entries of one: a face can have several for the same feeling. */
+function vrmEntries(vrm) {
+  return (vrm?.expressionManager?.expressions || []).flatMap((expression) => (expression.binds || [])
+    .filter((b) => Array.isArray(b.primitives) && Number.isInteger(b.index))
+    .flatMap((b) => b.primitives.map((mesh) => ({ name: expression.expressionName, mesh, index: b.index, part: b.weight ?? 1 }))));
+}
+
 /** Holds a feeling on one face, under whatever its mouth is saying. */
 export class FaceMood {
-  /** @param {Array<{name: string, mesh: object, index: number}>} targets  a LipSyncController's */
-  constructor(targets) {
-    const all = targets.map(({ name, mesh, index }) => ({ name: plainName(name), mesh, index }));
-    this.kind = mouthKind(all.map((e) => e.name));
+  /** @param {Array<{name: string, mesh: object, index: number}>} targets  a LipSyncController's
+   *  @param {object} [vrm]  the VRM, when it is one */
+  constructor(targets, vrm = null) {
+    const own = vrmEntries(vrm);
+    const all = own.length ? own : targets.map(({ name, mesh, index }) => ({ name: plainName(name), mesh, index }));
+    this.kind = own.length ? 'vrm' : mouthKind(all.map((e) => e.name));
     const used = new Set(MOODS.flatMap((mood) => Object.keys(moodShapes(this.kind, mood))));
     this.entries = all.filter((e) => used.has(e.name)).map((e) => ({ ...e, laid: 0 }));
     this.weights = Object.fromEntries(this.entries.map((e) => [e.name, 0]));
@@ -73,6 +122,12 @@ export class FaceMood {
 
   /** Whether this face can show anything. */
   get works() { return this.entries.length > 0; }
+
+  /** Which feelings this face has shapes for. */
+  get moods() {
+    const has = new Set(this.entries.map((e) => e.name));
+    return MOODS.filter((mood) => Object.keys(moodShapes(this.kind, mood)).some((name) => has.has(name)));
+  }
 
   set(mood) { this.mood = mood || null; }
 
@@ -99,8 +154,9 @@ export class FaceMood {
 
   lay() {
     for (const e of this.entries) {
-      const share = opensMouth(e.name) ? 1 - this.talk : onMouth(e.name) ? 1 - (1 - WHILE_TALKING) * this.talk : 1;
-      const w = this.weights[e.name] * share;
+      // A VRM's expression is the whole face, mouth included.
+      const share = opensMouth(e.name) ? 1 - this.talk : onMouth(e.name) || this.kind === 'vrm' ? 1 - (1 - WHILE_TALKING) * this.talk : 1;
+      const w = this.weights[e.name] * share * (e.part ?? 1);
       if (w < 1e-3) continue;
       e.laid = w;
       e.mesh.morphTargetInfluences[e.index] += w;

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { AvatarActor } from './AvatarActor';
+import { faceOf } from '../../utils/faceMood';
 import { SHUT } from '../../utils/speechMouth';
 
 const MARK_COLOR = 0xf2b544;
@@ -35,6 +36,7 @@ export class DialogueStage {
     this.url = '';
     this.actor = null;
     this.preset = 'idle';
+    this.face = '';
     this.motion = {};
     this.loadId = 0;
     this.focus = null;
@@ -63,6 +65,7 @@ export class DialogueStage {
     this.motion = motion;
     const url = typeof second?.modelUrl === 'string' ? second.modelUrl.trim() : '';
     this.preset = second?.posePreset || 'idle';
+    this.face = faceOf(second);
     if (url === this.url) {
       if (this.actor) {
         this.place?.(this.actor.model, this.actor.gltf);
@@ -168,6 +171,8 @@ export class DialogueStage {
   _pose(force) {
     if (!this.actor) return;
     const wanted = this.focus === 0 ? 'idle' : this.preset;
+    // Listening too: whoever is sad does not stop being so while the other speaks.
+    this.actor.feel(this.face);
     if (!force && wanted === this.actor.preset) return;
     this.actor.apply(wanted);
     // A walking pose moves the model; it goes back to its place, as the first

@@ -5,7 +5,7 @@ import { applyPosePreset, pickAnimationClip } from '../../utils/posePresets';
 import { loadClipsForPresets, presetMapFrom } from '../../utils/animationLibrary';
 import { injectSyntheticJaw } from '../../utils/syntheticJaw';
 import { MouthShapes } from '../../utils/mouthShapes';
-import { FaceMood, MOOD_OF } from '../../utils/faceMood';
+import { FaceMood, moodFor } from '../../utils/faceMood';
 import { injectMood } from '../../utils/syntheticMood';
 import { headTurnToward } from '../../utils/dialogue';
 import { openArms } from '../../utils/openArms';
@@ -61,7 +61,8 @@ export class AvatarActor {
     // before any clip has moved the head.
     injectMood(model, this.boneMapper);
     this.lipSync = new LipSyncController(model);
-    this.mood = new FaceMood(this.lipSync._morphTargets);
+    this.mood = new FaceMood(this.lipSync._morphTargets, this.vrm);
+    this.face = '';
     this.talking = false;
     this.syntheticJaw = null;
     this.shapes = null;
@@ -124,9 +125,19 @@ export class AvatarActor {
     c.setCalm(calm);
   }
 
+  /**
+   * The face the author chose (utils/faceMood.js), or '' for the pose's own.
+   * Called with the pose too, for a host that moves the body by itself.
+   */
+  feel(face = this.face, preset = this.preset) {
+    this.face = face || '';
+    this.preset = preset || 'idle';
+    this.mood.set(moodFor(this.preset, this.face));
+  }
+
   apply(preset) {
     this.preset = preset || 'idle';
-    this.mood.set(MOOD_OF[this.preset.toLowerCase()]);
+    this.feel();
     applyPosePreset(this.model, this.controller, this.idleClip, this.avatarClips, this.preset, this.boneMapper, this.externalClips);
   }
 

@@ -26,6 +26,9 @@ const SceneSchema = new mongoose.Schema({
       // of looping, an optional VRM expression, and a custom .vrma animation.
       animSpeed:     { type: Number,  default: 1 },
       animLoopOnce:  { type: Boolean, default: false },
+      // The feeling on the face (utils/face.js). Absent: the pose's own.
+      face:          { type: String,  default: undefined },
+      // What VRM scenes had before `face`; read by faceOf in the frontend.
       vrmExpression: { type: String,  default: '' },
       vrmaUrl:       { type: String,  default: '' },
       // Which voice says this character's lines in a dialogue, per language

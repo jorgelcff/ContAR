@@ -28,7 +28,7 @@ const createAvatarSlice = (set) => ({
   posePreset: 'idle',
   animSpeed: 1,
   animLoopOnce: false,
-  vrmExpression: '',
+  face: '',
   // Custom .vrma animation for this scene. Lives here rather than in component
   // state so it is saved with the scene like every other avatar setting.
   vrmaUrl: '',
@@ -42,7 +42,8 @@ const createAvatarSlice = (set) => ({
   setPosePreset: (preset) => set({ posePreset: preset }),
   setAnimSpeed: (speed) => set({ animSpeed: Math.max(0.1, Math.min(4, Number(speed) || 1)) }),
   setAnimLoopOnce: (v) => set({ animLoopOnce: Boolean(v) }),
-  setVrmExpression: (expr) => set({ vrmExpression: expr }),
+  // The feeling on the face, '' for the pose's own (utils/faceMood.js).
+  setFace: (face) => set({ face }),
 });
 
 const createSpeechSlice = (set, get) => ({
@@ -306,7 +307,7 @@ const createStorySlice = (set, get) => ({
       posePreset: 'idle',
       animSpeed: 1,
       animLoopOnce: false,
-      vrmExpression: '',
+      face: '',
       textDisplayMode: 'bubble',
       second: null,
       voices: [{}, {}],
@@ -327,7 +328,7 @@ const createStorySlice = (set, get) => ({
   }),
 
   buildScenePayload: (existingId) => {
-    const { sceneTitle, avatarUrl, posePreset, transform, timelineBlocks, timelineDuration, animSpeed, animLoopOnce, vrmExpression, vrmaUrl } = get();
+    const { sceneTitle, avatarUrl, posePreset, transform, timelineBlocks, timelineDuration, animSpeed, animLoopOnce, face, vrmaUrl } = get();
     // Only when there is one: a scene of one narrator saves exactly as before.
     const { avatar2, dialogue, firstVoices } = dialogueForSave({
       second: get().second, lines: get().dialogueLines, voices: get().voices,
@@ -344,7 +345,7 @@ const createStorySlice = (set, get) => ({
           // what was set when it was authored.
           animSpeed,
           animLoopOnce,
-          vrmExpression,
+          ...(face ? { face } : {}),
           // Blob URLs die with the page, so only a real uploaded URL is worth
           // persisting — see handleLoadVrma in EditorPage.
           vrmaUrl: sanitizeUrl(vrmaUrl),
@@ -387,6 +388,7 @@ export const useSceneStore = create(
         // avatarUrl is intentionally excluded — scene data is always loaded from
         // the API via sceneId, and persisting it caused stale-state races on F5.
         posePreset: state.posePreset,
+        face: state.face,
         transform: state.transform,
         speechText: state.speechText,
         narrativeAudioUrl: sanitizeUrl(state.narrativeAudioUrl),

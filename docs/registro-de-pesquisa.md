@@ -122,6 +122,9 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 27/12/2026 | Os cenários e objetos são feitos por código, e não modelos de terceiros | Nada a mais para baixar em rede ruim, um só estilo e nenhum crédito a exibir. **O que se perde:** são simples, e cada um novo custa programação | Decisão de projeto. Bibliotecas livres (KayKit, Kenney, Quaternius, Poly Haven) foram vistas só pela descrição |
 | 27/12/2026 | Quem assiste pode escolher "Fundo simples", que esconde o lugar e deixa os objetos | O que ajuda uma pessoa distrai outra. Os objetos ficam porque a fala pode depender deles. A escolha é do aparelho: **não entra no perfil da criança**, que exigiria mudar o que está descrito no termo | Decisão de projeto |
 | 27/12/2026 | Em realidade aumentada não aparecem lugar nem objetos, e o editor avisa | Ali o fundo é o lugar de verdade. Objetos em RA dependem de acertar o tamanho e o chão, e ficam para depois | Decisão de projeto |
+| 27/12/2026 | A expressão do rosto se escolhe à parte da pose, para cada personagem: sem emoção, alegria, sorriso leve, tristeza, preocupação, raiva e surpresa. O padrão é a que vem com a pose, e as histórias prontas não mudam de escolha | A emoção vinha presa ao gesto: não dava para acenar triste nem para ouvir com cara de surpresa. Atenção e "pensando" ficaram de fora: sem o gesto, o rosto delas não se distinguia de um rosto parado | Decisão de projeto. Quais emoções oferecer e se são reconhecidas é **a validar com especialistas e com pessoas autistas** |
+| 27/12/2026 | A expressão escolhida continua enquanto o personagem ouve o outro, e também no modo calmo | Quem está triste não deixa de estar porque o outro fala. É um rosto parado, sem movimento a mais | Decisão de projeto |
+| 27/12/2026 | As opções são fotos de um mesmo rosto, e só aparecem as que o personagem escolhido consegue fazer | Com um rosto só, o que muda de uma opção para outra é a expressão | Decisão de projeto |
 
 ### O criador diante das 17 diretrizes de Zhang et al.
 
@@ -295,6 +298,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - 27/12/2026, fluxograma e pedido de mudança, branch `feat/roteiro-fluxograma`, Chromium: respostas lado a lado em 1280 px e empilhadas, cada uma com seu ramo, em 390 px; uma mudança pedida altera só o texto marcado, guarda o que o autor digitou e a figura escolhida, e pode ser desfeita (4 de 4 testes de navegador). **Não testado:** se o modelo de verdade respeita "mude só isto", figuras reais do ARASAAC nesta tela e um celular real.
 - 27/12/2026, criador no editor e primeiros passos, branch `feat/criador-no-editor`, Chromium: criar, usar na cena, reabrir com as mesmas escolhas e trocar nas outras cenas da história; o criador cabe em 390 px e guarda o que foi escolhido ao fechar; os 5 passos do tutorial apontam para algo visível em 1280 e em 390 px. O teste no tamanho de celular achou o criador sendo montado duas vezes ao mesmo tempo, já corrigido. Na suíte inteira, continuam falhando só os 4 testes já conhecidos. **Não testado:** memória e fluidez num celular real, com a cena parada por baixo do criador.
 - 27/12/2026, cenário e objetos, branch `feat/cenarios`, Chromium sem GPU, em 1280 e em 390 px. Cada lugar são 3 chamadas de desenho e de 2,1 a 4,7 mil triângulos; as 13 miniaturas do editor somam 30 KB, e quem assiste não baixa nenhuma. Quadros por segundo na mesma cena, desenhada na CPU, em 390 px e duas rodadas: 11,8 e 11,7 sem cenário, 9,6 e 9,6 com o parquinho e três objetos, **cerca de 18% a menos**. Nas primeiras imagens as paredes saíam quase brancas e apagavam a camisa branca e o nome da cena, e no celular o que estava nos lados ficava fora da tela: os tons foram escurecidos, e em tela em pé os lados se aproximam. Na suíte de navegador falham só os 4 testes já conhecidos. **Não testado:** celular real, nem se os lugares são reconhecidos por crianças.
+- 27/12/2026, expressão do rosto, branch `feat/expressao-do-rosto`, Chromium sem GPU, julgado em imagem parada em seis personagens: o padrão, um da VALID, dois do Rocketbox (um deles criança) e dois feitos no criador. **Defeitos que estavam no ar:** no editor e no player, trocar a pose não trocava a emoção, e uma cena com o mesmo personagem depois de uma triste continuava triste; a alegria quase não se via em nenhum dos seis. Corrigidos: a alegria foi reforçada, **a olho**. Em RA Rápida, o mesmo aceno com três rostos diferentes. **Limite:** com o corpo inteiro na tela o rosto fica pequeno, e a expressão é difícil de ver no computador e no celular. Na suíte de navegador falham 3 testes já conhecidos e, só com o computador cheio, um que espera a gaveta do celular abrir. **Não testado:** personagem VRM de verdade (só simulado em teste), RA de superfície, celular real, e se as pessoas reconhecem cada emoção.
 
 ## Em aberto
 
@@ -320,12 +324,13 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - [x] Decidir qual corpo fica no criador: o do MakeHuman (25/12/2026)
 - [ ] Ver o corpo novo em celular real, em RA e com voz real, agora que é o único do criador
 - [ ] Validar com especialistas quais emoções oferecer e se as expressões e os gestos são reconhecidos, inclusive por pessoas autistas
-- [ ] Escolher a expressão do rosto separada da pose
+- [x] Escolher a expressão do rosto separada da pose (27/12/2026)
 - [ ] Mão que ainda entra na saia ao correr e dançar
 - [ ] Avaliar os roteiros da IA com especialistas antes de ligar o recurso, e citar a OpenAI na página de privacidade
 - [ ] Trocar o modelo do mapeamento de ossos até 14/01/2027 (`OPENAI_MODEL`)
 - [ ] Validar com especialistas os cenários e objetos: quais faltam, se são reconhecidos e se atrapalham. Medir a fluidez num celular real
 - [ ] Objetos em realidade aumentada, e "Fundo simples" no perfil da criança
+- [ ] Enquadramento mais próximo por cena, para a expressão do rosto ser vista
 
 ## Histórico de entregas
 
@@ -368,7 +373,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 27/12/2026 | Autoria: fala e história que não se perdem, respostas que não se misturam e protótipo de roteiro com IA, desligado | `39a8f65` |
 | 27/12/2026 | Roteiro com IA: fluxograma editável na revisão e pedido de mudança em palavras, desligado | `0794f8f` |
 | 27/12/2026 | Criador de personagens dentro do editor, personagem salvo que se reabre, tutorial de 5 passos e cenas sem nome reconhecíveis | `313c547` |
-| 27/12/2026 | Cenário e objetos nas cenas, e fundo simples para quem assiste | branch `feat/cenarios` |
+| 27/12/2026 | Cenário e objetos nas cenas, e fundo simples para quem assiste | `7cabbfa` |
+| 27/12/2026 | Expressão do rosto separada da pose, e a emoção que não mudava ao trocar de pose ou de cena | branch `feat/expressao-do-rosto` |
 
 ## Como manter
 

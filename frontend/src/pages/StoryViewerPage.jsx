@@ -12,6 +12,7 @@ import useAudio from '../hooks/useAudio';
 import usePlayback from '../hooks/usePlayback';
 import { voiceFromAudio } from '../hooks/narrationVoice';
 import { useCalm, useViewerPrefs } from '../store/useViewerPrefs';
+import { faceOf } from '../utils/faceMood';
 import { stageFromContent } from '../utils/stageSet';
 import { calmPreset, captionMode } from '../utils/viewerPrefs';
 import PlayerSettings from '../components/player/PlayerSettings';
@@ -473,7 +474,7 @@ export default function StoryViewerPage() {
                         vrmaUrl={sceneData?.content?.avatar?.vrmaUrl || ''}
                         animSpeed={sceneData?.content?.avatar?.animSpeed ?? 1}
                         animLoopOnce={Boolean(sceneData?.content?.avatar?.animLoopOnce)}
-                        vrmExpression={sceneData?.content?.avatar?.vrmExpression || ''}
+                        face={faceOf(sceneData?.content?.avatar)}
                         analyserRef={audio.analyserRef}
                         audioElRef={audio.audioElRef}
                         narrationAudioUrl={audio.audioUrl}

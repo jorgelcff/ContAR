@@ -1,4 +1,5 @@
 import { newId } from './newId';
+import { faceOf } from './faceMood';
 import { LANGUAGES } from './dialogue';
 
 // The editor's working copy of a dialogue (docs/historias-interativas.md,
@@ -65,6 +66,7 @@ export function storedSecond(second) {
   return {
     modelUrl: url,
     posePreset: second.posePreset || 'idle',
+    ...(second.face ? { face: second.face } : {}),
     transform: {
       position: [t.positionX ?? 0.6, t.positionY ?? 0, t.positionZ ?? 0],
       rotation: [toRad(t.rotationX), toRad(t.rotationY), toRad(t.rotationZ)],
@@ -116,6 +118,7 @@ export function dialogueFromContent(content) {
     ? {
       modelUrl: raw.modelUrl,
       posePreset: raw.posePreset || 'idle',
+      ...(faceOf(raw) ? { face: faceOf(raw) } : {}),
       transform: {
         positionX: t.position?.[0] ?? 0.6,
         positionY: t.position?.[1] ?? 0,

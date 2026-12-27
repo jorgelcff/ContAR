@@ -71,5 +71,11 @@ describe('a story script proposed by the model', () => {
     spy.mockRestore();
   });
 
+  it('gives the model a name to use, but not over the ones of a draft', () => {
+    const seen = new Set(Array.from({ length: 60 }, () => userPrompt({ situation: 'x', goal: '', language: 'fr' })));
+    expect(seen.size).toBeGreaterThan(5);
+    expect(userPrompt({ situation: 'x', goal: '', language: 'pt', script: whole, change: 'mais curto' })).not.toContain('Names to take from');
+  });
+
   it('tells the model that no answer is wrong', () => expect(systemPrompt('pt')).toMatch(/Never call one right, wrong/));
 });

@@ -1,4 +1,5 @@
 import { newId } from '../utils/newId';
+import { addProp, cleanProp, stageForSave, stageFromContent } from '../utils/stageSet';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import {
@@ -192,6 +193,16 @@ const createDialogueSlice = (set) => ({
   clearDialogue: () => set((state) => ({ second: null, dialogueLines: [], voices: [state.voices?.[0] || {}, {}] })),
 });
 
+// ── Where the scene happens and what is on its stage (utils/stageSet.js) ───
+const createStageSlice = (set) => ({
+  place: '',
+  props: [],
+  setPlace: (place) => set({ place }),
+  addProp: (id) => set((state) => ({ props: addProp(state.props, id) })),
+  moveProp: (index, to) => set((state) => ({ props: state.props.map((p, i) => (i === index ? cleanProp({ ...p, ...to }) : p)) })),
+  removeProp: (index) => set((state) => ({ props: state.props.filter((_, i) => i !== index) })),
+});
+
 const createStorySlice = (set, get) => ({
   sceneTitle: '',
   storyTitle: '',
@@ -299,6 +310,8 @@ const createStorySlice = (set, get) => ({
       textDisplayMode: 'bubble',
       second: null,
       voices: [{}, {}],
+      // The next scene of a story is most often in the same place.
+      ...stageFromContent(null),
     }),
     // Always cleared — these describe the scene that was just finished.
     dialogueLines: [],
@@ -349,6 +362,7 @@ const createStorySlice = (set, get) => ({
         narrative: buildNarrative(get()),
         ...(avatar2 ? { avatar2 } : {}),
         ...(dialogue.length ? { dialogue } : {}),
+        ...stageForSave(get()),
         timeline: {
           duration: timelineDuration,
           blocks: timelineBlocks,
@@ -365,6 +379,7 @@ export const useSceneStore = create(
       ...createSpeechSlice(...args),
       ...createStorySlice(...args),
       ...createDialogueSlice(...args),
+      ...createStageSlice(...args),
     }),
     {
       name: STORE_KEY,
@@ -393,6 +408,8 @@ export const useSceneStore = create(
         second: state.second?.modelUrl?.startsWith('blob:') ? null : state.second,
         dialogueLines: state.dialogueLines,
         voices: state.voices,
+        place: state.place,
+        props: state.props,
       }),
       onRehydrateStorage: () => (state) => {
         if (!state) return;

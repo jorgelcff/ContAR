@@ -1,4 +1,5 @@
-import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { stageFromContent } from '../utils/stageSet';
 import { pickNarration } from '../utils/narration';
 import ViewerError from '../components/ui/ViewerError';
 import { classifyViewerError } from '../utils/viewerError';
@@ -24,6 +25,7 @@ export default function ViewerPage() {
     ? `/ar?mode=surface&modelUrl=${encodeURIComponent(scene.content.avatar.modelUrl)}&sceneId=${encodeURIComponent(id)}`
     : '/ar';
 
+  const stageSet = useMemo(() => stageFromContent(scene?.content), [scene]);
   const transform = scene
     ? {
         positionX: scene.content.avatar.transform.position[0] ?? 0,
@@ -134,6 +136,8 @@ export default function ViewerPage() {
               animSpeed={scene?.content?.avatar?.animSpeed ?? 1}
               animLoopOnce={Boolean(scene?.content?.avatar?.animLoopOnce)}
               vrmExpression={scene?.content?.avatar?.vrmExpression || ''}
+              place={stageSet.place}
+              props={stageSet.props}
               analyserRef={audio.analyserRef}
               audioElRef={audio.audioElRef}
               narrationAudioUrl={audio.audioUrl}

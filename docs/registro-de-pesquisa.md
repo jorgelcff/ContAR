@@ -118,6 +118,10 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 27/12/2026 | Ao salvar um ajuste, a mudança vale para as outras cenas da mesma história, se o autor não desmarcar. Outras histórias não mudam | Trocar cena por cena levaria a histórias com duas versões do mesmo personagem. Mudar histórias já em uso sem aviso iria contra a previsibilidade | Decisão de projeto |
 | 27/12/2026 | O tutorial tem 5 passos, na ordem em que uma história é feita, e fala das perguntas com respostas | Eram 14 telas, 3 delas só em português, uma pedindo para clicar num botão que mudou de lugar, e nenhuma falava das perguntas | Percurso de autoria de 27/12. Decisão de projeto, ainda sem teste com quem é novo |
 | 27/12/2026 | Uma cena sem nome aparece pelo começo da fala ou, sem fala, pelo número | Aparecia um pedaço do código interno, como "87b5162a" | Percurso de autoria de 27/12 |
+| 27/12/2026 | Cinco lugares (sala de aula, parquinho, refeitório, sala de casa, consultório) e oito objetos, no máximo três por cena. **Sem cenário continua sendo o padrão**, e as cenas antigas não mudam | Dizer onde a situação acontece ajuda a contá-la, mas fundo cheio disputa a atenção com quem fala. Por isso há poucos móveis, cores apagadas, nenhum cartaz ou texto, nada se mexe e o meio fica livre atrás do personagem | Hanley et al. (2017), Venker et al. e Akin-Bulbul e Ozdemir (ver Referências). Nenhum testou fundos em 3D: quais lugares, quais objetos e o limite de três são **a validar com especialistas** |
+| 27/12/2026 | Os cenários e objetos são feitos por código, e não modelos de terceiros | Nada a mais para baixar em rede ruim, um só estilo e nenhum crédito a exibir. **O que se perde:** são simples, e cada um novo custa programação | Decisão de projeto. Bibliotecas livres (KayKit, Kenney, Quaternius, Poly Haven) foram vistas só pela descrição |
+| 27/12/2026 | Quem assiste pode escolher "Fundo simples", que esconde o lugar e deixa os objetos | O que ajuda uma pessoa distrai outra. Os objetos ficam porque a fala pode depender deles. A escolha é do aparelho: **não entra no perfil da criança**, que exigiria mudar o que está descrito no termo | Decisão de projeto |
+| 27/12/2026 | Em realidade aumentada não aparecem lugar nem objetos, e o editor avisa | Ali o fundo é o lugar de verdade. Objetos em RA dependem de acertar o tamanho e o chão, e ficam para depois | Decisão de projeto |
 
 ### O criador diante das 17 diretrizes de Zhang et al.
 
@@ -181,6 +185,9 @@ Várias foram lidas só em parte ou por extração automática. **Abra o origina
 | [Escala de Norwood, Healthline](https://www.healthline.com/health/norwood-scale) | Por onde o cabelo recua: têmporas e topo primeiro, faixa nos lados e atrás no fim. Lida por resumo automático. É fonte de divulgação, não artigo | Queda de cabelo em mulheres, que segue outro desenho |
 | Cabelos da comunidade do MakeHuman, por MargaretToigo, Cortu, RehmanPolanski, culturalibre e sonntag78 (makehumancommunity.org) | Modelos em CC0. Licença lida no pacote de onde vieram | A página de cada um não foi aberta |
 | [Desativações da OpenAI](https://developers.openai.com/api/docs/deprecations) e [página do gpt-6-luna](https://developers.openai.com/api/docs/models/gpt-6-luna) | O `gpt-4o-mini`, usado no mapeamento de ossos, será desligado em 14/01/2027, com `gpt-6-luna` como substituto; este aceita saída em formato fixo. Lidas por extração automática em 27/12/2026 | Que o roteiro sai bom: o modelo ainda não foi chamado pelo ContAR |
+| Hanley et al., 2017, *Developmental Psychology* 53(7), 1265–1275 | Em vídeos de uma professora, paredes cheias de cartazes atraíram o olhar de todas as crianças, mais o das autistas, e aprendeu-se menos com elas. Lido só o resumo | Nada sobre cenários em 3D nem sobre um fundo com poucos móveis |
+| [Venker et al., *Autism Research* 14(6)](https://pmc.ncbi.nlm.nih.gov/articles/PMC8192461) | Um distrator chamativo tirou o olhar do alvo só no grupo autista (17 crianças pequenas autistas e 17 típicas). Lido em parte | Só imagens de objetos, sem personagem nem cena |
+| Akin-Bulbul e Ozdemir, *J. Autism Dev. Disord.*, por [notícia do PsyPost](https://www.psypost.org/removing-toys-from-a-mixed-environment-helps-autistic-children-look-at-faces/) | Sem brinquedos na cena, 127 crianças de 18 a 36 meses (53 autistas) olharam mais para rostos e corpos. **Lida só a notícia, não o artigo** | A diferença entre os grupos continuou |
 
 As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 
@@ -287,6 +294,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - 27/12/2026, correções e protótipo do roteiro, branch `feat/autoria-sem-perdas`, testes automáticos no Chromium: a fala, a ordem, as notas e as perguntas sobrevivem a recarregar; o roteiro vira história com todos os caminhos chegando ao fim, no computador e em tela de 390 px. **Não testado:** o modelo de verdade (a resposta foi escrita à mão no teste), a qualidade dos roteiros, a voz real e um celular real. Na suíte inteira de navegador, 4 testes falham: três já relatados em 23/12 (`multilingual-story`, `story-ending`, `story-scene-card`) e `mediated-session`, com outro aparelho, que falha igual em `7458828`.
 - 27/12/2026, fluxograma e pedido de mudança, branch `feat/roteiro-fluxograma`, Chromium: respostas lado a lado em 1280 px e empilhadas, cada uma com seu ramo, em 390 px; uma mudança pedida altera só o texto marcado, guarda o que o autor digitou e a figura escolhida, e pode ser desfeita (4 de 4 testes de navegador). **Não testado:** se o modelo de verdade respeita "mude só isto", figuras reais do ARASAAC nesta tela e um celular real.
 - 27/12/2026, criador no editor e primeiros passos, branch `feat/criador-no-editor`, Chromium: criar, usar na cena, reabrir com as mesmas escolhas e trocar nas outras cenas da história; o criador cabe em 390 px e guarda o que foi escolhido ao fechar; os 5 passos do tutorial apontam para algo visível em 1280 e em 390 px. O teste no tamanho de celular achou o criador sendo montado duas vezes ao mesmo tempo, já corrigido. Na suíte inteira, continuam falhando só os 4 testes já conhecidos. **Não testado:** memória e fluidez num celular real, com a cena parada por baixo do criador.
+- 27/12/2026, cenário e objetos, branch `feat/cenarios`, Chromium sem GPU, em 1280 e em 390 px. Cada lugar são 3 chamadas de desenho e de 2,1 a 4,7 mil triângulos; as 13 miniaturas do editor somam 30 KB, e quem assiste não baixa nenhuma. Quadros por segundo na mesma cena, desenhada na CPU, em 390 px e duas rodadas: 11,8 e 11,7 sem cenário, 9,6 e 9,6 com o parquinho e três objetos, **cerca de 18% a menos**. Nas primeiras imagens as paredes saíam quase brancas e apagavam a camisa branca e o nome da cena, e no celular o que estava nos lados ficava fora da tela: os tons foram escurecidos, e em tela em pé os lados se aproximam. Na suíte de navegador falham só os 4 testes já conhecidos. **Não testado:** celular real, nem se os lugares são reconhecidos por crianças.
 
 ## Em aberto
 
@@ -316,6 +324,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - [ ] Mão que ainda entra na saia ao correr e dançar
 - [ ] Avaliar os roteiros da IA com especialistas antes de ligar o recurso, e citar a OpenAI na página de privacidade
 - [ ] Trocar o modelo do mapeamento de ossos até 14/01/2027 (`OPENAI_MODEL`)
+- [ ] Validar com especialistas os cenários e objetos: quais faltam, se são reconhecidos e se atrapalham. Medir a fluidez num celular real
+- [ ] Objetos em realidade aumentada, e "Fundo simples" no perfil da criança
 
 ## Histórico de entregas
 
@@ -356,8 +366,9 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 26/12/2026 | Cabelos longos e médios, calvície parcial, presos, controle de comprimento e volume, lista por tipo | `ae99d41` |
 | 26/12/2026 | Onze cabelos refeitos a partir de modelos de artistas, e sete novos | `7458828` |
 | 27/12/2026 | Autoria: fala e história que não se perdem, respostas que não se misturam e protótipo de roteiro com IA, desligado | `39a8f65` |
-| 27/12/2026 | Roteiro com IA: fluxograma editável na revisão e pedido de mudança em palavras, desligado | branch `feat/roteiro-fluxograma` |
-| 27/12/2026 | Criador de personagens dentro do editor, personagem salvo que se reabre, tutorial de 5 passos e cenas sem nome reconhecíveis | branch `feat/criador-no-editor` |
+| 27/12/2026 | Roteiro com IA: fluxograma editável na revisão e pedido de mudança em palavras, desligado | `0794f8f` |
+| 27/12/2026 | Criador de personagens dentro do editor, personagem salvo que se reabre, tutorial de 5 passos e cenas sem nome reconhecíveis | `313c547` |
+| 27/12/2026 | Cenário e objetos nas cenas, e fundo simples para quem assiste | branch `feat/cenarios` |
 
 ## Como manter
 

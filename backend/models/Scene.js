@@ -75,6 +75,10 @@ const SceneSchema = new mongoose.Schema({
     // narrator, which then plays exactly as before.
     avatar2:  { type: mongoose.Schema.Types.Mixed, default: undefined },
     dialogue: { type: mongoose.Schema.Types.Mixed, default: undefined },
+    // Where it happens and what is on its stage (utils/stageSet.js). Absent on
+    // a scene with neither.
+    place: { type: String, default: undefined },
+    props: { type: mongoose.Schema.Types.Mixed, default: undefined },
     timeline: {
       duration: { type: Number, default: 10 },
       blocks:   { type: mongoose.Schema.Types.Mixed, default: [] },

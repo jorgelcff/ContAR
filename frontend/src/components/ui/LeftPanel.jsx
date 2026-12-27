@@ -8,6 +8,7 @@ import DialoguePanel from './DialoguePanel';
 import SecondCharacterPanel from './SecondCharacterPanel';
 import { TONE } from './dialogueStyles';
 import Icon from './Icon';
+import StagePanel from './StagePanel';
 import StoryQrModal from './StoryQrModal';
 import StoryScriptButton from '../story/StoryScriptButton';
 import MobileStoryScenes from './MobileStoryScenes';
@@ -1024,6 +1025,8 @@ export default function LeftPanel({
               />
             </label>
 
+            <StagePanel />
+
             <button onClick={onAddCurrentSceneToStory} title={t('lpAddSceneToStoryTooltip')} className={PRIMARY}>
               {t('lpFinishAndAddScene')}
             </button>
@@ -1141,7 +1144,7 @@ export default function LeftPanel({
   // On a phone, choosing or placing a character is done looking at it: the
   // stage takes the room above the drawer instead of going under it, where
   // only a head was left showing.
-  const sharesStage = Boolean(mobilePanelTab) && activeTab === 'avatar';
+  const sharesStage = Boolean(mobilePanelTab) && ['avatar', 'cena'].includes(activeTab);
   useEffect(() => { onStageShared?.(sharesStage); }, [sharesStage, onStageShared]);
 
   // ── Render: sidebar (desktop) + drawer (mobile) ──────────────

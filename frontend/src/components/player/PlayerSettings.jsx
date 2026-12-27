@@ -93,6 +93,10 @@ function OwnSettings({ id }) {
   const recording = useRecording((r) => r.status === 'armed' || r.status === 'recording');
   return (
     <SettingsFields id={id} prefs={prefs} calm={calm} change={prefs.change}>
+      <Switch
+        id={`${id}-plain`} label={t('prefPlain')} hint={t('prefPlainHint')}
+        checked={prefs.plainStage} onChange={(plainStage) => prefs.change({ plainStage })}
+      />
       <p>{t(recording ? 'recordingSettings' : 'prefSavedHere')}</p>
       <button type="button" onClick={prefs.reset}>{t('prefReset')}</button>
     </SettingsFields>

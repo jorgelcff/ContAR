@@ -91,7 +91,7 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
 - **i18n**: `frontend/src/i18n.js`, quatro blocos (`en`, `pt`, `es`, `fr`).
   Toda chave nova vai nos quatro, com acentos corretos, em NFC. Um script que
   escreveu português sem acentos já chegou à página de privacidade.
-  Exceção: os textos do criador (`am*`) ficam em `src/i18nMaker.js` e os do roteiro (`sc*`) em `src/i18nScript.js`, fora do pacote inicial, que tem limite de 700 KB.
+  Exceção: os textos do criador (`am*`) ficam em `src/i18nMaker.js` os do roteiro (`sc*`) em `src/i18nScript.js` e os do cenário (`pl*`, `pr*`, `sp*`) em `src/i18nStage.js`, fora do pacote inicial, que tem limite de 700 KB.
 - Lógica testável vai em `frontend/src/utils/*.js` com `*.test.js` ao lado.
 - Comentários explicam **por quê** (o bug, a medição, o caso real), não o quê.
 - Commits com corpo explicando causa e evidência.
@@ -160,9 +160,12 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
 - **Enquadramento** (`utils/stageFraming.js`): a imagem desce sob as marcas de cena e,
   numa pergunta, mostra os personagens da cintura para cima, acima das respostas. Com dois
   personagens que não cabem lado a lado, recua e desliza só o necessário (`fitAcross`).
+- **Cenário e objetos**: `utils/stageSet.js` (listas, limites, lugares no palco; o servidor repete em `backend/utils/stageSet.js`: mude os dois),
+  formas por código em `components/3d/stageShapes.js`, no palco por `StageSet.js`. Sem cenário é o padrão, e nada é gravado. O meio fica livre: em tela em pé
+  os lados se aproximam (`fit`, há teste). Miniaturas em `public/stage`. Não aparece em RA, na capa nem na abertura.
 - **Nome de cena**: sempre por `utils/sceneLabel.js`, que não mostra id nem "Untitled Scene". O tutorial (`WalkthroughTour.jsx`) segue a ordem de criar uma história.
 - **Editor**: a aba Personagens escolhe e posiciona os dois; a aba Fala só tem vozes e falas.
-- **Editor no celular**: na aba Personagens, o palco fica acima
+- **Editor no celular**: nas abas Personagens e Cena, o palco fica acima
   do painel (`sharesStage` em `LeftPanel.jsx`, 46dvh também em `EditorPage.jsx`: mude os dois).
 - **Visualizador** (`pages/StoryViewerPage.jsx`): cena e áudio esperam o avatar
   da cena estar pronto (prontidão por URL); visitante sem o idioma da história

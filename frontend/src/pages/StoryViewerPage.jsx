@@ -12,6 +12,7 @@ import useAudio from '../hooks/useAudio';
 import usePlayback from '../hooks/usePlayback';
 import { voiceFromAudio } from '../hooks/narrationVoice';
 import { useCalm, useViewerPrefs } from '../store/useViewerPrefs';
+import { stageFromContent } from '../utils/stageSet';
 import { calmPreset, captionMode } from '../utils/viewerPrefs';
 import PlayerSettings from '../components/player/PlayerSettings';
 import PlayerPrompt from '../components/player/PlayerPrompt';
@@ -51,7 +52,7 @@ export default function StoryViewerPage() {
   // account: nothing on it leads out of the story.
   const guided = useIsGuided(id);
   const playAccess = usePlayAccess();
-  const { motionRate, captions, manualAdvance } = useViewerPrefs();
+  const { motionRate, captions, manualAdvance, plainStage } = useViewerPrefs();
   const playback = usePlayback(id, {
     voice: voiceFromAudio(audio),
     sourceTag,
@@ -75,6 +76,7 @@ export default function StoryViewerPage() {
   // A dialogue's second character, unless this server has dialogue off
   // (DIALOGUE_ENABLED=false): then the first one says every line.
   const dialogueOn = useDialogueEnabled();
+  const stageSet = useMemo(() => stageFromContent(sceneData?.content), [sceneData]);
   const second = useMemo(
     () => secondCharacter(sceneData?.content, { enabled: dialogueOn }),
     [sceneData, dialogueOn],
@@ -481,6 +483,8 @@ export default function StoryViewerPage() {
                         isSpeaking={audio.isSpeaking || audio.isPlaying}
                         onAvatarStatus={(status, url) => setAvatarReport({ status, url })}
                         onAvatarTap={question?.kind === 'tap' ? () => answer('') : undefined}
+                        place={plainStage ? '' : stageSet.place}
+                        props={stageSet.props}
                         second={second}
                         focus={opening ? null : focus}
                       />

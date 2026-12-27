@@ -5,6 +5,7 @@ const { mayOpenThroughGroup } = require('../utils/groupStories');
 const { releaseUnusedAudio } = require('../utils/audioCleanup');
 const sceneEditors = require('../utils/sceneEditors');
 const { mouthTrack } = require('../utils/mouthTrack');
+const { sanitizeStage } = require('../utils/stageSet');
 const { DialogueError, sanitizeDialogue, sanitizeVoices } = require('../utils/dialogue');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -118,6 +119,9 @@ async function saveScene(req, res) {
       if (err instanceof DialogueError) return res.status(400).json({ error: err.message, code: err.code });
       throw err;
     }
+    const { place, props } = sanitizeStage(rawContent);
+    if (place) content.place = place; else delete content.place;
+    if (props.length) content.props = props; else delete content.props;
 
     // Refuse to write over someone else's scene. The upsert used to match on
     // sceneId alone *and* set ownerId to the caller, so anyone posting a

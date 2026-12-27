@@ -17,6 +17,7 @@ import { VRMLoaderPlugin } from '@pixiv/three-vrm';
 import { VRMAnimationLoaderPlugin, createVRMAnimationClip } from '@pixiv/three-vrm-animation';
 import SpeechBubble from './SpeechBubble';
 import { AvatarActor } from './AvatarActor';
+import { StageSet } from './StageSet';
 import { DialogueStage } from './DialogueStage';
 import { stagedTransform } from '../../utils/dialogue';
 import { calmPreset } from '../../utils/viewerPrefs';
@@ -233,6 +234,9 @@ export default function SceneCanvas({
   // or before the first line). The words of the line are speechText.
   second = null,
   focus = null,
+  // Where the scene happens and what is on its stage (utils/stageSet.js).
+  place = "",
+  props = null,
 }) {
   const { t } = useTranslation();
   // While the second character speaks the first listens: idle, the head
@@ -326,6 +330,7 @@ export default function SceneCanvas({
     // Setting it again would restart the clip.
     if (changedLoop) controller.setLoopOnce(motion.loopOnce);
   }, [animSpeed, animLoopOnce, pace, calm]);
+  const setRef = useRef(null);
   const openingRef = useRef(opening);
   useEffect(() => { openingRef.current = opening; }, [opening]);
   const headroomRef = useRef(headroom);
@@ -655,12 +660,18 @@ export default function SceneCanvas({
     // The same for a question: 0 = playing, 1 = framed above its answers.
     let asking = 0;
     let lastFootroom = 0;
+    const set = new StageSet(scene);
+    set.fit(container.clientWidth / (container.clientHeight || 1));
+    setRef.current = set;
     const composeStage = (delta) => {
       const target = openingRef.current ? 1 : 0;
       openness = stillness || motionRef.current.calm || Math.abs(target - openness) < 0.002
         ? target
         : THREE.MathUtils.damp(openness, target, 5, delta);
       disc.visible = openness > 0;
+      set.fade(1 - openness);
+      // A place has its own floor, level with this one.
+      ground.visible = !set.place || !set.shown;
       const covered = headroomRef.current;
       const foot = footroomRef.current;
       if (foot) lastFootroom = foot;
@@ -737,8 +748,11 @@ export default function SceneCanvas({
         disc: disc.visible,
         position: disc.position.clone(),
         scale: disc.scale.x,
+        set: set.shown,
       };
       ground.visible = false;
+      // A cover is the narrator on the disc, wherever the scene happens.
+      set.fade(0);
       disc.visible = true;
       disc.position.set(head.x, head.y + 0.02 * size, head.z - 0.7 * size);
       disc.scale.setScalar(0.42 * size);
@@ -752,6 +766,7 @@ export default function SceneCanvas({
         0, 0, still.width, still.height,
       );
       ground.visible = kept.ground;
+      set.fade(kept.set);
       disc.visible = kept.disc;
       disc.position.copy(kept.position);
       disc.scale.setScalar(kept.scale);
@@ -1145,6 +1160,7 @@ export default function SceneCanvas({
       const w = container.clientWidth;
       const h = container.clientHeight;
       camera.aspect = w / h;
+      set.fit(w / h);
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
     });
@@ -1180,6 +1196,8 @@ export default function SceneCanvas({
       mouthMarkerRef.current = null;
       stageRef.current?.dispose();
       stageRef.current = null;
+      setRef.current?.dispose();
+      setRef.current = null;
       secondModelRef.current = null;
       renderer.dispose();
       if (container.contains(renderer.domElement)) {
@@ -1503,6 +1521,12 @@ export default function SceneCanvas({
     const isVRM = !!vrmRef.current;
     applyTransform(avatarRef.current, transform, isVRM);
   }, [transform]);
+
+  // After the effect that builds the scene, so that there is one to put it in.
+  useEffect(() => {
+    setRef.current?.set(place, props || []);
+    if (containerRef.current) containerRef.current.dataset.place = place;
+  }, [place, props]);
 
   useEffect(() => {
     if (!avatarRef.current) return;

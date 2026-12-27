@@ -268,7 +268,7 @@ Os textos novos entram nos 4 idiomas no commit que os cria.
 ## 11. Fontes
 
 - Berenguer, C. et al. (2020). [Exploring the Impact of Augmented Reality in Children and Adolescents with Autism Spectrum Disorder: A Systematic Review](https://pmc.ncbi.nlm.nih.gov/articles/PMC7504463). *IJERPH* 17(17), 6143. Li o resumo.
-- [Revisão sistemática sobre boas práticas de RA no apoio ao autismo](https://link.springer.com/10.1007/s10803-024-06709-4), *Journal of Autism and Developmental Disorders*, 2024. Não li o texto completo.
+- [Revisão sistemática sobre boas práticas de RA no apoio ao autismo](https://link.springer.com/10.1007/s10803-024-06709-4), de Yiannis Koumpouros, *Journal of Autism and Developmental Disorders*, 2024. Texto completo lido em 27/12/2026, sem as tabelas suplementares: não fala em número de opções nem em tempos de espera.
 - [Designing Accessible Visual Programming Tools for Children with Autism Spectrum Condition](https://arxiv.org/pdf/1911.07624): entrevistas com 7 especialistas sobre ferramentas de **programação visual**, não sobre histórias ou RA. Entre outras coisas, falam em limitar as opções.
 - [Choice Board](https://resources.leicestershire.gov.uk/sites/resource/files/field/pdf/2022/6/9/Choice-Board.pdf), guia de prática do Leicestershire County Council: quadros de escolha de 2 a 8 opções, conforme a criança.
 - [Estudo da UCL com um robô](https://discovery.ucl.ac.uk/10146432/1/3468849.pdf), com 24 crianças autistas: **sem diferença significativa no engajamento** entre as condições; só o olhar se dispersou mais na condição menos previsível.

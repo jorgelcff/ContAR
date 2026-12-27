@@ -126,6 +126,8 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 27/12/2026 | A expressão escolhida continua enquanto o personagem ouve o outro, e também no modo calmo | Quem está triste não deixa de estar porque o outro fala. É um rosto parado, sem movimento a mais | Decisão de projeto |
 | 27/12/2026 | As opções são fotos de um mesmo rosto, e só aparecem as que o personagem escolhido consegue fazer | Com um rosto só, o que muda de uma opção para outra é a expressão | Decisão de projeto |
 | 27/12/2026 | O sorriso da alegria passa a alargar a boca inteira, e não só levantar os cantos | O autor do projeto olhou a primeira versão no ar e achou estranha. De perto, a boca ficava estreita e em "V", com a sobrancelha de fora levantada: parecia deboche. O julgamento por imagem parada, feito por quem desenhou, não tinha bastado | Relato de uso e decisão de projeto. O reconhecimento continua **a validar** |
+| 27/12/2026 | Cada cena tem um enquadramento: corpo inteiro (padrão), da cintura para cima ou rosto | Com o corpo inteiro na tela, o rosto fica pequeno e a expressão quase não se vê, sobretudo no celular. É um recorte da mesma imagem, não uma câmera que chega perto: de muito perto a perspectiva deforma o rosto | Decisão de projeto. Se ver de perto ajuda a reconhecer a emoção é **a validar** |
+| 27/12/2026 | Com dois personagens, o enquadramento só aproxima até onde cabem os dois, e não corta de um para o outro a cada fala | O corte seria uma mudança que ninguém pediu, e a previsibilidade vem primeiro. No celular em pé, com dois, o ganho é pequeno | Decisão de projeto |
 
 ### O criador diante das 17 diretrizes de Zhang et al.
 
@@ -301,6 +303,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - 27/12/2026, cenário e objetos, branch `feat/cenarios`, Chromium sem GPU, em 1280 e em 390 px. Cada lugar são 3 chamadas de desenho e de 2,1 a 4,7 mil triângulos; as 13 miniaturas do editor somam 30 KB, e quem assiste não baixa nenhuma. Quadros por segundo na mesma cena, desenhada na CPU, em 390 px e duas rodadas: 11,8 e 11,7 sem cenário, 9,6 e 9,6 com o parquinho e três objetos, **cerca de 18% a menos**. Nas primeiras imagens as paredes saíam quase brancas e apagavam a camisa branca e o nome da cena, e no celular o que estava nos lados ficava fora da tela: os tons foram escurecidos, e em tela em pé os lados se aproximam. Na suíte de navegador falham só os 4 testes já conhecidos. **Não testado:** celular real, nem se os lugares são reconhecidos por crianças.
 - 27/12/2026, expressão do rosto, branch `feat/expressao-do-rosto`, Chromium sem GPU, julgado em imagem parada em seis personagens: o padrão, um da VALID, dois do Rocketbox (um deles criança) e dois feitos no criador. **Defeitos que estavam no ar:** no editor e no player, trocar a pose não trocava a emoção, e uma cena com o mesmo personagem depois de uma triste continuava triste; a alegria quase não se via em nenhum dos seis. Corrigidos: a alegria foi reforçada, **a olho**. Em RA Rápida, o mesmo aceno com três rostos diferentes. **Limite:** com o corpo inteiro na tela o rosto fica pequeno, e a expressão é difícil de ver no computador e no celular. Na suíte de navegador falham 3 testes já conhecidos e, só com o computador cheio, um que espera a gaveta do celular abrir. **Não testado:** personagem VRM de verdade (só simulado em teste), RA de superfície, celular real, e se as pessoas reconhecem cada emoção.
 - 27/12/2026, correção da alegria, branch `fix/alegria`, Chromium sem GPU, imagem parada de perto dos mesmos seis personagens, antes e depois. O ganho maior foi no personagem padrão, cujo sorriso é feito por código. **Medido nos arquivos do Rocketbox:** os dois lados do rosto não são iguais (na tristeza, o canto esquerdo desce 0,0056 e o direito 0,0024 num deles; 0,0066 e 0,0029 no outro), e por isso cada lado passou a ter o seu peso. **Limite:** a alegria do Rocketbox continua a menos convincente das seis. **Não testado:** celular real, e se as pessoas a reconhecem.
+- 27/12/2026, enquadramento por cena, branch `feat/enquadramento-por-cena`, Chromium sem GPU, em 390×844 e 1280×800, julgado por imagem: personagem padrão, duas crianças e um bombeiro do Rocketbox, uma pessoa em cadeira de rodas feita no criador, o avatar antigo, duas pessoas em diálogo e uma pergunta com três respostas. **Defeito que estava no ar, visto só de perto:** no editor e no player, quando ninguém falava com som, o palco zerava as formas do rosto a cada quadro e a emoção sumia; valia para a expressão de qualquer pose. O teste anterior conferia qual emoção estava escolhida, não se o rosto a mostrava, e por isso passava; agora ele lê as formas do rosto. Na suíte de navegador falham 3 testes já conhecidos e, de forma intermitente, um de sessão mediada em que a sessão é encerrada logo depois de começar: falhou em 3 de 4 repetições também na versão publicada, e fica por investigar. **Não testado:** celular real, personagem VRM e cena salva antes com o personagem fora do lugar de costume.
 
 ## Em aberto
 
@@ -332,7 +335,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - [ ] Trocar o modelo do mapeamento de ossos até 14/01/2027 (`OPENAI_MODEL`)
 - [ ] Validar com especialistas os cenários e objetos: quais faltam, se são reconhecidos e se atrapalham. Medir a fluidez num celular real
 - [ ] Objetos em realidade aumentada, e "Fundo simples" no perfil da criança
-- [ ] Enquadramento mais próximo por cena, para a expressão do rosto ser vista
+- [x] Enquadramento mais próximo por cena, para a expressão do rosto ser vista (27/12/2026)
 
 ## Histórico de entregas
 
@@ -377,7 +380,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 27/12/2026 | Criador de personagens dentro do editor, personagem salvo que se reabre, tutorial de 5 passos e cenas sem nome reconhecíveis | `313c547` |
 | 27/12/2026 | Cenário e objetos nas cenas, e fundo simples para quem assiste | `7cabbfa` |
 | 27/12/2026 | Expressão do rosto separada da pose, e a emoção que não mudava ao trocar de pose ou de cena | `3e9127a` |
-| 27/12/2026 | Sorriso da alegria refeito, e os dois lados do rosto do Rocketbox equilibrados | branch `fix/alegria` |
+| 27/12/2026 | Sorriso da alegria refeito, e os dois lados do rosto do Rocketbox equilibrados | `d3b62b8` |
+| 27/12/2026 | Enquadramento por cena, e a emoção que sumia em silêncio | branch `feat/enquadramento-por-cena` |
 
 ## Como manter
 

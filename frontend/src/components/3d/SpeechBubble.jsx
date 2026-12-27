@@ -12,13 +12,14 @@ import * as THREE from 'three';
  *   camera     – THREE.Camera
  *   renderer   – THREE.WebGLRenderer (used for canvas dimensions)
  *   headroom   – pixels at the top of the canvas that something else covers
+ *   above      – metres between the head and the bubble
  *   insideTop, insideBottom – pixels covered at the top and bottom, to keep
  *                the bubble on screen between them even when the head is not
  *                (AR: the phone turns, and the narrator leaves the frame or
  *                goes behind it; the words should not leave with it). Off
  *                when not given, as in the viewer, where the head is framed.
  */
-export default function SpeechBubble({ text, avatarRef, camera, renderer, headroom = 0, insideTop, insideBottom }) {
+export default function SpeechBubble({ text, avatarRef, camera, renderer, headroom = 0, above = 0.12, insideTop = headroom, insideBottom }) {
   const [pos, setPos] = useState(null);
 
   useEffect(() => {
@@ -38,13 +39,13 @@ export default function SpeechBubble({ text, avatarRef, camera, renderer, headro
       const box = new THREE.Box3().setFromObject(model);
       const center = new THREE.Vector3();
       box.getCenter(center);
-      const headPos = new THREE.Vector3(center.x, box.max.y + 0.12, center.z);
+      const headPos = new THREE.Vector3(center.x, box.max.y + above, center.z);
 
       // Project to NDC
       const ndc = headPos.clone().project(camera);
 
       const canvas = renderer.domElement;
-      const keepInside = insideTop !== undefined && insideBottom !== undefined;
+      const keepInside = insideBottom !== undefined;
       // Only show if in front of the camera
       if (ndc.z >= 1 && !keepInside) { setPos(null); return; }
 
@@ -66,7 +67,7 @@ export default function SpeechBubble({ text, avatarRef, camera, renderer, headro
     update();
     const id = setInterval(update, 50);
     return () => clearInterval(id);
-  }, [text, avatarRef, camera, renderer, insideTop, insideBottom]);
+  }, [text, avatarRef, camera, renderer, above, insideTop, insideBottom]);
 
   if (!text || !pos) return null;
 

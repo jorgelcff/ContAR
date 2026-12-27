@@ -86,6 +86,7 @@ export default function EditorPage() {
     voices,
     place,
     props,
+    shot,
   } = useSceneStore();
   // The second character of a dialogue, standing beside the first in the preview.
   const previewSecond = useMemo(() => storedSecond(second), [second]);
@@ -380,7 +381,7 @@ export default function EditorPage() {
     saveNowRef.current = () => { clearTimeout(autosaveTimerRef.current); attempt(0); };
     return () => { clearTimeout(autosaveTimerRef.current); saveNowRef.current = null; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [avatarUrl, speechText, sceneTitle, posePreset, transform, timelineBlocks, currentSceneId, narrativeAudioUrl, textDisplayMode, animSpeed, animLoopOnce, face, vrmaUrl, second, dialogueLines, voices, place, props, saveConflict, searchParams, settledSceneId, editingElsewhere]);
+  }, [avatarUrl, speechText, sceneTitle, posePreset, transform, timelineBlocks, currentSceneId, narrativeAudioUrl, textDisplayMode, animSpeed, animLoopOnce, face, vrmaUrl, second, dialogueLines, voices, place, props, shot, saveConflict, searchParams, settledSceneId, editingElsewhere]);
 
   useEffect(() => {
     const hidden = () => { if (document.visibilityState === 'hidden') saveNowRef.current?.(); };
@@ -1133,6 +1134,7 @@ export default function EditorPage() {
                   second={previewSecond}
                   place={place}
                   props={props}
+                  shot={shot}
                 />
               </ErrorBoundary>
             </Suspense>

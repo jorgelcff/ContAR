@@ -198,6 +198,8 @@ const createDialogueSlice = (set) => ({
 const createStageSlice = (set) => ({
   place: '',
   props: [],
+  shot: '',
+  setShot: (shot) => set({ shot }),
   setPlace: (place) => set({ place }),
   addProp: (id) => set((state) => ({ props: addProp(state.props, id) })),
   moveProp: (index, to) => set((state) => ({ props: state.props.map((p, i) => (i === index ? cleanProp({ ...p, ...to }) : p)) })),
@@ -412,6 +414,7 @@ export const useSceneStore = create(
         voices: state.voices,
         place: state.place,
         props: state.props,
+        shot: state.shot,
       }),
       onRehydrateStorage: () => (state) => {
         if (!state) return;

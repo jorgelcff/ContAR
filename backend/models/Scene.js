@@ -82,6 +82,8 @@ const SceneSchema = new mongoose.Schema({
     // a scene with neither.
     place: { type: String, default: undefined },
     props: { type: mongoose.Schema.Types.Mixed, default: undefined },
+    // How close the characters are seen; absent for whole bodies.
+    shot: { type: String, default: undefined },
     timeline: {
       duration: { type: Number, default: 10 },
       blocks:   { type: mongoose.Schema.Types.Mixed, default: [] },

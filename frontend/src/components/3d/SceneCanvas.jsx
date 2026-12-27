@@ -11,6 +11,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { CloseShot } from './CloseShot';
 import { fitAcross, frameAsking, framePlaying } from '../../utils/stageFraming';
 import { capTexturesPlugin } from '../../utils/capTextures';
 import { VRMLoaderPlugin } from '@pixiv/three-vrm';
@@ -164,6 +165,9 @@ const COVER_WIDTH = 480;
 const COVER_ASPECT = 8 / 5;
 // From the camera to where the characters stand, before anyone turns the view.
 const STAGE_DISTANCE = 3.5;
+// From closer, 12 cm over the head are a long way on the screen, and what the
+// character's box says of a seated head may be outside the picture.
+const CLOSE_BUBBLE = { above: 0.02, insideBottom: 0 };
 
 /** Opaque in the middle, gone by the rim (alphaMap reads the green channel). */
 function createFloorFade() {
@@ -241,6 +245,8 @@ export default function SceneCanvas({
   // Where the scene happens and what is on its stage (utils/stageSet.js).
   place = "",
   props = null,
+  // How close it is seen: '' for whole bodies, or one of SHOTS (utils/stageFraming.js).
+  shot = "",
 }) {
   const { t } = useTranslation();
   // While the second character speaks the first listens: idle, the head
@@ -340,6 +346,9 @@ export default function SceneCanvas({
   useEffect(() => { openingRef.current = opening; }, [opening]);
   const headroomRef = useRef(headroom);
   useEffect(() => { headroomRef.current = headroom; }, [headroom]);
+  // What the picture has to know besides: how close, and where the words go.
+  const shotRef = useRef({ shot, words: '' });
+  useEffect(() => { shotRef.current = { shot, words: { bubble: 'bubble', subtitle: 'caption' }[textDisplayMode] || '' }; }, [shot, textDisplayMode]);
   const footroomRef = useRef(footroom);
   useEffect(() => { footroomRef.current = footroom; }, [footroom]);
   const [jawPlacementMode, setJawPlacementMode] = useState(false);
@@ -667,6 +676,10 @@ export default function SceneCanvas({
     // The same for a question: 0 = playing, 1 = framed above its answers.
     let asking = 0;
     let lastFootroom = 0;
+    // And for a scene seen from closer: 0 = whole bodies, 1 = close.
+    let closeness = 0;
+    let closeView = null;
+    const closeShot = new CloseShot();
     const set = new StageSet(scene);
     set.fit(container.clientWidth / (container.clientHeight || 1));
     setRef.current = set;
@@ -688,7 +701,9 @@ export default function SceneCanvas({
         : THREE.MathUtils.damp(asking, askTarget, 5, delta);
       // The first one's place counts even while it is empty, in the editor.
       const pair = stageRef.current?.model ? [avatarRef.current, stageRef.current.model] : null;
-      if (!openness && !covered && !asking && !pair) {
+      const wanted = shotRef.current.shot;
+      if (!openness && !covered && !asking && !pair && !wanted && !closeness) {
+        container.dataset.shot = '';
         if (camera.view?.enabled) camera.clearViewOffset();
         return;
       }
@@ -721,12 +736,30 @@ export default function SceneCanvas({
         : { back: 1, slide: 0 };
       const extra = 1 + (across.back - 1) * (1 - openness);
       const free = (covered + h - lastFootroom * asking) / 2 / h;
-      camera.setViewOffset(
-        w, h,
-        x - (extra - 1) * 0.5 * w * seen + across.slide * (1 - openness) * 0.5 * w * seen,
-        y - (extra - 1) * free * h * seen,
-        w * seen * extra, h * seen * extra,
-      );
+      const plain = {
+        x: x - (extra - 1) * 0.5 * w * seen + across.slide * (1 - openness) * 0.5 * w * seen,
+        y: y - (extra - 1) * free * h * seen,
+        width: w * seen * extra,
+        height: h * seen * extra,
+      };
+      const cut = stillness || motionRef.current.calm;
+      const actors = [actorRef.current, stageRef.current?.actor].filter((a) => a?.model);
+      const next = closeShot.view({
+        ...shotRef.current,
+        actors, camera, delta, cut, covered,
+        distance: STAGE_DISTANCE, width: w, height: h, foot: lastFootroom * asking, plainWidth: plain.width,
+      });
+      // Between one character and the next there is nobody to look at: it stays.
+      if (next || actors.length) closeView = next || closeView;
+      const closeTarget = wanted && closeView && (next || !actors.length) ? 1 : 0;
+      closeness = cut || Math.abs(closeTarget - closeness) < 0.002
+        ? closeTarget
+        : THREE.MathUtils.damp(closeness, closeTarget, 5, delta);
+      // For the tests, once it got there.
+      container.dataset.shot = closeness === 1 && !openness ? wanted : '';
+      const near = closeView ? closeness * (1 - openness) : 0;
+      const mix = (k) => (near ? THREE.MathUtils.lerp(plain[k], closeView[k], near) : plain[k]);
+      camera.setViewOffset(w, h, mix('x'), mix('y'), mix('width'), mix('height'));
     };
 
     // Photographs the narrator from the chest up for the story's cover. Drawn
@@ -891,7 +924,11 @@ export default function SceneCanvas({
 
       // Once the voice stops the lips still have to come together, before the
       // branches below, which know nothing of these shapes, take over again.
-      if (ownMouth && (saying || actor?.mouthOpenBySound)) {
+      const bySound = Boolean(ownMouth && (saying || actor?.mouthOpenBySound));
+      // The branches below write over the whole face, and in silence they clear
+      // it: the feeling is taken off before them and put back after.
+      if (!bySound) actor?.mood.lift();
+      if (bySound) {
         actor.say(saying || SHUT, delta);
         lipSyncTelemetryRef.current = {
           mouthOpen: saying?.level ?? 0,
@@ -1139,6 +1176,8 @@ export default function SceneCanvas({
         };
       }
 
+      if (!bySound) actor?.mood.lay();
+
       const now = performance.now();
       if (now - lastDebugCommitAtRef.current >= 220) {
         lastDebugCommitAtRef.current = now;
@@ -1160,7 +1199,7 @@ export default function SceneCanvas({
       controls.update();
       composeStage(delta);
       // For the tests: the feeling on each face.
-      const feeling = actorRef.current ? [actorRef.current, stageRef.current?.actor].map((a) => a?.mood.mood || '').join() : '';
+      const feeling = actorRef.current ? [actorRef.current, stageRef.current?.actor].map((a) => a?.mood.shown || '').join() : '';
       if (container.dataset.face !== feeling) container.dataset.face = feeling;
       renderer.render(scene, camera);
     };
@@ -1921,6 +1960,7 @@ export default function SceneCanvas({
           camera={renderCtx.camera}
           renderer={renderCtx.renderer}
           headroom={headroom}
+          {...(shot ? CLOSE_BUBBLE : null)}
         />
       )}
       {textDisplayMode === "subtitle" && lineText && (

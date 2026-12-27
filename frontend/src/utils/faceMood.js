@@ -134,6 +134,15 @@ export class FaceMood {
     return MOODS.filter((mood) => Object.keys(moodShapes(this.kind, mood)).some((name) => has.has(name)));
   }
 
+  /**
+   * The feeling its shapes really carry now, or null: something that writes on
+   * the face after this can wipe it off, and one did, unnoticed by a test that
+   * only asked which feeling was set.
+   */
+  get shown() {
+    return this.mood && this.entries.some((e) => e.laid > 0.05 && e.mesh.morphTargetInfluences[e.index] > e.laid - 1e-3) ? this.mood : null;
+  }
+
   set(mood) { this.mood = mood || null; }
 
   update(delta, talking = false) {

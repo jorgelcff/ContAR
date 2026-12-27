@@ -76,7 +76,8 @@ test('on a phone the stage stays in view while its place is chosen', async ({ pa
   const places = page.getByRole('group', { name: 'Onde acontece' }).filter({ visible: true });
   await places.getByRole('button', { name: 'Sala de casa' }).click();
   const canvas = await page.locator('[data-tour="scene-canvas"]').boundingBox();
-  const panel = await places.boundingBox();
+  // The choice itself: the top of its group may be scrolled away.
+  const panel = await places.getByRole('button', { name: 'Sala de casa' }).boundingBox();
   expect(canvas.y + canvas.height).toBeLessThanOrEqual(panel.y);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await shot(page, 'phone-editor');

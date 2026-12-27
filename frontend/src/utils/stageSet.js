@@ -1,3 +1,5 @@
+import { SHOTS } from './stageFraming';
+
 /**
  * The place a scene happens in, and the things on its stage. What each looks
  * like is in components/3d/stageShapes.js; the server repeats these ids and
@@ -45,16 +47,19 @@ const within = (value, least, most) => Math.round(Math.min(most, Math.max(least,
 
 export const cleanProp = (p) => ({ id: p.id, x: within(p.x, -REACH.x, REACH.x), z: within(p.z, REACH.zFar, REACH.zNear) });
 
-/** A scene as saved, as { place, props }. Whatever is not known any more goes. */
+/** A scene as saved, as { place, props, shot }. Whatever is not known any more goes. */
 export function stageFromContent(content) {
   return {
     place: known(PLACES, content?.place) ? content.place : '',
     props: (Array.isArray(content?.props) ? content.props : []).filter((p) => known(PROPS, p?.id)).slice(0, MAX_PROPS).map(cleanProp),
+    shot: known(SHOTS, content?.shot) ? content.shot : '',
   };
 }
 
 /** What a scene saves: nothing at all when it has neither, as every scene before this. */
-export const stageForSave = ({ place, props }) => ({ ...(place ? { place } : {}), ...(props.length ? { props } : {}) });
+export const stageForSave = ({ place, props, shot }) => ({
+  ...(place ? { place } : {}), ...(props.length ? { props } : {}), ...(shot ? { shot } : {}),
+});
 
 /** The spot a thing is on, or null when it was moved by hand. */
 export const spotOf = (prop) => SPOTS.find((s) => s.x === prop.x && s.z === prop.z)?.id || null;

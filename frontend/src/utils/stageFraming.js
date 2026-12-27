@@ -69,3 +69,54 @@ export function frameAsking(height, headroom, footroom) {
   const picture = Math.min(height - headroom, Math.max(40, room - (above - headroom)) / HEAD_TO_WAIST);
   return { top: above - HEAD_AT * picture, height: picture };
 }
+
+/** What a scene shows of its characters; without one, their whole bodies. The server repeats these (backend/utils/stageSet.js). */
+export const SHOTS = [
+  { id: 'waist', labelKey: 'shWaist' },
+  { id: 'face', labelKey: 'shFace' },
+].map((s) => ({ ...s, picture: `/stage/shot-${s.id}.webp` }));
+
+// Room at the bottom for a caption of a few lines, so it lies on the chest.
+const CAPTION = 84;
+// From the top of the head down, in metres: a part that is the same for all
+// and a share of the height, as a child's head is large for its body.
+const DOWN = { waist: [0.34, 0.36], face: [0.36, 0.1] };
+// To each side of a head, in metres.
+const ASIDE = { waist: 0.34, face: 0.26 };
+
+/**
+ * The part of the plain picture to show when a scene is seen from closer.
+ *
+ * A crop of the same picture, not a camera that walks up: nearer than a metre
+ * a face is distorted by perspective, and the place behind it would change.
+ *
+ * With two characters both stay in view, whoever speaks: cutting from one to
+ * the other would be a change nobody asked for. So it is as close as both fit.
+ *
+ * @param {Array<{x, top, metre, scale, tall}>} people  the top of each head in
+ *   the plain picture and how many of its pixels a metre is there; `tall` is
+ *   the height of the head, in metres
+ * @param {'bubble'|'caption'|''} room.words  where the words said go
+ * @param {number} room.plainWidth  the width shown otherwise: never show more
+ */
+export function frameClose(shot, people, { width, height, covered = 0, foot = 0, words = '', plainWidth = width }) {
+  if (!DOWN[shot] || !people.length) return null;
+  const free = height - covered - foot;
+  const above = covered + (words === 'bubble' ? Math.min(BUBBLE, 0.32 * free) : Math.max(GAP, 0.05 * free));
+  const room = Math.max(40, height - foot - above - (words === 'caption' ? Math.min(CAPTION, 0.2 * free) : 0));
+  const [fixed, share] = DOWN[shot];
+  const top = Math.min(...people.map((p) => p.top));
+  const bottom = Math.max(...people.map((p) => p.top + (fixed * p.scale + share * p.tall) * p.metre));
+  const left = Math.min(...people.map((p) => p.x - ASIDE[shot] * p.scale * p.metre));
+  const right = Math.max(...people.map((p) => p.x + ASIDE[shot] * p.scale * p.metre));
+  const zoom = Math.min(room / (bottom - top), width / (right - left));
+  if (zoom * plainWidth <= width) return null;
+  // Where width is the limit there is height to spare: some of it goes above.
+  const spare = room - (bottom - top) * zoom;
+  return {
+    x: (left + right) / 2 - width / 2 / zoom,
+    y: top - (above + spare / 3) / zoom,
+    width: width / zoom,
+    height: height / zoom,
+  };
+}

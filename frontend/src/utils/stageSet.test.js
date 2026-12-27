@@ -6,6 +6,7 @@ import i18n from '../i18n';
 import '../i18nStage';
 import { buildPlace, buildProp } from '../components/3d/stageShapes';
 import { StageSet } from '../components/3d/StageSet';
+import { SHOTS } from './stageFraming';
 import { addProp, heights, MAX_PROPS, PLACES, PROPS, REACH, SPOTS, spotOf, stageForSave, stageFromContent } from './stageSet';
 
 const server = createRequire(import.meta.url)('../../../backend/utils/stageSet.js');
@@ -14,11 +15,12 @@ describe('the lists', () => {
   it('are the same on the server', () => {
     expect(server.PLACES).toEqual(PLACES.map((p) => p.id));
     expect(server.PROPS).toEqual(PROPS.map((p) => p.id));
+    expect(server.SHOTS).toEqual(SHOTS.map((s) => s.id));
     expect([server.MAX_PROPS, server.REACH]).toEqual([MAX_PROPS, REACH]);
   });
 
   it('have a picture and a name in the four languages', () => {
-    for (const { picture, labelKey } of [...PLACES, ...PROPS]) {
+    for (const { picture, labelKey } of [...PLACES, ...PROPS, ...SHOTS, { picture: '/stage/shot-whole.webp', labelKey: 'shWhole' }]) {
       expect(existsSync(`public${picture}`), picture).toBe(true);
       for (const lng of ['pt', 'en', 'es', 'fr']) expect(i18n.exists(labelKey, { lng, fallbackLng: [] }), `${labelKey} ${lng}`).toBe(true);
     }
@@ -32,10 +34,10 @@ describe('what a scene saves', () => {
   });
 
   it('comes back the same, and what is not known is dropped', () => {
-    const content = { place: 'home', props: [{ id: 'ball', x: 0.75, z: 0.15 }] };
+    const content = { place: 'home', props: [{ id: 'ball', x: 0.75, z: 0.15 }], shot: 'face' };
     expect(stageForSave(stageFromContent(content))).toEqual(content);
-    expect(stageFromContent({ place: 'castle', props: [{ id: 'sword' }, null, { id: 'ball', x: 99, z: 'a' }] }))
-      .toEqual({ place: '', props: [{ id: 'ball', x: 2, z: 0 }] });
+    expect(stageFromContent({ place: 'castle', props: [{ id: 'sword' }, null, { id: 'ball', x: 99, z: 'a' }], shot: 'feet' }))
+      .toEqual({ place: '', props: [{ id: 'ball', x: 2, z: 0 }], shot: '' });
     expect(server.sanitizeStage(content)).toEqual(stageFromContent(content));
   });
 });

@@ -8,6 +8,16 @@ const save = (user, content, sceneId) => request(app).post('/api/scene').set('Au
   .send({ sceneId, metadata: { title: 'Recreio' }, content: { avatar: { modelUrl: '' }, ...content } });
 const stored = async (res) => (await Scene.findOne({ sceneId: res.body.sceneId }).lean()).content;
 
+describe('how close a scene is seen', () => {
+  it('is kept when known, and gone for whole bodies', async () => {
+    const user = await createAuthedUser();
+    const res = await save(user, { shot: 'face' });
+    expect((await stored(res)).shot).toBe('face');
+    expect(await stored(await save(user, {}, res.body.sceneId))).not.toHaveProperty('shot');
+    expect(await stored(await save(user, { shot: 'feet' }))).not.toHaveProperty('shot');
+  });
+});
+
 describe('the place and the things of a scene', () => {
   it('are kept, and gone when the author takes them away', async () => {
     const user = await createAuthedUser();

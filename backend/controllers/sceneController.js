@@ -121,9 +121,10 @@ async function saveScene(req, res) {
       throw err;
     }
     if (content.avatar?.face !== undefined) content.avatar = { ...content.avatar, face: cleanFace(content.avatar.face) };
-    const { place, props } = sanitizeStage(rawContent);
+    const { place, props, shot } = sanitizeStage(rawContent);
     if (place) content.place = place; else delete content.place;
     if (props.length) content.props = props; else delete content.props;
+    if (shot) content.shot = shot; else delete content.shot;
 
     // Refuse to write over someone else's scene. The upsert used to match on
     // sceneId alone *and* set ownerId to the caller, so anyone posting a

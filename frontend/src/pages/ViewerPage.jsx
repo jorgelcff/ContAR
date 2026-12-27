@@ -139,6 +139,7 @@ export default function ViewerPage() {
               face={faceOf(scene?.content?.avatar)}
               place={stageSet.place}
               props={stageSet.props}
+              shot={stageSet.shot}
               analyserRef={audio.analyserRef}
               audioElRef={audio.audioElRef}
               narrationAudioUrl={audio.audioUrl}

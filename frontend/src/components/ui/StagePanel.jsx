@@ -2,6 +2,7 @@ import '../../i18nStage';
 import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
 import { useSceneStore } from '../../store/useSceneStore';
+import { SHOTS } from '../../utils/stageFraming';
 import { MAX_PROPS, PLACES, PROPS, REACH, SPOTS, spotOf } from '../../utils/stageSet';
 
 const HEADING = 'text-sm font-semibold text-gray-200';
@@ -10,14 +11,30 @@ const chip = (selected) => `rounded-lg px-3 py-1.5 text-sm font-medium transitio
   selected ? 'bg-gray-200 text-gray-900' : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
 }`;
 
-/** Where the scene happens, and up to three things on its stage. */
+/** How close the scene is seen, where it happens, and up to three things on its stage. */
 export default function StagePanel() {
   const { t } = useTranslation();
-  const { place, props, setPlace, addProp, moveProp, removeProp } = useSceneStore();
+  const { place, props, shot, setShot, setPlace, addProp, moveProp, removeProp } = useSceneStore();
   const full = props.length >= MAX_PROPS;
 
   return (
     <>
+      <div className="flex flex-col gap-1.5" role="group" aria-label={t('shTitle')}>
+        <span className={HEADING}>{t('shTitle')}</span>
+        <p className="text-xs text-gray-400">{t('shHint')}</p>
+        <div className="grid grid-cols-3 gap-2">
+          {[{ id: '', labelKey: 'shWhole', picture: '/stage/shot-whole.webp' }, ...SHOTS].map((s) => (
+            <button
+              key={s.id} type="button" aria-pressed={shot === s.id} onClick={() => setShot(s.id)}
+              className={`${CARD} ${shot === s.id ? 'border-gray-200 bg-gray-200 text-gray-900' : 'border-gray-600 bg-gray-800 text-gray-200 hover:border-gray-400'}`}
+            >
+              <img src={s.picture} alt="" width="160" height="160" loading="lazy" className="aspect-square w-full object-cover" />
+              <span className="px-1 py-1.5">{t(s.labelKey)}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="flex flex-col gap-1.5" role="group" aria-label={t('plTitle')}>
         <span className={HEADING}>{t('plTitle')}</span>
         <p className="text-xs text-gray-400">{t('plArHint')}</p>

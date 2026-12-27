@@ -4,6 +4,11 @@ import i18n from './i18n';
 // the faces (FacePicker.jsx),
 // apart because only an author needs them: the first download has a limit.
 const en = {
+  shTitle: "How close it is seen",
+  shHint: "Closer, the face shows better, and gestures may leave the picture. With two characters, only as close as both fit. In augmented reality this does not apply.",
+  shWhole: "Whole body",
+  shWaist: "From the waist up",
+  shFace: "Face",
   fcTitle: "Expression on the face",
   fcPose: "The one that comes with the pose",
   fcNone: "This character’s face has no shapes for expressions.",
@@ -43,6 +48,11 @@ const en = {
 };
 
 const pt = {
+  shTitle: "Enquadramento",
+  shHint: "De perto, o rosto aparece melhor, e os gestos podem sair da imagem. Com dois personagens, só aproxima até onde cabem os dois. Não vale na realidade aumentada.",
+  shWhole: "Corpo inteiro",
+  shWaist: "Da cintura para cima",
+  shFace: "Rosto",
   fcTitle: "Expressão do rosto",
   fcPose: "A que vem com a pose",
   fcNone: "O rosto deste personagem não tem formas para expressões.",
@@ -82,6 +92,11 @@ const pt = {
 };
 
 const es = {
+  shTitle: "Encuadre",
+  shHint: "De cerca, el rostro se ve mejor, y los gestos pueden salir de la imagen. Con dos personajes, solo se acerca hasta donde caben los dos. No se aplica en la realidad aumentada.",
+  shWhole: "Cuerpo entero",
+  shWaist: "De la cintura hacia arriba",
+  shFace: "Rostro",
   fcTitle: "Expresión de la cara",
   fcPose: "La que viene con la pose",
   fcNone: "La cara de este personaje no tiene formas para expresiones.",
@@ -121,6 +136,11 @@ const es = {
 };
 
 const fr = {
+  shTitle: "Cadrage",
+  shHint: "De près, le visage se voit mieux, et les gestes peuvent sortir de l’image. Avec deux personnages, on ne s’approche que tant que les deux tiennent. Cela ne vaut pas en réalité augmentée.",
+  shWhole: "Corps entier",
+  shWaist: "À partir de la taille",
+  shFace: "Visage",
   fcTitle: "Expression du visage",
   fcPose: "Celle qui vient avec la pose",
   fcNone: "Le visage de ce personnage n’a pas de formes pour les expressions.",

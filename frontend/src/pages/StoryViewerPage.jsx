@@ -486,6 +486,7 @@ export default function StoryViewerPage() {
                         onAvatarTap={question?.kind === 'tap' ? () => answer('') : undefined}
                         place={plainStage ? '' : stageSet.place}
                         props={stageSet.props}
+                        shot={stageSet.shot}
                         second={second}
                         focus={opening ? null : focus}
                       />

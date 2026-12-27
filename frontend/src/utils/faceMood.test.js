@@ -58,5 +58,9 @@ describe('what each face can show', () => {
     for (let i = 0; i < 120; i += 1) face.update(1 / 60);
     expect(mesh.morphTargetInfluences[1]).toBeCloseTo(0.45, 2);
     expect(mesh.morphTargetInfluences[2]).toBe(0);
+    expect(face.shown).toBe('joy');
+    // Wiped by whoever moves the mouth, it is not shown, whatever was chosen.
+    mesh.morphTargetInfluences.fill(0);
+    expect(face.shown).toBe(null);
   });
 });

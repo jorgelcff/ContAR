@@ -49,12 +49,12 @@ test.describe('One story, several languages', () => {
     // Portuguese original — the better outcome, and worth pinning.
     ['de-DE', false],
     // French the interface does speak, and this story has no French narration.
-    // The original plays and the viewer says so instead of substituting in
-    // silence.
+    // Nobody is handed the original unannounced: they are asked which of the
+    // languages it does have to hear, and what they pick is what plays.
     ['fr-FR', true],
   ];
 
-  for (const [locale, isFallback] of cases) {
+  for (const [locale, isAsked] of cases) {
     test(`a visitor whose browser is ${locale} gets the right narration`, async ({ browser, request }) => {
       // Registering, building a scene, a story and publishing it, then loading
       // the viewer — more than the default allows under parallel load.
@@ -67,11 +67,14 @@ test.describe('One story, several languages', () => {
       await page.goto(`/story/${storyId}`);
       await expect(page.getByRole('heading', { name: 'Multi' }).first()).toBeVisible({ timeout: 15000 });
 
-      const fallbackNotice = page.getByText(
-        /tocando o original|playing the original|reproduciendo el original|lecture de l'original/i,
-      );
-      if (isFallback) await expect(fallbackNotice).toBeVisible();
-      else await expect(fallbackNotice).toHaveCount(0);
+      const listenIn = page.getByRole('button', { name: /ouvir em|listen in|escuchar en|écouter en/i });
+      if (isAsked) {
+        await expect(listenIn).toHaveCount(3);
+        await listenIn.filter({ hasText: /espagnol/i }).click();
+        await expect(page.getByTestId('narration-language')).toHaveValue('es');
+        await expect(listenIn).toHaveCount(0);
+      } else await expect(listenIn).toHaveCount(0);
+      await expect(page.getByText(/tocando o original|playing the original|reproduciendo el original|lecture de l'original/i)).toHaveCount(0);
 
       await ctx.close();
     });

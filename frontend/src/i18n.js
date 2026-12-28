@@ -472,7 +472,6 @@ const en = {
   transitionText: "Note between scenes",
   durationSeconds: "Duration (s)",
   advanceOnLabel: "Ends",
-  advanceOnNarrationShort: "lasts as long as the narration",
   advanceOnTime: "by seconds",
   advanceOnNarration: "when the narration ends",
   advanceOnNarrationHint:
@@ -1927,7 +1926,6 @@ const pt = {
   transitionText: "Nota entre cenas",
   durationSeconds: "Duração (s)",
   advanceOnLabel: "Termina",
-  advanceOnNarrationShort: "dura o tempo da narração",
   advanceOnTime: "por segundos",
   advanceOnNarration: "ao fim da narração",
   advanceOnNarrationHint:
@@ -3351,7 +3349,6 @@ const es = {
   transitionText: 'Nota entre escenas',
   durationSeconds: 'Duración (s)',
   advanceOnLabel: 'Termina',
-  advanceOnNarrationShort: 'dura lo que la narración',
   advanceOnTime: 'por segundos',
   advanceOnNarration: 'al terminar la narración',
   advanceOnNarrationHint: 'Esta escena termina cuando acaba la narración, así que los segundos se ignoran.',
@@ -4719,7 +4716,6 @@ const fr = {
   transitionText: 'Note entre les scènes',
   durationSeconds: 'Durée (s)',
   advanceOnLabel: 'Se termine',
-  advanceOnNarrationShort: 'dure le temps de la narration',
   advanceOnTime: 'en secondes',
   advanceOnNarration: 'à la fin de la narration',
   advanceOnNarrationHint: "Cette scène se termine quand la narration s'achève ; les secondes sont donc ignorées.",

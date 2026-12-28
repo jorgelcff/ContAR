@@ -65,16 +65,18 @@ test.describe('Scene cards in a story', () => {
     });
   }
 
-  test('the seconds box is there for a timed scene and gone for a narrated one', async ({ page, request }) => {
+  test('the seconds box stays for a narrated scene, and says what it is then for', async ({ page, request }) => {
     test.setTimeout(60_000);
     await openStory(page, request, 'time');
     const seconds = page.locator('input[type="number"]');
     await expect(seconds.first()).toBeVisible();
 
-    // Not disabled — removed. A greyed-out box still reads as something to
-    // fill in, and here it means nothing at all.
+    // A narrated scene with no narration to wait for holds for these seconds.
+    // Hidden, the author could neither see nor change them.
+    const asTimed = await seconds.first().getAttribute('title');
     await page.locator('select').filter({ hasText: /segundos|narração/ }).first().selectOption('narration');
-    await expect(seconds).toHaveCount(0);
-    await expect(page.getByText(/dura o tempo da narração/i)).toBeVisible();
+    await expect(seconds).toHaveCount(1);
+    await expect(seconds).not.toHaveAttribute('title', asTimed);
+    await expect(seconds).toHaveAttribute('title', /narração/i);
   });
 });

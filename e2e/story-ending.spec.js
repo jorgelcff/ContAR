@@ -52,13 +52,14 @@ test.describe('When a story ends', () => {
   test('watching again really starts from the first scene', async ({ page, request }) => {
     test.setTimeout(60_000);
     const user = await registerUser(request);
-    const storyId = await publish(request, user.token, { scenes: 2, durationSeconds: 30 });
+    const storyId = await publish(request, user.token, { scenes: 2, durationSeconds: 6 });
 
     await page.goto(`/story/${storyId}`);
     await page.getByRole('button', { name: /iniciar|começar/i }).first().click();
     await expect(page.getByText('Cena 1 de 2', { exact: true })).toBeVisible();
 
-    // Skip to the end with the controls rather than waiting out 60 seconds.
+    // On to the last scene with the controls. From there the end only comes
+    // once it has played: nothing skips it.
     await page.getByRole('button', { name: /próx/i }).first().click();
     await expect(page.getByText('Cena 2 de 2', { exact: true })).toBeVisible();
     await expect(page.getByText(/^fim$/i)).toBeVisible({ timeout: 20000 });

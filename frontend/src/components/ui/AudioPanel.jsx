@@ -1,5 +1,6 @@
 import { timelineIsVisible } from '../../utils/lipsyncCapability';
 import { voicesForLanguage, defaultVoiceFor } from '../../utils/ttsVoices';
+import { useSceneStore } from '../../store/useSceneStore';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
@@ -59,16 +60,11 @@ export default function AudioPanel({
   // is in — a Brazilian voice reading English text is not a choice anyone
   // wants, and burying it among 110 entries is how it gets picked by accident.
   const voices = voicesForLanguage(narrationLanguage);
-  const [selectedVoice, setSelectedVoice] = useState(() => defaultVoiceFor(narrationLanguage));
-  // Switching the scene's language strands the previous language's voice in
-  // the select, so move to that language's default instead.
-  const [voiceLanguage, setVoiceLanguage] = useState(narrationLanguage);
-  if (voiceLanguage !== narrationLanguage) {
-    setVoiceLanguage(narrationLanguage);
-    if (!voices.some((v) => v.id === selectedVoice)) {
-      setSelectedVoice(defaultVoiceFor(narrationLanguage));
-    }
-  }
+  // Kept with the scene, one per language. It was forgotten on leaving the tab,
+  // so a text corrected later was said by another voice, the first of the list.
+  const chosenVoice = useSceneStore((s) => s.voices?.[0]?.[narrationLanguage]);
+  const setVoice = useSceneStore((s) => s.setVoice);
+  const selectedVoice = voices.some((v) => v.id === chosenVoice) ? chosenVoice : defaultVoiceFor(narrationLanguage);
   const [selectedLang, setSelectedLang]   = useState('pt-BR');
   const [showAdvanced, setShowAdvanced]   = useState(false);
   const [visemeTextInput, setVisemeTextInput] = useState(speechText || '');
@@ -132,7 +128,7 @@ export default function AudioPanel({
           <select
             aria-label={t('apVoice')}
             value={selectedVoice}
-            onChange={(e) => setSelectedVoice(e.target.value)}
+            onChange={(e) => setVoice(0, narrationLanguage, e.target.value)}
             className={FIELD}
           >
             {['f', 'm'].map((gender) => {

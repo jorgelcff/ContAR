@@ -6,15 +6,20 @@ import { getAppConfig } from '../../api/sceneApi';
 import { useToast } from '../../context/ToastContext';
 import { useSceneStore } from '../../store/useSceneStore';
 
+const BUTTON = 'flex min-h-11 items-center justify-center gap-2 rounded-lg border border-cyan-600 px-4 text-sm font-semibold text-cyan-200 hover:bg-cyan-950/40';
 const StoryScriptDialog = lazy(() => import('./StoryScriptDialog'));
 
-/** Only for a story with no scenes yet, so a script never lands on someone's work, and only where the server has it on. */
+/**
+ * The two ways to begin with something written: a template, always, and a script
+ * by the AI, only where the server has it on. Only for a story with no scenes
+ * yet, so neither ever lands on someone's work.
+ */
 export default function StoryScriptButton({ className = '' }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { addToast } = useToast();
   const [offered, setOffered] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState('');
   const storyId = useSceneStore((s) => s.currentStoryId);
   const empty = useSceneStore((s) => s.storyScenes.length === 0);
   useEffect(() => {
@@ -22,23 +27,27 @@ export default function StoryScriptButton({ className = '' }) {
     getAppConfig().then((c) => { if (live) setOffered(Boolean(c.storyScript)); });
     return () => { live = false; };
   }, []);
-  if (!offered || !storyId || !empty) return null;
+  if (!storyId || !empty) return null;
 
   const created = ({ entries, titles, message }) => {
     const store = useSceneStore.getState();
     store.setSceneTitlesById(titles);
     store.setStoryScenes(entries);
-    setOpen(false);
+    setOpen('');
     addToast(message, 'success', 7000);
     navigate(`/editor?${new URLSearchParams({ storyId, sceneId: entries[0].sceneId })}`);
   };
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} data-script-button
-        className={`flex min-h-11 items-center justify-center gap-2 rounded-lg border border-cyan-600 px-4 text-sm font-semibold text-cyan-200 hover:bg-cyan-950/40 ${className}`}>
-        <Icon name="sparkles" className="h-4 w-4" /> {t('scriptButton')}
+      <button type="button" onClick={() => setOpen('templates')} data-template-button className={`${BUTTON} ${className}`}>
+        <Icon name="copy" className="h-4 w-4" /> {t('templateButton')}
       </button>
-      {open && <Suspense fallback={null}><StoryScriptDialog onClose={() => setOpen(false)} onCreated={created} /></Suspense>}
+      {offered && (
+        <button type="button" onClick={() => setOpen('ai')} data-script-button className={`${BUTTON} ${className}`}>
+          <Icon name="sparkles" className="h-4 w-4" /> {t('scriptButton')}
+        </button>
+      )}
+      {open && <Suspense fallback={null}><StoryScriptDialog from={open} onClose={() => setOpen('')} onCreated={created} /></Suspense>}
     </>
   );
 }

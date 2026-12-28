@@ -1,4 +1,5 @@
 import { blankOption, freshNodeId } from './interactionDraft';
+import { stageForSave } from './stageSet';
 
 /**
  * A script the author accepted, as scenes and links of an ordinary story
@@ -30,12 +31,18 @@ export function changedParts(before, after) {
   return changed;
 }
 
-/** What one scene saves: the character standing still, saying its words. */
-export const sceneToSave = (scene, { modelUrl, language, recording = {} }) => ({
+/**
+ * What one scene saves: the character standing still, saying its words. A
+ * template's scene brings how it looks too (`stage`, utils/storyTemplates.js).
+ */
+export const sceneToSave = (scene, { modelUrl, language, voice, recording = {} }) => ({
   metadata: { title: scene.title.trim() || scene.text.trim().slice(0, 40), theme: '' },
   content: {
     avatar: {
-      modelUrl, posePreset: 'idle', animSpeed: 1, animLoopOnce: false, vrmaUrl: '',
+      modelUrl, posePreset: scene.stage?.posePreset || 'idle', animSpeed: 1, animLoopOnce: false, vrmaUrl: '',
+      ...(scene.stage?.face ? { face: scene.stage.face } : {}),
+      // Kept, so that a text changed later is said again by the same voice.
+      ...(voice ? { voices: { [language]: voice } } : {}),
       transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
     },
     narrative: {
@@ -43,6 +50,7 @@ export const sceneToSave = (scene, { modelUrl, language, recording = {} }) => ({
       audioUrl: recording.audioUrl || '', mouth: recording.mouth || '', sentenceTimeline: recording.sentenceTimeline || [],
     },
     timeline: { duration: 10, blocks: [] },
+    ...stageForSave({ place: '', props: [], shot: '', ...scene.stage }),
   },
 });
 

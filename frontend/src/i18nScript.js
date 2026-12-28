@@ -3,6 +3,11 @@ import i18n from './i18n';
 // The texts of the script dialog, apart for the same reason as the character
 // maker's (i18nMaker.js): only an author who opens it needs them.
 const en = {
+  smTitle: "Start from a template",
+  smIntro: "Pick a situation. You read and change every text before anything is created.",
+  smReview: "This is a draft written by the ContAR team, and no specialist has reviewed it yet. Read everything and change it for the person who will watch.",
+  smComes: "The scenes already have a place ({{place}}), an expression and how close they are seen. You can change these in each scene later.",
+  smBack: "Other templates",
   scTitle: "Start with a script",
   scIntro: "Describe the situation. The AI proposes scenes, a question and answers, and you change what you want before anything is created.",
   scSituation: "What is the situation?",
@@ -44,6 +49,11 @@ const en = {
   scUndo: "Back to the texts from before",
 };
 const pt = {
+  smTitle: "Começar com um modelo",
+  smIntro: "Escolha uma situação. Você lê e muda todos os textos antes de qualquer coisa ser criada.",
+  smReview: "Isto é um rascunho escrito pela equipe do ContAR, ainda sem revisão de especialista. Leia tudo e mude para quem vai assistir.",
+  smComes: "As cenas já vêm com lugar ({{place}}), expressão e enquadramento. Depois, dá para mudar isso em cada cena.",
+  smBack: "Outros modelos",
   scTitle: "Começar com um roteiro",
   scIntro: "Descreva a situação. A IA propõe cenas, uma pergunta e respostas, e você muda o que quiser antes de qualquer coisa ser criada.",
   scSituation: "Qual é a situação?",
@@ -85,6 +95,11 @@ const pt = {
   scUndo: "Voltar aos textos de antes",
 };
 const es = {
+  smTitle: "Empezar con un modelo",
+  smIntro: "Elige una situación. Lees y cambias todos los textos antes de que se cree nada.",
+  smReview: "Esto es un borrador escrito por el equipo de ContAR, aún sin revisión de especialistas. Léelo todo y cámbialo para quien lo verá.",
+  smComes: "Las escenas ya vienen con lugar ({{place}}), expresión y encuadre. Después puedes cambiarlo en cada escena.",
+  smBack: "Otros modelos",
   scTitle: "Empezar con un guion",
   scIntro: "Describe la situación. La IA propone escenas, una pregunta y respuestas, y tú cambias lo que quieras antes de crear nada.",
   scSituation: "¿Cuál es la situación?",
@@ -126,6 +141,11 @@ const es = {
   scUndo: "Volver a los textos de antes",
 };
 const fr = {
+  smTitle: "Commencer par un modèle",
+  smIntro: "Choisissez une situation. Vous lisez et changez tous les textes avant que rien ne soit créé.",
+  smReview: "Ceci est un brouillon écrit par l’équipe de ContAR, pas encore relu par un spécialiste. Lisez tout et adaptez-le à la personne qui regardera.",
+  smComes: "Les scènes ont déjà un lieu ({{place}}), une expression et un cadrage. Vous pourrez les changer ensuite dans chaque scène.",
+  smBack: "Autres modèles",
   scTitle: "Commencer par un scénario",
   scIntro: "Décrivez la situation. L’IA propose des scènes, une question et des réponses, et vous changez ce que vous voulez avant toute création.",
   scSituation: "Quelle est la situation ?",

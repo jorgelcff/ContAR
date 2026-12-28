@@ -1,4 +1,5 @@
 import '../../i18nScript';
+import '../../i18nStage';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Icon from '../ui/Icon';
@@ -8,9 +9,11 @@ import {
 import { useSceneStore } from '../../store/useSceneStore';
 import { packCues } from '../../utils/mouthCues';
 import { baseLanguage } from '../../utils/narration';
+import { voiceForCharacter } from '../../utils/characterVoice';
 import { READY_CHARACTERS, readyModelUrl } from '../../utils/readyCharacters';
 import { changedParts, entriesOf, isWhole, sceneToSave, scenesOf } from '../../utils/storyScript';
-import { defaultVoiceFor } from '../../utils/ttsVoices';
+import { PLACES } from '../../utils/stageSet';
+import { TEMPLATES, about, templateScript } from '../../utils/storyTemplates';
 
 const FIELD = 'w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white placeholder-gray-400 focus:border-cyan-500 focus:outline-none';
 const PRIMARY = 'min-h-11 rounded-lg bg-cyan-700 px-4 text-sm font-semibold text-white hover:bg-cyan-600 disabled:opacity-50';
@@ -41,9 +44,9 @@ function Words({ label, mark, value, onChange, rows = 2, max = 400, ...rest }) {
   );
 }
 
-async function record(text, language) {
+async function record(text, voice) {
   try {
-    const { audioBase64, visemeTimeline, sentenceTimeline } = await generateTTS(text, defaultVoiceFor(language));
+    const { audioBase64, visemeTimeline, sentenceTimeline } = await generateTTS(text, voice);
     const bytes = Uint8Array.from(atob(audioBase64), (c) => c.charCodeAt(0));
     return { audioUrl: await uploadAudio(new Blob([bytes], { type: 'audio/mpeg' })), mouth: packCues(visemeTimeline), sentenceTimeline: sentenceTimeline || [] };
   } catch {
@@ -51,12 +54,45 @@ async function record(text, language) {
   }
 }
 
+const urlOf = (id) => readyModelUrl(READY_CHARACTERS.find((c) => c.id === id), window.location.origin);
+const placeOf = (template) => PLACES.find((p) => p.id === template.place);
+
+/** The templates, each by its place and who tells it. */
+function TemplateList({ language, busy, onPick }) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 py-4">
+      <p className="text-sm text-gray-300">{t('smIntro')}</p>
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {TEMPLATES.map((m) => {
+          const { name, practises } = about(m.id, language);
+          return (
+            <li key={m.id}>
+              <button type="button" onClick={() => onPick(m)} disabled={busy} data-template={m.id}
+                className="flex h-full w-full items-center gap-3 rounded-lg border border-gray-600 p-2 text-left hover:bg-gray-800 disabled:opacity-50">
+                <span className="relative h-20 w-24 shrink-0 overflow-hidden rounded-md">
+                  <img src={placeOf(m).picture} alt="" className="h-full w-full object-cover" />
+                  <img src={READY_CHARACTERS.find((c) => c.id === m.character).picture} alt="" className="absolute bottom-1 right-1 h-12 w-12 rounded-full border-2 border-gray-900 object-cover" />
+                </span>
+                <span className="flex min-w-0 flex-col gap-1">
+                  <span className="text-sm font-semibold text-white">{name}</span>
+                  <span className="text-xs text-gray-300">{practises}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 /**
- * A prototype: the AI proposes a whole short story, and the author reads,
- * changes or refuses it. Nothing is saved, and nothing becomes a scene, before
+ * A whole short story to begin from, proposed by the AI (a prototype) or taken
+ * from a template: the author reads, changes or refuses it. Nothing is saved, and nothing becomes a scene, before
  * "create" (docs/registro-de-pesquisa.md, 2026-12-27).
  */
-export default function StoryScriptDialog({ onClose, onCreated }) {
+export default function StoryScriptDialog({ from = 'ai', onClose, onCreated }) {
   const { t, i18n } = useTranslation();
   const ref = useRef(null);
   const language = baseLanguage(i18n.language) || 'pt';
@@ -64,6 +100,8 @@ export default function StoryScriptDialog({ onClose, onCreated }) {
   const [situation, setSituation] = useState('');
   const [goal, setGoal] = useState('');
   const [script, setScript] = useState(null);
+  const [template, setTemplate] = useState(null);
+  const fromTemplate = from === 'templates';
   // Per answer: what ARASAAC found for it, and which of them is shown.
   const [pictures, setPictures] = useState([]);
   const [change, setChange] = useState('');
@@ -120,6 +158,17 @@ export default function StoryScriptDialog({ onClose, onCreated }) {
     }
   };
 
+  const pick = async (chosen) => {
+    setBusy('ask');
+    const words = templateScript(chosen.id, language);
+    setPictures(await picturesFor(words.answers).catch(() => words.answers.map(() => ({ results: [], at: 0 }))));
+    // Its own character, and not the one on the editor's stage: the words are that person's.
+    setWho(urlOf(chosen.character));
+    setTemplate(chosen);
+    setScript(words);
+    setBusy('');
+  };
+
   const undo = () => {
     setScript(before.script);
     setPictures(before.pictures);
@@ -149,11 +198,12 @@ export default function StoryScriptDialog({ onClose, onCreated }) {
     setError('');
     try {
       const scenes = scenesOf(script);
+      const voice = voiceForCharacter(who, language);
       const [recordings, pictograms] = await Promise.all([
-        Promise.all(scenes.map((s) => record(s.text.trim(), language))),
+        Promise.all(scenes.map((s) => record(s.text.trim(), voice))),
         Promise.all(pictures.map(({ results, at }) => (results[at] ? importArasaacPictogram(results[at].ref).catch(() => null) : null))),
       ]);
-      const saved = await Promise.all(scenes.map((s, i) => saveScene(sceneToSave(s, { modelUrl: who, language, recording: recordings[i] || {} }))));
+      const saved = await Promise.all(scenes.map((s, i) => saveScene(sceneToSave(s, { modelUrl: who, language, voice, recording: recordings[i] || {} }))));
       const ids = saved.map((s) => s.sceneId);
       onCreated({
         entries: entriesOf(script, ids, { language, pictograms }),
@@ -168,8 +218,10 @@ export default function StoryScriptDialog({ onClose, onCreated }) {
 
   const mark = (key) => (marks.includes(key) ? t('scMark') : undefined);
   const ways = script?.answers.length;
+  // A template's own character first: far along the row, it looked as if nobody was chosen.
+  const people = template ? [...READY_CHARACTERS].sort((a, b) => (b.id === template.character) - (a.id === template.character)) : READY_CHARACTERS;
   const part = (key, name) => (
-    <Words label={name} mark={mark(key)} lang={language} value={script[key].text} onChange={(text) => setScript((s) => ({ ...s, [key]: { ...s[key], text } }))} />
+    <Words label={name} mark={mark(key)} rows={3} lang={language} value={script[key].text} onChange={(text) => setScript((s) => ({ ...s, [key]: { ...s[key], text } }))} />
   );
 
   return (
@@ -180,13 +232,14 @@ export default function StoryScriptDialog({ onClose, onCreated }) {
       className={`m-auto max-h-[calc(100dvh-1.5rem)] ${script ? 'w-[min(64rem,calc(100vw-1.5rem))]' : 'w-[min(44rem,calc(100vw-1.5rem))]'} flex-col overflow-hidden rounded-2xl border border-gray-700 bg-gray-900 p-0 text-gray-100 backdrop:bg-gray-950/80 open:flex`}
     >
       <div className="flex shrink-0 items-center gap-3 border-b border-gray-800 px-5 py-3">
-        <h2 id="script-title" className="flex-1 text-lg font-bold text-white">{t('scTitle')}</h2>
+        <h2 id="script-title" className="flex-1 text-lg font-bold text-white">{t(fromTemplate ? 'smTitle' : 'scTitle')}</h2>
         <button type="button" onClick={onClose} disabled={busy === 'create'} aria-label={t('close')} className="grid h-11 w-11 place-items-center rounded-md hover:bg-gray-800">
           <Icon name="close" className="h-5 w-5" />
         </button>
       </div>
 
-      {!script ? (
+      {!script && fromTemplate && <TemplateList language={language} busy={Boolean(busy)} onPick={pick} />}
+      {!script && !fromTemplate && (
         <form onSubmit={(e) => { e.preventDefault(); ask('ask'); }} className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 py-4">
           <p className="text-sm text-gray-300">{t('scIntro')}</p>
           <Words label={t('scSituation')} rows={3} max={600} value={situation} onChange={setSituation} placeholder={t('scSituationHint')} required minLength={10} />
@@ -195,10 +248,12 @@ export default function StoryScriptDialog({ onClose, onCreated }) {
           {error && <p role="alert" className="text-sm text-amber-200">{error}</p>}
           <button type="submit" className={PRIMARY} disabled={Boolean(busy) || situation.trim().length < 10}>{t(busy ? 'scAsking' : 'scAsk')}</button>
         </form>
-      ) : (
+      )}
+      {script && (
         <>
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
-            <p className="text-sm text-gray-300">{t('scReview')}</p>
+            <p className="text-sm text-gray-300">{t(fromTemplate ? 'smReview' : 'scReview')}</p>
+            {template && <p className="text-sm text-gray-300">{t('smComes', { place: t(placeOf(template).labelKey) })}</p>}
             {/* The story's own shape, and the only place its texts are edited: a drawing
                 beside a form would be two things to keep in step while reading. */}
             <fieldset disabled={Boolean(busy)} data-script-flow className="min-w-0">
@@ -247,18 +302,18 @@ export default function StoryScriptDialog({ onClose, onCreated }) {
               <Down className="ml-[0.4375rem] md:mx-auto" />
               <div className={`${BOX} mx-auto md:max-w-xl`}>{part('ending', t('scEnding'))}</div>
             </fieldset>
-            <form onSubmit={(e) => { e.preventDefault(); ask('change'); }} className="flex flex-col gap-2 rounded-lg bg-gray-800 p-3">
+            {!fromTemplate && <form onSubmit={(e) => { e.preventDefault(); ask('change'); }} className="flex flex-col gap-2 rounded-lg bg-gray-800 p-3">
               <Words label={t('scChange')} rows={2} max={300} value={change} onChange={setChange} placeholder={t('scChangeHint')} disabled={Boolean(busy)} />
               <p className="text-xs text-gray-300">{t('scChangePrivacy')}</p>
               <div className="flex flex-wrap items-center gap-2">
                 <button type="submit" className={SECONDARY} disabled={Boolean(busy) || change.trim().length < 3 || !isWhole(script)}>{t(busy === 'change' ? 'scChanging' : 'scChangeAsk')}</button>
                 {before && <button type="button" className={SECONDARY} disabled={Boolean(busy)} onClick={undo}>{t('scUndo')}</button>}
               </div>
-            </form>
+            </form>}
             <fieldset>
               <legend className={`${LABEL} mb-1`}>{t('scWho')}</legend>
               <div className="flex gap-2 overflow-x-auto pb-2">
-                {READY_CHARACTERS.map((c) => {
+                {people.map((c) => {
                   const url = readyModelUrl(c, window.location.origin);
                   return (
                     <button key={c.id} type="button" aria-pressed={who === url} aria-label={t(c.labelKey)} title={t(c.labelKey)} onClick={() => setWho(url)}
@@ -273,7 +328,7 @@ export default function StoryScriptDialog({ onClose, onCreated }) {
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-gray-800 px-5 py-3">
             <p role="status" className="w-full text-sm text-gray-200 empty:hidden">{notice}</p>
             {error && <p role="alert" className="w-full text-sm text-amber-200">{error}</p>}
-            <button type="button" className={SECONDARY} disabled={Boolean(busy)} onClick={again}>{t('scBack')}</button>
+            <button type="button" className={SECONDARY} disabled={Boolean(busy)} onClick={again}>{t(fromTemplate ? 'smBack' : 'scBack')}</button>
             <button type="button" className={PRIMARY} disabled={Boolean(busy) || !isWhole(script)} onClick={create}>
               {busy === 'create' ? t('scCreating') : t('scCreate', { count: script.answers.length + 2 })}
             </button>

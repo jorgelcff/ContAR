@@ -283,3 +283,65 @@ test.describe('A story begun from a template', () => {
     await expect(dialog.locator('[data-template]')).toHaveCount(6);
   });
 });
+
+test('one voice goes to a character in the whole story, and goes on after the service refuses', async ({ page, request }) => {
+  test.setTimeout(120_000);
+  const { story, scene: getScene } = await open(page, request, { on: false });
+  const spoken = [];
+  let recorded = 0;
+  let refuse = 0;
+  await page.route('**/api/tts/generate', (r) => {
+    spoken.push(r.request().postDataJSON());
+    if (refuse && spoken.length > refuse) return r.fulfill({ status: 429, json: {} });
+    return r.fulfill({ json: { audioBase64: 'AAAA', visemeTimeline: [{ start: 0, end: 0.2, value: 'A' }, { start: 0.2, end: 0.4, value: 'B' }], sentenceTimeline: [] } });
+  });
+  await page.route('**/api/media/audio**', (r) => { recorded += 1; return r.fulfill({ json: { url: `https://audio.e2e.test/${recorded}.mp3` } }); });
+  await page.route('https://audio.e2e.test/**', (r) => r.fulfill({ status: 404 }));
+  await templates(page).click();
+  const from = page.getByRole('dialog', { name: 'Começar com um modelo' });
+  await from.locator('[data-template="decline"]').click();
+  await from.getByRole('button', { name: 'Criar 5 cenas' }).click();
+  await expect(from).toBeHidden({ timeout: 20000 });
+  await expect.poll(async () => (await story()).scenes.length, { timeout: 15000 }).toBe(5);
+  const saved = (await story()).scenes;
+  const read = async () => Promise.all(saved.map(async (s) => (await getScene(s.sceneId)).content));
+  const before = await read();
+  await expect(page).toHaveURL(new RegExp(saved[0].sceneId));
+
+  await page.locator('[data-tour="tab-fala"]').click();
+  const first = page.getByTestId('character-1').filter({ visible: true });
+  await first.getByRole('combobox').selectOption('pt-BR-JulioNeural');
+  await first.getByRole('button', { name: 'Usar esta voz na história toda' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Uma voz para a história toda' });
+  // 2 + 2 + 2 + 2 of his lines, the ending, the question and its three cards.
+  await expect(dialog.getByText('13 textos serão gravados de novo.', { exact: false })).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/story-voice.png` });
+
+  // The service says no part way: what was done stays whole, and it goes on from there.
+  spoken.length = 0;
+  refuse = 4;
+  await dialog.getByRole('button', { name: 'Trocar a voz' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Espere 15 minutos');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/story-voice-limit.png` });
+  refuse = 0;
+  await dialog.getByRole('button', { name: 'Continuar' }).click();
+  await expect(dialog.getByText('Pronto. Todas as cenas estão com a voz nova.')).toBeVisible({ timeout: 15000 });
+  await dialog.getByRole('button', { name: 'Fechar' }).last().click();
+  expect(new Set(spoken.map((s) => s.voiceId))).toEqual(new Set(['pt-BR-JulioNeural']));
+
+  // The one on the bench goes by the autosave; the others went already.
+  await expect.poll(async () => (await read()).map((c) => c.avatar.voices.pt), { timeout: 20000 }).toEqual(Array(5).fill('pt-BR-JulioNeural'));
+  const after = await read();
+  after.slice(0, 4).forEach((c, i) => c.dialogue.forEach((l, k) => {
+    const old = before[i].dialogue[k];
+    expect(l.line.pt.text).toBe(old.line.pt.text);
+    if (l.speaker === 1) expect(l).toEqual(old);
+    else {
+      expect(l.line.pt.audioUrl).not.toBe(old.line.pt.audioUrl);
+      expect(l.line.pt).toMatchObject({ voice: 'pt-BR-JulioNeural', mouth: expect.stringMatching(/./) });
+    }
+  }));
+  expect(after[4].narrative.audioUrl).not.toBe(before[4].narrative.audioUrl);
+  expect(after.map((c) => [c.place, c.props, c.avatar.transform, c.avatar2])).toEqual(before.map((c) => [c.place, c.props, c.avatar.transform, c.avatar2]));
+  await expect.poll(async () => (await story()).scenes[0].interaction.prompt.pt.audioUrl, { timeout: 15000 }).not.toBe(saved[0].interaction.prompt.pt.audioUrl);
+});

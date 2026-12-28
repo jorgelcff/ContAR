@@ -185,6 +185,7 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   (AR Rápida, a opção para iPhone). A AR Rápida espera a primeira cena antes da
   câmera (`LoadNotice`, `utils/loadProgress.js`). AR de marcador desligado em `utils/features.js`.
 - **Vozes**: `utils/ttsVoices.js`, gerado do catálogo real da Azure (região eastus). As de menino (`…:boy`, uma por idioma) são as de menina mais graves, feitas em `PITCHED` no `ttsController.js`: mude os dois.
+  Uma voz na história toda: `utils/storyVoice.js` e `components/story/StoryVoiceDialog.jsx`. Gravação sem `mouth` é do autor e não se troca. A cena aberta muda pelo editor, as outras direto no servidor.
 - **Mediação** (papéis, grupos, convites): `docs/mediacao.md`. O acesso é decidido
   em `backend/middleware/groupAccess.js`; rota nova precisa de uma linha em
   `test/groupPermissions.test.js`, que falha sem ela.

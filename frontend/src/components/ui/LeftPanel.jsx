@@ -15,6 +15,7 @@ import StoryScriptButton from '../story/StoryScriptButton';
 import MobileStoryScenes from './MobileStoryScenes';
 import { TooltipIcon } from './Tooltip';
 import { useSceneStore } from '../../store/useSceneStore';
+import { withLineAudio } from '../../utils/dialogueDraft';
 import { useMadeCharacter } from '../../hooks/useMadeCharacter';
 import { keepCharacter, uploadModel } from '../../api/sceneApi';
 import { useToast } from '../../context/ToastContext';
@@ -447,6 +448,27 @@ export default function LeftPanel({
     commitSpeech();
     return speak(text, ...rest);
   };
+  // This scene's part of the whole story in one voice; the autosave sends it.
+  const takeStoryVoice = ({ place, voice, language, made }) => {
+    const store = useSceneStore.getState();
+    store.setVoice(place, language, voice);
+    const told = made.find((m) => m.at === 'narration');
+    if (told) {
+      store.setNarrativeAudioUrl(told.audioUrl, told.mouth);
+      store.setNarrativeSentenceTimeline(told.sentenceTimeline);
+      audio.reset();
+      audio.loadUrl(told.audioUrl);
+      audio.loadMouth(told);
+      audio.applySentenceTimeline(told.sentenceTimeline);
+    } else if (made.length) {
+      // By their words: a line still empty is in the editor and was not in what was read.
+      const recordingOf = (l) => l.speaker === place && made.find((m) => m.text === l.line?.[language]?.text?.trim());
+      store.setDialogueLines((now) => withLineAudio(now, now.flatMap((l) => {
+        const m = recordingOf(l);
+        return m ? [{ id: l.id, language, text: m.text, url: m.audioUrl, mouth: m.mouth }] : [];
+      })));
+    }
+  };
   const showReady = readyOpen ?? !avatarUrl;
   const secondView = secondSetup.scene === currentSceneId ? secondSetup.view : '';
   const openSecond = (view) => setSecondSetup({ scene: currentSceneId, view });
@@ -857,7 +879,7 @@ export default function LeftPanel({
               </>)}
             </div>
 
-            {falaMode === 'dialogue' && <DialoguePanel language={editingLanguage} uploading={secondUploading} onSetup={(view) => { openSecond(view); goToTab('avatar'); }} />}
+            {falaMode === 'dialogue' && <DialoguePanel language={editingLanguage} uploading={secondUploading} onSetup={(view) => { openSecond(view); goToTab('avatar'); }} onStoryVoice={takeStoryVoice} />}
 
             {falaMode === 'narration' && audio && (
               <AudioPanel
@@ -874,6 +896,8 @@ export default function LeftPanel({
                 lipSyncConfig={audio.lipSyncConfig}
                 visemeTimeline={audio.visemeTimeline}
                 isSpeaking={audio.isSpeaking}
+                onStoryVoiceOpen={commitSpeech}
+                onStoryVoice={takeStoryVoice}
                 onGenerateTTS={withSpeechSaved(audio.generateWithAzure)}
                 onSpeakWebSpeech={withSpeechSaved(audio.speakWithWebSpeech)}
                 onStopWebSpeech={audio.stopWebSpeech}

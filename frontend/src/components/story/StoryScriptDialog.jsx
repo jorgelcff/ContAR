@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Icon from '../ui/Icon';
 import {
-  generateTTS, getPictogramConfig, importArasaacPictogram, pictogramPreview, proposeScript, saveScene, searchPictograms, uploadAudio,
+  getPictogramConfig, importArasaacPictogram, pictogramPreview, proposeScript, saveScene, searchPictograms,
 } from '../../api/sceneApi';
+import { recordSpeech } from '../../api/recordSpeech';
 import { useDialogueEnabled } from '../../hooks/useAppConfig';
 import { useSceneStore } from '../../store/useSceneStore';
-import { packCues } from '../../utils/mouthCues';
 import { missingAudio, withAudio } from '../../utils/interactionDraft';
 import { baseLanguage } from '../../utils/narration';
 import { voiceForCharacter } from '../../utils/characterVoice';
@@ -93,18 +93,7 @@ function People({ legend, first, chosen, onChoose }) {
   );
 }
 
-/** `said`: what this story had synthesised already, for a sentence said in more than one scene. */
-async function record(text, voice, said = new Map()) {
-  try {
-    const key = `${voice} ${text}`;
-    if (!said.has(key)) said.set(key, generateTTS(text, voice));
-    const { audioBase64, visemeTimeline, sentenceTimeline } = await said.get(key);
-    const bytes = Uint8Array.from(atob(audioBase64), (c) => c.charCodeAt(0));
-    return { audioUrl: await uploadAudio(new Blob([bytes], { type: 'audio/mpeg' })), mouth: packCues(visemeTimeline), sentenceTimeline: sentenceTimeline || [] };
-  } catch {
-    return null;
-  }
-}
+const record = (text, voice, said) => recordSpeech(text, voice, said).catch(() => null);
 
 const urlOf = (id) => readyModelUrl(READY_CHARACTERS.find((c) => c.id === id), window.location.origin);
 const pictureOf = (id) => READY_CHARACTERS.find((c) => c.id === id)?.picture;

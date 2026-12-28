@@ -10,6 +10,7 @@ import { defaultVoiceFor, secondVoiceFor, voicesForLanguage } from '../../utils/
 import { modelSource } from '../../utils/modelSource';
 import { MAX_LINES, missingLineAudio, withLineAudio } from '../../utils/dialogueDraft';
 import { packCues } from '../../utils/mouthCues';
+import StoryVoiceButton from '../story/StoryVoiceButton';
 
 /**
  * The Fala tab in dialogue mode (docs/historias-interativas.md, section 5):
@@ -17,7 +18,7 @@ import { packCues } from '../../utils/mouthCues';
  * language the tab is pointed at, like the narration. The second character's
  * model, pose and place are chosen in the Characters tab (SecondCharacterPanel).
  */
-export default function DialoguePanel({ language, uploading, onSetup }) {
+export default function DialoguePanel({ language, uploading, onSetup, onStoryVoice }) {
   const { t } = useTranslation();
   const { addToast } = useToast();
   const enabled = useDialogueEnabled();
@@ -60,12 +61,15 @@ export default function DialoguePanel({ language, uploading, onSetup }) {
   const listen = (url) => { new Audio(url).play().catch(() => {}); };
 
   const voicePicker = (speaker) => (
+    <>
     <label className="flex items-center gap-2 text-xs text-gray-300">
       <span className="w-10 shrink-0">{t('dlgVoice')}</span>
       <select value={voiceOf[speaker]} onChange={(e) => setVoice(speaker, language, e.target.value)} className={`${FIELD} py-2`}>
         {voiceList.map((v) => <option key={v.id} value={v.id}>{v.name} ({v.locale})</option>)}
       </select>
     </label>
+    <StoryVoiceButton speaker={speaker} language={language} voice={voiceOf[speaker]} onBench={onStoryVoice} disabled={making} />
+    </>
   );
 
   return (

@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Icon from './Icon';
 import { TooltipIcon } from './Tooltip';
+import StoryVoiceButton from '../story/StoryVoiceButton';
 
 const SECONDARY = 'flex min-h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-gray-600 px-2 text-sm font-medium text-gray-200 transition-colors hover:bg-gray-700 disabled:opacity-50';
 const PRIMARY = 'flex w-full min-h-12 items-center justify-center gap-2 rounded-lg bg-cyan-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-cyan-600 disabled:cursor-not-allowed disabled:opacity-50';
@@ -49,6 +50,9 @@ export default function AudioPanel({
   onStartRec,
   onStopRec,
   onLipSyncConfigChange,
+  // The whole story in one voice (StoryVoiceDialog): before it opens, and what it made for this scene.
+  onStoryVoiceOpen,
+  onStoryVoice,
   // Extra tuning the caller wants under "more options".
   children,
 }) {
@@ -143,6 +147,10 @@ export default function AudioPanel({
               );
             })}
           </select>
+        )}
+
+        {provider === 'azure' && (
+          <StoryVoiceButton language={narrationLanguage} voice={selectedVoice} onOpen={onStoryVoiceOpen} onBench={onStoryVoice} disabled={isTTSLoading} />
         )}
 
         {/* Web Speech: language selector */}

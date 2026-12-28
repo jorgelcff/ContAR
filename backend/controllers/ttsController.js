@@ -67,13 +67,33 @@ function buildSentenceTimeline(rawSentences) {
     .filter((s) => s.end > s.start);
 }
 
+/**
+ * Voices that are one of Azure's with another pitch. Azure has no boy's voice in
+ * any language, only girls': this one is the Brazilian girl's, lowered as far as
+ * it still sounded natural by ear (docs/registro-de-pesquisa.md, 2026-12-28).
+ * The ids are also in frontend/src/utils/ttsVoices.js: change both.
+ */
+const PITCHED = { 'pt-BR-LeticiaNeural:boy': { voice: 'pt-BR-LeticiaNeural', pitch: '-15%' } };
+
+const escapeXml = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** The text as Azure takes it with a pitch, or null for a voice used as it is. */
+function ssmlFor(text, voiceId) {
+  if (!Object.hasOwn(PITCHED, String(voiceId))) return null;
+  const { voice, pitch } = PITCHED[voiceId];
+  return `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${voice.slice(0, 5)}">`
+    + `<voice name="${voice}"><prosody pitch="${pitch}">${escapeXml(text)}</prosody></voice></speak>`;
+}
+
 async function synthesizeWithAzure(text, voiceName) {
   const key    = process.env.AZURE_SPEECH_KEY;
   const region = process.env.AZURE_SPEECH_REGION;
   if (!key || !region) throw new Error('AZURE_SPEECH_KEY / AZURE_SPEECH_REGION not set');
 
   const speechConfig = sdk.SpeechConfig.fromSubscription(key, region);
-  speechConfig.speechSynthesisVoiceName    = voiceName || 'pt-BR-FranciscaNeural';
+  const ssml = ssmlFor(text, voiceName);
+  // With SSML the voice is named in it.
+  if (!ssml) speechConfig.speechSynthesisVoiceName = voiceName || 'pt-BR-FranciscaNeural';
   speechConfig.speechSynthesisOutputFormat = sdk.SpeechSynthesisOutputFormat.Audio16Khz32KBitRateMonoMp3;
   // Off by default — without this, wordBoundary never fires for sentences,
   // only individual words (which we have no use for here).
@@ -100,8 +120,8 @@ async function synthesizeWithAzure(text, voiceName) {
   };
 
   return new Promise((resolve, reject) => {
-    synthesizer.speakTextAsync(
-      text,
+    synthesizer[ssml ? 'speakSsmlAsync' : 'speakTextAsync'](
+      ssml || text,
       (result) => {
         synthesizer.close();
         if (result.reason !== sdk.ResultReason.SynthesizingAudioCompleted) {
@@ -130,7 +150,7 @@ const VOICE_ID_RE = /^[a-z]{2,3}(-[A-Za-z]{2,8})+-[A-Za-z0-9]+Neural$/;
 
 exports.generateTTS = async (req, res) => {
   const { text, voiceId } = req.body;
-  if (voiceId !== undefined && !VOICE_ID_RE.test(String(voiceId))) {
+  if (voiceId !== undefined && !VOICE_ID_RE.test(String(voiceId)) && !Object.hasOwn(PITCHED, String(voiceId))) {
     return res.status(400).json({ error: 'voiceId is not a valid Azure voice name' });
   }
   if (!text || !String(text).trim()) {
@@ -158,3 +178,4 @@ exports.generateTTS = async (req, res) => {
 // Exported for unit testing — pure functions, no Azure SDK/network involved.
 exports.buildVisemeTimeline = buildVisemeTimeline;
 exports.buildSentenceTimeline = buildSentenceTimeline;
+exports.ssmlFor = ssmlFor;

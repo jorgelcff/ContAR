@@ -63,6 +63,8 @@ describe('the voice a ready character starts with', () => {
       expect(new Set(voices).size).toBe(3);
       voices.forEach((v) => { expect(isKnownVoice(v)).toBe(true); expect(v.startsWith(language)).toBe(true); });
     }
+    expect(voiceForCharacter(url('child-orange-tshirt'), 'pt')).toBe('pt-BR-LeticiaNeural:boy');
+    expect(voiceForCharacter(url('child-pink-top'), 'pt')).toBe('pt-BR-LeticiaNeural');
     expect(CHARACTERS_WITH_LOW_VOICE).toEqual(['floral-shirt', 'gray-polo', 'white-coat-tie', 'firefighter-uniform', 'building-site-clothes']);
     expect(voiceForCharacter('https://x/mine.glb', 'pt')).toBe(voiceForCharacter(url('white-tshirt'), 'pt'));
   });

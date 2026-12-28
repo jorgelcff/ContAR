@@ -1,4 +1,4 @@
-const { buildVisemeTimeline, buildSentenceTimeline } = require('../controllers/ttsController');
+const { buildVisemeTimeline, buildSentenceTimeline, ssmlFor, generateTTS } = require('../controllers/ttsController');
 
 // These are pure event-array → timeline builders, deliberately extracted so
 // they can be tested without the Azure SDK or a network call — see
@@ -65,5 +65,20 @@ describe('buildSentenceTimeline', () => {
 
   it('returns nothing for no events (e.g. sentence boundaries not requested)', () => {
     expect(buildSentenceTimeline([])).toEqual([]);
+  });
+});
+
+describe('a voice with another pitch', () => {
+  it('is asked for in SSML, with the text escaped, and only for the ids we made', () => {
+    const ssml = ssmlFor('Eu & você <já>', 'pt-BR-LeticiaNeural:boy');
+    expect(ssml).toContain('<voice name="pt-BR-LeticiaNeural"><prosody pitch="-15%">Eu &#38; você &#60;já&#62;</prosody>');
+    expect(ssmlFor('oi', 'pt-BR-LeticiaNeural')).toBeNull();
+    expect(ssmlFor('oi', undefined)).toBeNull();
+    expect(ssmlFor('oi', 'constructor')).toBeNull();
+  });
+  it('refuses a suffix that is not one of them', async () => {
+    const res = { status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
+    await generateTTS({ body: { text: 'oi', voiceId: 'pt-BR-LeticiaNeural:outra' } }, res);
+    expect(res.code).toBe(400);
   });
 });

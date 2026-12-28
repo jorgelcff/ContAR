@@ -137,6 +137,7 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 28/12/2026 | A pergunta e os cartões de um modelo ou roteiro são gravados junto com as cenas, na mesma voz. Uma pergunta mudada depois é gravada ao salvar, com a voz da sua cena | Sem gravação, a voz do aparelho lia a pergunta: a voz mudava no meio da história, e era outra em cada aparelho. Fere a previsibilidade | Visto ao assistir a duas histórias na conta do autor, 28/12/2026 |
 | 28/12/2026 | A câmera não passa para baixo do chão nem se afasta sem limite, e o editor mostra "Voltar à vista inicial" quando a vista foi mexida | O autor do projeto se perdeu no zoom e viu algo esticado | Relato de uso, reproduzido com doze giros da roda e um arrasto |
 | 28/12/2026 | O ajuste de ossos sai do editor e fica só no modo de diagnóstico (`?dev`) | Cobria o palco, e o que se corrigia nele não era salvo na cena: quem assistia nunca via a correção | Leitura do código, 28/12/2026 |
+| 28/12/2026 | Em português, os personagens menino começam com a voz Leticia 15% mais grave. Nos outros idiomas continuam com a voz de menina | A Azure não tem voz de menino em nenhum idioma. O autor do projeto ouviu cinco amostras: a Leticia mais grave serviu, e vozes de homem mais agudas soaram robotizadas. Média medida na mesma frase: 257 Hz sem ajuste, 218 Hz com 15% | Julgamento de uma pessoa, de ouvido. Se soa como menino para quem assiste é **a validar** |
 
 ### O criador diante das 17 diretrizes de Zhang et al.
 
@@ -402,7 +403,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 27/12/2026 | Pose escolhida enquanto o personagem carrega, e sessão mediada encerrada enquanto se abre | `70a971a` |
 | 27/12/2026 | Seis histórias prontas para usar como modelo, e voz guardada na cena | `0f06d90` |
 | 28/12/2026 | Figuras das histórias prontas escolhidas uma a uma | `dee4b99` |
-| 28/12/2026 | Pergunta e cartões na voz do personagem; limites da câmera e volta à vista inicial; ajuste de ossos fora do editor | branch `fix/voz-da-pergunta` |
+| 28/12/2026 | Pergunta e cartões na voz do personagem; limites da câmera e volta à vista inicial; ajuste de ossos fora do editor | `17592ea` |
+| 28/12/2026 | Voz de menino em português | branch `feat/voz-de-menino` |
 
 ## Como manter
 

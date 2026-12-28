@@ -183,7 +183,7 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
 - **AR**: `pages/ARPage.jsx` (superfície/WebXR), `pages/ar/PseudoARScene.jsx`
   (AR Rápida, a opção para iPhone). A AR Rápida espera a primeira cena antes da
   câmera (`LoadNotice`, `utils/loadProgress.js`). AR de marcador desligado em `utils/features.js`.
-- **Vozes**: `utils/ttsVoices.js`, gerado do catálogo real da Azure (região eastus).
+- **Vozes**: `utils/ttsVoices.js`, gerado do catálogo real da Azure (região eastus). A de menino (`pt-BR-LeticiaNeural:boy`) é a Leticia mais grave, feita em `PITCHED` no `ttsController.js`: mude os dois.
 - **Mediação** (papéis, grupos, convites): `docs/mediacao.md`. O acesso é decidido
   em `backend/middleware/groupAccess.js`; rota nova precisa de uma linha em
   `test/groupPermissions.test.js`, que falha sem ela.

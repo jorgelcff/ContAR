@@ -7,13 +7,15 @@ import { defaultVoiceFor, voicesForLanguage } from './ttsVoices';
  * as a grown woman, the first voice of the list, and so did every man.
  * Only a start: the author hears it and picks another in the Fala tab.
  */
+const BOY = { pt: 'pt-BR-LeticiaNeural:boy' };
 const CHILD = { pt: 'pt-BR-LeticiaNeural', en: 'en-US-AnaNeural', es: 'es-MX-MarinaNeural', fr: 'fr-FR-EloiseNeural' };
 // The libraries' own file names say it; the names people read never do (readyCharacters.js).
-const low = (c) => /_M_|_Male_/.test(`${c.model} ${ROCKETBOX[c.id] || ''}`);
+const low = (c) => /_M_|_Male_|\bMale_/.test(`${c.model} ${ROCKETBOX[c.id] || ''}`);
 
 export function voiceForCharacter(url, language) {
   const character = readyCharacter(url);
-  if (character?.group === 'children' && CHILD[language]) return CHILD[language];
+  // Only in Portuguese so far: the others were not listened to, and keep the girl's.
+  if (character?.group === 'children') return (low(character) && BOY[language]) || CHILD[language] || defaultVoiceFor(language);
   if (character && low(character)) return voicesForLanguage(language).find((v) => v.gender === 'm')?.id || defaultVoiceFor(language);
   return defaultVoiceFor(language);
 }

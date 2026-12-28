@@ -377,6 +377,9 @@ export async function searchPictograms(q, lang) {
   return data.results || [];
 }
 
+/** The same address the server gives with a search (backend/utils/arasaac.js), for one known by its number. */
+export const pictogramPreview = (ref) => `https://static.arasaac.org/pictograms/${ref}/${ref}_300.png`;
+
 /** ContAR's own copy of an ARASAAC pictogram: { source, ref, url, license, credit }. */
 export async function importArasaacPictogram(ref) {
   const { data } = await api.post('/media/pictogram/arasaac', { ref });

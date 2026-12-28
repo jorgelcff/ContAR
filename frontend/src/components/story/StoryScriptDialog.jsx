@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Icon from '../ui/Icon';
 import {
-  generateTTS, getPictogramConfig, importArasaacPictogram, proposeScript, saveScene, searchPictograms, uploadAudio,
+  generateTTS, getPictogramConfig, importArasaacPictogram, pictogramPreview, proposeScript, saveScene, searchPictograms, uploadAudio,
 } from '../../api/sceneApi';
 import { useSceneStore } from '../../store/useSceneStore';
 import { packCues } from '../../utils/mouthCues';
@@ -130,7 +130,10 @@ export default function StoryScriptDialog({ from = 'ai', onClose, onCreated }) {
     return Promise.all(answers.map(async (a) => {
       const kept = script?.answers.findIndex((b) => b.picture === a.picture && (b.label === a.label || b.scene.text === a.scene.text)) ?? -1;
       if (kept >= 0) return pictures[kept];
-      return { results: offered ? await searchPictograms(a.picture || a.label, language).catch(() => []) : [], at: 0 };
+      if (!offered) return { results: [], at: 0 };
+      const found = await searchPictograms(a.picture || a.label, language).catch(() => []);
+      // A template's was chosen by looking at it; what the search finds are its alternatives.
+      return { results: a.ref ? [{ ref: a.ref, preview: pictogramPreview(a.ref) }, ...found.filter((p) => p.ref !== a.ref)] : found, at: 0 };
     }));
   };
 

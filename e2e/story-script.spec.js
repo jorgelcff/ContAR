@@ -23,6 +23,7 @@ async function open(page, request, { on = true, reply = () => SCRIPT } = {}) {
   await page.route('**/api/pictograms/search**', (r) => r.fulfill({ json: { results: ['1', '2'].map((ref) => ({ ref, keyword: 'x', preview: `https://pictos.e2e.test/${ref}.png` })) } }));
   await page.route('**/api/media/pictogram/arasaac', (r) => { const { ref } = r.request().postDataJSON(); return r.fulfill({ json: { source: 'arasaac', ref, url: `https://pictos.e2e.test/${ref}.png`, license: 'CC BY-NC-SA', credit: 'ARASAAC' } }); });
   await page.route('https://pictos.e2e.test/**', (r) => r.fulfill({ contentType: 'image/svg+xml', body: drawing(r.request().url()) }));
+  await page.route('https://static.arasaac.org/**', (r) => r.fulfill({ contentType: 'image/svg+xml', body: drawing(r.request().url()) }));
   const user = await registerUser(request);
   const headers = { Authorization: `Bearer ${user.token}` };
   const { storyId } = await (await request.post(`${API_BASE}/api/story`, { headers, data: { metadata: { title: 'Recreio' }, scenes: [] } })).json();
@@ -176,6 +177,8 @@ test.describe('A story begun from a template', () => {
     expect(saved[0].interaction.options.map((o) => o.label.pt.text)).toEqual(['Pedir para jogar', 'Olhar o jogo primeiro', 'Brincar de outra coisa']);
     const { content } = await getScene(saved[1].sceneId);
     expect(content).toMatchObject({ place: 'playground', shot: 'waist', avatar: { face: 'neutral' } });
+    // Each answer's own pictogram, and not the first the search found.
+    expect(saved[0].interaction.options.map((o) => o.pictogram.ref)).toEqual(['9840', '6564', '23392']);
     expect(content.avatar.modelUrl).toMatch(/child-pink-top\.glb$/);
     expect(new Set(spoken.map((s) => s.voiceId))).toEqual(new Set(['pt-BR-LeticiaNeural']));
     expect(asked).toEqual([]);

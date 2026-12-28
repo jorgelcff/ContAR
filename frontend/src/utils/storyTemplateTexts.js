@@ -7,7 +7,7 @@
 // any answer. And nothing says whether who speaks is a boy or a girl, so another
 // character can tell the same story.
 //
-//   opening, ending: [title, text]   answers: [label, words to find its picture, title, text]
+//   opening, ending: [title, text]   answers: [label, words to find other pictures, title, text]
 const pt = {
   join: {
     name: 'Entrar numa brincadeira', practises: 'Pedir para brincar junto, ou olhar antes.',
@@ -26,7 +26,7 @@ const pt = {
     question: 'O que eu posso fazer?',
     answers: [
       ['Falar com a professora', 'falar', 'Eu falo', 'Eu digo para a professora: “O barulho está me incomodando.” Agora ela sabe o que eu estou sentindo.'],
-      ['Usar o abafador de ouvido', 'fones de ouvido', 'O abafador', 'Eu pego o abafador na mochila e coloco nos ouvidos. O som fica mais baixo.'],
+      ['Usar o abafador de ouvido', 'auscultadores', 'O abafador', 'Eu pego o abafador na mochila e coloco nos ouvidos. O som fica mais baixo.'],
       ['Pedir uma pausa', 'descansar', 'A pausa', 'Eu digo: “Eu preciso de uma pausa.” A professora me mostra onde eu posso ficar.'],
     ],
     ending: ['Fim da aula', 'A aula termina. Eu guardo o meu caderno na mochila.'],
@@ -36,7 +36,7 @@ const pt = {
     opening: ['O lápis azul', 'Oi! Meu nome é Nina. É hora de desenhar. Um colega está usando o meu lápis azul, e eu preciso dele.'],
     question: 'O que eu posso fazer?',
     answers: [
-      ['Pedir o lápis', 'pedir', 'Eu peço', 'Eu digo: “Esse lápis é meu. Você pode me devolver?” O colega pode devolver agora. Também pode dizer: “Já estou terminando.”'],
+      ['Pedir o lápis', 'devolver', 'Eu peço', 'Eu digo: “Esse lápis é meu. Você pode me devolver?” O colega pode devolver agora. Também pode dizer: “Já estou terminando.”'],
       ['Combinar a vez', 'esperar', 'Cada um na sua vez', 'Eu digo: “Você termina esse desenho e depois me devolve?” Enquanto isso, eu pinto com o lápis verde.'],
       ['Chamar a professora', 'professora', 'Eu chamo', 'Eu digo para a professora: “O meu lápis está com ele, e eu preciso usar.” Nós três conversamos.'],
     ],
@@ -48,7 +48,7 @@ const pt = {
     question: 'O que eu posso dizer?',
     answers: [
       ['Dizer que não quero', 'não', 'Eu digo não', 'Eu digo: “Eu não quero brincar de pega-pega.” Minha prima ouve. Ela vai brincar no quintal.'],
-      ['Propor outra brincadeira', 'blocos de montar', 'Outra ideia', 'Eu digo: “Pega-pega não. Quer montar blocos?” Ela pode dizer sim. Ela também pode dizer não.'],
+      ['Propor outra brincadeira', 'blocos', 'Outra ideia', 'Eu digo: “Pega-pega não. Quer montar blocos?” Ela pode dizer sim. Ela também pode dizer não.'],
       ['Deixar para outro dia', 'calendário', 'Outro dia', 'Eu digo: “Hoje não. Pode ser amanhã?” Minha prima olha o calendário comigo.'],
     ],
     ending: ['Hora do lanche', 'É hora do lanche. Eu lavo as mãos e vou para a mesa.'],
@@ -70,7 +70,7 @@ const pt = {
     question: 'Como eu posso responder?',
     answers: [
       ['Dizer “bom dia”', 'bom dia', 'Eu respondo', 'Eu digo: “Bom dia!” A pessoa pode perguntar o meu nome.'],
-      ['Acenar com a mão', 'acenar', 'Eu aceno', 'Eu levanto a mão e aceno. Acenar também é um jeito de responder.'],
+      ['Acenar com a mão', 'olá', 'Eu aceno', 'Eu levanto a mão e aceno. Acenar também é um jeito de responder.'],
       ['Dizer que quero silêncio', 'silêncio', 'O silêncio', 'Eu digo: “Bom dia. Agora eu prefiro ficar em silêncio.” Eu espero sem conversar.'],
     ],
     ending: ['A minha vez', 'Chamam o meu nome. Eu entro na sala para a minha consulta.'],
@@ -105,7 +105,7 @@ const en = {
     opening: ['The blue pencil', 'Hi! My name is Nora. It is drawing time. A classmate is using my blue pencil, and I need it.'],
     question: 'What can I do?',
     answers: [
-      ['Ask for the pencil', 'ask for', 'I ask', 'I say: “That pencil is mine. Can you give it back?” My classmate may give it back now. He may also say: “I am almost done.”'],
+      ['Ask for the pencil', 'give back', 'I ask', 'I say: “That pencil is mine. Can you give it back?” My classmate may give it back now. He may also say: “I am almost done.”'],
       ['Agree on turns', 'wait', 'Taking turns', 'I say: “Can you finish that drawing and then give it back?” Meanwhile, I colour with the green pencil.'],
       ['Call the teacher', 'teacher', 'I call her', 'I say to the teacher: “He has my pencil, and I need to use it.” The three of us talk.'],
     ],
@@ -117,7 +117,7 @@ const en = {
     question: 'What can I say?',
     answers: [
       ['Say I do not want to', 'no', 'I say no', 'I say: “I do not want to play tag.” My cousin hears me. She goes to play in the yard.'],
-      ['Suggest another game', 'building blocks', 'Another idea', 'I say: “Not tag. Do you want to build with blocks?” She may say yes. She may also say no.'],
+      ['Suggest another game', 'blocks', 'Another idea', 'I say: “Not tag. Do you want to build with blocks?” She may say yes. She may also say no.'],
       ['Leave it for another day', 'calendar', 'Another day', 'I say: “Not today. Can it be tomorrow?” My cousin looks at the calendar with me.'],
     ],
     ending: ['Snack time', 'It is snack time. I wash my hands and go to the table.'],
@@ -139,7 +139,7 @@ const en = {
     question: 'How can I answer?',
     answers: [
       ['Say “good morning”', 'good morning', 'I answer', 'I say: “Good morning!” The person may ask my name.'],
-      ['Wave my hand', 'wave', 'I wave', 'I raise my hand and wave. Waving is also a way to answer.'],
+      ['Wave my hand', 'hello', 'I wave', 'I raise my hand and wave. Waving is also a way to answer.'],
       ['Say I want quiet', 'silence', 'Quiet', 'I say: “Good morning. I would rather be quiet now.” I wait without talking.'],
     ],
     ending: ['My turn', 'Someone calls my name. I go into the room for my appointment.'],
@@ -174,7 +174,7 @@ const es = {
     opening: ['El lápiz azul', '¡Hola! Me llamo Inés. Es la hora de dibujar. Un compañero está usando mi lápiz azul, y yo lo necesito.'],
     question: '¿Qué puedo hacer?',
     answers: [
-      ['Pedir el lápiz', 'pedir', 'Lo pido', 'Digo: “Ese lápiz es mío. ¿Me lo puedes devolver?” Mi compañero puede devolverlo ahora. También puede decir: “Ya casi termino.”'],
+      ['Pedir el lápiz', 'devolver', 'Lo pido', 'Digo: “Ese lápiz es mío. ¿Me lo puedes devolver?” Mi compañero puede devolverlo ahora. También puede decir: “Ya casi termino.”'],
       ['Acordar turnos', 'esperar', 'Por turnos', 'Digo: “¿Terminas ese dibujo y después me lo devuelves?” Mientras tanto, pinto con el lápiz verde.'],
       ['Llamar a la maestra', 'maestra', 'La llamo', 'Le digo a la maestra: “Él tiene mi lápiz, y yo necesito usarlo.” Hablamos los tres.'],
     ],
@@ -208,7 +208,7 @@ const es = {
     question: '¿Cómo puedo responder?',
     answers: [
       ['Decir “buenos días”', 'buenos días', 'Respondo', 'Digo: “¡Buenos días!” La persona puede preguntar mi nombre.'],
-      ['Saludar con la mano', 'saludar', 'Con la mano', 'Levanto la mano y saludo. Saludar con la mano también es una forma de responder.'],
+      ['Saludar con la mano', 'hola', 'Con la mano', 'Levanto la mano y saludo. Saludar con la mano también es una forma de responder.'],
       ['Decir que quiero silencio', 'silencio', 'El silencio', 'Digo: “Buenos días. Ahora prefiero estar en silencio.” Espero sin conversar.'],
     ],
     ending: ['Mi turno', 'Alguien dice mi nombre. Entro en la sala para mi consulta.'],
@@ -233,7 +233,7 @@ const fr = {
     question: 'Qu’est-ce que je peux faire ?',
     answers: [
       ['Parler à la maîtresse', 'parler', 'Je parle', 'Je dis à la maîtresse : « Le bruit me gêne. » Maintenant, elle sait ce que je ressens.'],
-      ['Mettre mon casque antibruit', 'casque', 'Le casque', 'Je prends le casque dans mon sac et je le mets. Le son devient plus faible.'],
+      ['Mettre mon casque antibruit', 'écouteurs', 'Le casque', 'Je prends le casque dans mon sac et je le mets. Le son devient plus faible.'],
       ['Demander une pause', 'se reposer', 'La pause', 'Je dis : « J’ai besoin d’une pause. » La maîtresse me montre où je peux aller.'],
     ],
     ending: ['Fin de la classe', 'La classe est finie. Je range mon cahier dans mon sac.'],
@@ -243,7 +243,7 @@ const fr = {
     opening: ['Le crayon bleu', 'Bonjour ! Je m’appelle Nora. C’est l’heure du dessin. Un camarade utilise mon crayon bleu, et j’en ai besoin.'],
     question: 'Qu’est-ce que je peux faire ?',
     answers: [
-      ['Demander le crayon', 'demander', 'Je demande', 'Je dis : « Ce crayon est à moi. Tu peux me le rendre ? » Mon camarade peut le rendre maintenant. Il peut aussi dire : « J’ai presque fini. »'],
+      ['Demander le crayon', 'rendre', 'Je demande', 'Je dis : « Ce crayon est à moi. Tu peux me le rendre ? » Mon camarade peut le rendre maintenant. Il peut aussi dire : « J’ai presque fini. »'],
       ['Se mettre d’accord', 'attendre', 'Chacun son tour', 'Je dis : « Tu finis ce dessin, et après tu me le rends ? » Pendant ce temps, je colorie avec le crayon vert.'],
       ['Appeler la maîtresse', 'maîtresse', 'J’appelle', 'Je dis à la maîtresse : « Il a mon crayon, et j’en ai besoin. » Nous parlons tous les trois.'],
     ],
@@ -277,7 +277,7 @@ const fr = {
     question: 'Comment est-ce que je peux répondre ?',
     answers: [
       ['Dire « bonjour »', 'bonjour', 'Je réponds', 'Je dis : « Bonjour ! » La personne peut me demander mon nom.'],
-      ['Faire un signe de la main', 'saluer', 'Je fais un signe', 'Je lève la main et je fais un signe. Faire un signe est aussi une façon de répondre.'],
+      ['Faire un signe de la main', 'salut', 'Je fais un signe', 'Je lève la main et je fais un signe. Faire un signe est aussi une façon de répondre.'],
       ['Dire que je veux du calme', 'silence', 'Le calme', 'Je dis : « Bonjour. Je préfère ne pas parler maintenant. » J’attends sans parler.'],
     ],
     ending: ['Mon tour', 'Quelqu’un dit mon nom. J’entre dans la salle pour mon rendez-vous.'],

@@ -18,15 +18,21 @@ const STAGE = {
 };
 const at = (id, x, z) => ({ id, x, z });
 
+/**
+ * `pictures`: the ARASAAC pictogram of each answer, by number, each one looked at
+ * (2026-12-28). The first a search finds was often wrong, and another in each
+ * language: a sea wave for "wave", riding for "blocos de montar".
+ */
 export const TEMPLATES = [
-  { id: 'join', character: 'child-pink-top', place: 'playground', face: 'warmth', props: [at('ball', -0.75, 0.15)] },
-  { id: 'noise', character: 'child-blue-sweater', place: 'classroom', face: 'worry', props: [at('backpack', 0.75, 0.15)] },
-  { id: 'return', character: 'child-green-dress', place: 'classroom', face: 'neutral', props: [at('table', 0.75, 0.15), at('books', 0.75, 0.15)] },
-  { id: 'decline', character: 'child-orange-tshirt', place: 'home', face: 'neutral', props: [at('blocks', -0.75, 0.15)] },
+  { id: 'join', character: 'child-pink-top', place: 'playground', face: 'warmth', props: [at('ball', -0.75, 0.15)], pictures: [9840, 6564, 23392] },
+  { id: 'noise', character: 'child-blue-sweater', place: 'classroom', face: 'worry', props: [at('backpack', 0.75, 0.15)], pictures: [6517, 37857, 16643] },
+  { id: 'return', character: 'child-green-dress', place: 'classroom', face: 'neutral', props: [at('table', 0.75, 0.15), at('books', 0.75, 0.15)], pictures: [40022, 36914, 6555] },
+  // For "no" there is a red cross or a sad face: either would call this answer the wrong one.
+  { id: 'decline', character: 'child-orange-tshirt', place: 'home', face: 'neutral', props: [at('blocks', -0.75, 0.15)], pictures: [6517, 4935, 32488] },
   // Two adults: autism does not end with childhood, and neither do these moments.
-  { id: 'help', character: 'gray-polo', place: 'cafeteria', face: 'neutral', props: [at('table', 0.75, 0.15), at('lunch', 0.75, 0.15)] },
+  { id: 'help', character: 'gray-polo', place: 'cafeteria', face: 'neutral', props: [at('table', 0.75, 0.15), at('lunch', 0.75, 0.15)], pictures: [32648, 7020, 4610] },
   // The one answer that is a gesture shows it; every other scene stands and talks.
-  { id: 'greet', character: 'gray-tshirt', place: 'clinic', face: 'neutral', props: [], poses: { 1: 'wave' } },
+  { id: 'greet', character: 'gray-tshirt', place: 'clinic', face: 'neutral', props: [], pictures: [38568, 6522, 6071], poses: { 1: 'wave' } },
 ];
 
 /** What the list shows of a template. */
@@ -37,14 +43,14 @@ export const about = (id, language) => {
 
 /** A template as the script the review edits, each scene with how it looks (utils/storyScript.js). */
 export function templateScript(id, language) {
-  const { character: _who, place, props, face, poses = {} } = TEMPLATES.find((m) => m.id === id);
+  const { place, props, face, pictures, poses = {} } = TEMPLATES.find((m) => m.id === id);
   const words = (TEXTS[language] || TEXTS.pt)[id];
   const scene = ([title, text], look) => ({ title, text, stage: { place, props, posePreset: 'idle', ...look } });
   return {
     opening: scene(words.opening, { ...STAGE.opening, face }),
     question: words.question,
     answers: words.answers.map(([label, picture, title, text], k) => ({
-      label, picture, scene: scene([title, text], { ...STAGE.answer, ...(poses[k] ? { posePreset: poses[k] } : {}) }),
+      label, picture, ref: String(pictures[k]), scene: scene([title, text], { ...STAGE.answer, ...(poses[k] ? { posePreset: poses[k] } : {}) }),
     })),
     ending: scene(words.ending, STAGE.ending),
   };

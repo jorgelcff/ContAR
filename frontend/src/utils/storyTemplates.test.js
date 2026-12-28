@@ -21,7 +21,7 @@ describe.each(every)('the template %s in %s', (id, language) => {
   it('is a whole story, within what the server takes', () => {
     expect(isWhole(script)).toBe(true);
     expect(script.answers).toHaveLength(RULES.maxOptions);
-    script.answers.forEach((a) => { expect(a.label.length).toBeLessThanOrEqual(RULES.maxLabel); expect(a.picture).toBeTruthy(); });
+    script.answers.forEach((a) => { expect(a.label.length).toBeLessThanOrEqual(RULES.maxLabel); expect(a.picture).toBeTruthy(); expect(a.ref).toMatch(/^\d+$/); });
     scenesOf(script).forEach((s) => { expect(s.text.length).toBeLessThanOrEqual(400); expect(s.title).toBeTruthy(); });
     expect(about(id, language).practises).toBeTruthy();
     expect(words).toBe(words.normalize('NFC'));

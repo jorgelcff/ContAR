@@ -70,3 +70,19 @@ test('a scene of the same character does not keep the last one\'s feeling, and a
   await expect(stage).toHaveAttribute('data-face', 'joy,sadness', { timeout: 60_000 });
   await shot(page, 'face-two');
 });
+
+test('a pose chosen while the character is still coming down is the one it takes', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.addInitScript(() => localStorage.setItem('contar:tour-done', '1'));
+  let arrive;
+  const held = new Promise((resolve) => { arrive = resolve; });
+  await page.route('**/default_avatar.glb', async (route) => { await held; await route.continue(); });
+  const asked = page.waitForRequest('**/default_avatar.glb');
+  await page.goto('/experimentar');
+  await asked;
+  const poses = page.locator('select[aria-labelledby="pose-selector-label"]').filter({ visible: true }).first();
+  if (!await poses.count()) await page.getByRole('button', { name: 'Personagens' }).filter({ visible: true }).first().click();
+  await poses.selectOption('sad');
+  arrive();
+  await expect(page.locator('[data-face]')).toHaveAttribute('data-face', 'sadness,', { timeout: 30_000 });
+});

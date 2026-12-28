@@ -118,8 +118,12 @@ test.describe('Mediated session', () => {
     await expect(again.getByRole('heading', { name: 'Este código não vale mais' })).toBeVisible();
     expect(again.url()).not.toContain(code);
 
+    // The panel says it is going on since the code was read, before anything was
+    // recorded: ended that early, there is rightly no session to look at.
+    const written = theirs.waitForResponse((r) => r.url().endsWith('/play/events') && r.ok());
     await begin(theirs);
     await expect(theirs.getByText('Sessão mediada · registrando')).toBeVisible();
+    await written;
     await expect(panel(page).getByText('Em andamento: A praia')).toBeVisible({ timeout: 15_000 });
     await panel(page).getByRole('button', { name: 'Encerrar sessão' }).click();
     await expect(panel(page).getByText('A última sessão foi encerrada aqui.')).toBeVisible();

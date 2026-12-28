@@ -103,15 +103,20 @@ async function getPass(req, res) {
 
 /** The last word in a session the device can no longer send: stopped, or left. */
 async function stopSession(sessionId, type = 'recording_stopped') {
-  const session = await Session.findById(sessionId).lean();
-  if (!session || isFinal(session.events[session.events.length - 1])) return;
-  const last = session.events[session.events.length - 1];
-  const t = Math.max(last?.t || 0, Math.round((Date.now() - session.startedAt.getTime()) / 1000));
-  const event = { type, scene: last?.scene || 0, t: Math.min(t, 12 * 60 * 60) };
-  await Session.updateOne(
-    { _id: sessionId, events: { $size: session.events.length } },
-    { $push: { events: event }, $max: { endedAt: new Date(session.startedAt.getTime() + event.t * 1000) } },
-  );
+  // Again if the device's last events went in meanwhile: after the access ended
+  // nothing new comes, so there is little to try for.
+  for (let tries = 0; tries < 5; tries += 1) {
+    const session = await Session.findById(sessionId).lean();
+    if (!session || isFinal(session.events[session.events.length - 1])) return;
+    const last = session.events[session.events.length - 1];
+    const t = Math.max(last?.t || 0, Math.round((Date.now() - session.startedAt.getTime()) / 1000));
+    const event = { type, scene: last?.scene || 0, t: Math.min(t, 12 * 60 * 60) };
+    const { modifiedCount } = await Session.updateOne(
+      { _id: sessionId, events: { $size: session.events.length } },
+      { $push: { events: event }, $max: { endedAt: new Date(session.startedAt.getTime() + event.t * 1000) } },
+    );
+    if (modifiedCount) return;
+  }
 }
 
 // POST …/passes/:passId/end
@@ -119,8 +124,10 @@ async function endByMediator(req, res) {
   const pass = await passOf(req);
   if (!pass) return res.status(404).json({ error: 'Not found' });
   await endPass(pass._id, 'mediator');
-  if (pass.sessionId) await stopSession(pass.sessionId);
-  return res.json(passStatus(await PlayPass.findById(pass._id).lean()));
+  // Read after ending it: the device may have opened its session in between.
+  const ended = await PlayPass.findById(pass._id).lean();
+  if (ended.sessionId) await stopSession(ended.sessionId);
+  return res.json(passStatus(ended));
 }
 
 // ── For the device, under /api/play, with no account ───────────────────────
@@ -199,7 +206,10 @@ async function openSession(req, res) {
     mode: pass.mode,
     belongsTo: { groupId: pass.groupId, participantId: pass.participantId },
     activeConsent: () => activeConsentOf(pass.participantId),
-    onStarted: (session) => PlayPass.updateOne({ _id: pass._id, sessionId: null }, { $set: { sessionId: session._id } }),
+    // Only while the access is open: it may have ended since this request came in.
+    onStarted: async (session) => (await PlayPass.updateOne(
+      { _id: pass._id, sessionId: null, endedAt: null }, { $set: { sessionId: session._id } },
+    )).modifiedCount === 1,
   });
 }
 
@@ -225,7 +235,8 @@ async function addEvents(req, res) {
 async function leave(req, res) {
   await endPass(req.pass._id, 'left');
   // The device's own last event may be on its way, or lost with the page.
-  if (req.pass.sessionId) await stopSession(req.pass.sessionId, 'abandoned');
+  const { sessionId } = await PlayPass.findById(req.pass._id).lean();
+  if (sessionId) await stopSession(sessionId, 'abandoned');
   return res.json({ ended: true });
 }
 

@@ -269,6 +269,36 @@ describe('the device', () => {
     expect((await Session.findById(sessionId).lean()).events).toHaveLength(2);
   });
 
+  // The mediator pressing "end" while the device opens its session: each looked
+  // for the other's write before it was there, and an empty session stayed open.
+  it('leaves no session behind when it ends while one is being opened', async () => {
+    const { play, passId } = await open();
+    const create = Session.create.bind(Session);
+    const during = vi.spyOn(Session, 'create').mockImplementationOnce(async (doc) => {
+      await as(colleague, 'post', of(child, `/passes/${passId}/end`)).expect(200);
+      return create(doc);
+    });
+    await play.post('/session').expect(410);
+    during.mockRestore();
+    expect(await Session.countDocuments({ participantId: child.participantId })).toBe(0);
+  });
+
+  it('says it was stopped even when the device\'s last events go in at the same time', async () => {
+    const { play, passId } = await open();
+    const { sessionId } = (await play.post('/session').expect(201)).body;
+    const findById = Session.findById.bind(Session);
+    const during = vi.spyOn(Session, 'findById').mockImplementationOnce((id) => ({
+      lean: async () => {
+        const seen = await findById(id).lean();
+        await Session.updateOne({ _id: id }, { $push: { events: event('scene_started', 5) } });
+        return seen;
+      },
+    }));
+    await as(colleague, 'post', of(child, `/passes/${passId}/end`)).expect(200);
+    during.mockRestore();
+    expect((await Session.findById(sessionId).lean()).events.map((e) => e.type)).toEqual(['scene_started', 'recording_stopped']);
+  });
+
   it('stops being written when the permission is withdrawn', async () => {
     const { play } = await open();
     await play.post('/session').expect(201);

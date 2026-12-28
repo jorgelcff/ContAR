@@ -40,8 +40,13 @@ async function startSession(req, res, {
     await Session.deleteOne({ _id: session._id });
     return res.status(403).json(NO_CONSENT);
   }
+  // Ended while this was being written: whoever ended it found no session to
+  // close, and an empty one would stay open for good.
+  if (onStarted && !await onStarted(session)) {
+    await Session.deleteOne({ _id: session._id });
+    return res.status(410).json({ error: 'This access has ended' });
+  }
   await Consent.updateOne({ consentId: consent.consentId }, { $set: { lastSessionAt: startedAt } });
-  if (onStarted) await onStarted(session);
   // The player sends no choice at all to a session that may not keep them.
   return res.status(201).json({ sessionId: session._id, recordsChoices });
 }

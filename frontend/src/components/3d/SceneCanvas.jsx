@@ -277,6 +277,8 @@ export default function SceneCanvas({
   const posePresetRef = useRef(posePreset);
   const faceRef = useRef(face);
   const transformRef = useRef(transform);
+  // What is being said, for a character that finishes loading later.
+  const saidRef = useRef({ speechText, sentenceTimeline });
   const loaderRef = useRef(null);
   const vrmaLoaderRef = useRef(null);
   const vrmRef = useRef(null);
@@ -1375,7 +1377,9 @@ export default function SceneCanvas({
         });
 
         // Apply current transform
-        applyTransform(model, transform, !!gltf.userData.vrm);
+        // Everything here is read as it is now, not as it was when the download
+        // began: a pose chosen meanwhile was lost, and the menu still showed it.
+        applyTransform(model, transformRef.current, !!gltf.userData.vrm);
 
         sceneRef.current.add(model);
         avatarRef.current = model;
@@ -1486,10 +1490,10 @@ export default function SceneCanvas({
         vrmRef.current = actor.vrm;
 
         actor.feel(faceRef.current);
-        actor.apply(posePreset);
+        actor.apply(posePresetRef.current);
         onFacesRef.current?.(0, actor.mood.moods);
-        animController.setNarrationText(speechText);
-        animController.setNarrationTimeline(sentenceTimeline);
+        animController.setNarrationText(saidRef.current.speechText);
+        animController.setNarrationTimeline(saidRef.current.sentenceTimeline);
 
         // Apply any .vrma animation that was set before this avatar finished loading
         if (vrmRef.current && vrmaUrlRef.current && vrmaLoaderRef.current) {
@@ -1664,12 +1668,14 @@ export default function SceneCanvas({
   // ── Narration text (drives the speaker gesture layer's sentence-by-sentence
   // accents — see AnimationController.setNarrationText) ───────────────────
   useEffect(() => {
+    saidRef.current.speechText = speechText;
     animControllerRef.current?.setNarrationText(speechText);
   }, [speechText]);
 
   // ── Real narration timing, when a scene has it — takes priority over the
   // word-count estimate above (see AnimationController.setNarrationTimeline).
   useEffect(() => {
+    saidRef.current.sentenceTimeline = sentenceTimeline;
     animControllerRef.current?.setNarrationTimeline(sentenceTimeline);
   }, [sentenceTimeline]);
 

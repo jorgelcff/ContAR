@@ -65,6 +65,12 @@ export class StageView {
     return reference;
   }
 
+  /** Held still, and back where it began: a view locked off the character would stay lost. */
+  lock(locked) {
+    this.controls.enabled = !locked;
+    if (locked) this.home();
+  }
+
   home() {
     const { controls, camera } = this;
     // Whatever turn is still easing out would go on after this.

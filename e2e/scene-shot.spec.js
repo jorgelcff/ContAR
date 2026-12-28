@@ -99,3 +99,49 @@ test('a view turned, zoomed and dragged in the editor comes back with one tap', 
   await expect(back).toHaveCount(0);
   await expect(stage).toHaveAttribute('data-shot', 'waist');
 });
+
+test('who watches may turn the picture and come back, or keep it still', async ({ page, request }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const scene = { avatar: { modelUrl: MODEL }, narrative: said('bubble'), place: 'home' };
+  const { storyId } = await setUp(page, request, [scene, scene]);
+  await page.goto(`/story/${storyId}`);
+  await page.getByRole('button', { name: /Começar|Ouvir/ }).first().click();
+  const stage = page.locator('[data-face]');
+  await expect(stage).toHaveAttribute('data-face', /,/, { timeout: 60_000 });
+  const back = page.getByRole('button', { name: 'Voltar à vista inicial' });
+  const drag = async () => {
+    const { x, y, width, height } = await stage.boundingBox();
+    await page.mouse.move(x + width / 2, y + height * 0.6);
+    await page.mouse.down();
+    await page.mouse.move(x + width / 2 + 90, y + height * 0.6, { steps: 5 });
+    await page.mouse.up();
+  };
+  await drag();
+  await expect(back).toBeVisible();
+  // Letting go of the mouse was a click, and a click is "next scene".
+  await expect(page.getByText('Cena 1 de 2')).toBeVisible();
+  await shot(page, 'moved');
+  await back.click();
+  await expect(back).toHaveCount(0);
+  await expect(page.getByText('Cena 1 de 2')).toBeVisible();
+
+  await drag();
+  await expect(back).toBeVisible();
+  await page.getByRole('button', { name: 'Ajustes para assistir' }).click();
+  await page.getByRole('switch', { name: 'Travar a vista' }).check();
+  await expect(back).toHaveCount(0);
+  await shot(page, 'locked');
+  await page.keyboard.press('Escape');
+  await drag();
+  await page.waitForTimeout(500);
+  await expect(back).toHaveCount(0);
+
+  // Kept on the device, and so from the first moment of the next visit.
+  await page.goto(`/story/${storyId}`);
+  await page.getByRole('button', { name: /Começar|Ouvir/ }).first().click();
+  await expect(stage).toHaveAttribute('data-face', /,/, { timeout: 60_000 });
+  await drag();
+  await page.waitForTimeout(500);
+  await expect(back).toHaveCount(0);
+});

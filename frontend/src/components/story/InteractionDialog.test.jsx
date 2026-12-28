@@ -38,41 +38,25 @@ beforeEach(() => {
 });
 
 describe('the question dialog', () => {
-  it('gives yes and no ARASAAC’s tick and cross, so only the destinations are left', async () => {
-    open();
+  it('gives yes and no their pictures, so only the destinations are left', async () => {
+    // Drawn for ContAR: they need no copy, and are there with ARASAAC off too.
+    api.getPictogramConfig.mockResolvedValue({ arasaac: null });
+    const { container } = open();
     fireEvent.click(screen.getByRole('radio', { name: 'qKindYesNo' }));
     await flush();
-    expect(api.importArasaacPictogram.mock.calls.map(([ref]) => ref)).toEqual(['5584', '5526']);
-    expect(screen.getAllByRole('button', { name: 'qPictureChange' })).toHaveLength(2);
+    expect([...container.querySelectorAll('ol img')].map((i) => new URL(i.src).pathname)).toEqual(['/pictograms/yes.svg', '/pictograms/no.svg']);
     expect(screen.getByText('qYesNoPicturesHint')).toBeTruthy();
+    expect(api.importArasaacPictogram).not.toHaveBeenCalled();
   });
 
-  it('keeps a picture the card already has, and asks for none when ARASAAC is off here', async () => {
-    open({ kind: 'choice', prompt: {}, options: [
+  it('keeps a picture the card already has', async () => {
+    const { container } = open({ kind: 'choice', prompt: {}, options: [
       { optionId: 'o1', label: {}, pictogram: { source: 'upload', url: 'https://cdn.example/mine.png' }, next: '' },
       { optionId: 'o2', label: {}, pictogram: null, next: '' },
     ] });
     fireEvent.click(screen.getByRole('radio', { name: 'qKindYesNo' }));
     await flush();
-    expect(api.importArasaacPictogram.mock.calls.map(([ref]) => ref)).toEqual(['5526']);
-
-    api.importArasaacPictogram.mockClear();
-    api.getPictogramConfig.mockResolvedValue({ arasaac: null });
-    open();
-    fireEvent.click(screen.getAllByRole('radio', { name: 'qKindYesNo' }).at(-1));
-    await flush();
-    expect(api.importArasaacPictogram).not.toHaveBeenCalled();
-  });
-
-  it('drops a copy that arrives after the author chose another kind', async () => {
-    let arrive;
-    api.importArasaacPictogram.mockImplementation((ref) => new Promise((done) => { arrive = () => done(copy(ref)); }));
-    open();
-    fireEvent.click(screen.getByRole('radio', { name: 'qKindYesNo' }));
-    await flush();
-    fireEvent.click(screen.getByRole('radio', { name: 'qKindChoice' }));
-    await act(async () => arrive());
-    expect(screen.queryAllByRole('button', { name: 'qPictureChange' })).toHaveLength(0);
+    expect([...container.querySelectorAll('ol img')].map((i) => new URL(i.src).pathname)).toEqual(['/mine.png', '/pictograms/no.svg']);
   });
 
   it('chooses a picture in a step of its own, searched already for the card’s words', async () => {

@@ -53,7 +53,8 @@ export default function StoryViewerPage() {
   // account: nothing on it leads out of the story.
   const guided = useIsGuided(id);
   const playAccess = usePlayAccess();
-  const { motionRate, captions, manualAdvance, plainStage } = useViewerPrefs();
+  const pressRef = useRef(null);
+  const { motionRate, captions, manualAdvance, plainStage, lockView } = useViewerPrefs();
   const playback = usePlayback(id, {
     voice: voiceFromAudio(audio),
     sourceTag,
@@ -307,7 +308,13 @@ export default function StoryViewerPage() {
             className={`flex-1 overflow-hidden relative ${fullscreen || opening ? '' : 'pb-24 md:pb-0'}`}
             // Whoever turned on "only when I say so" means the button, not a hand
             // that brushed the screen.
-            onClick={() => { if (hasStarted && !manualAdvance) next(); }}
+            // Nor one that turned the picture: a mouse lets go with a click, and the
+            // scene was skipped by whoever dragged it.
+            onPointerDownCapture={(e) => { pressRef.current = [e.clientX, e.clientY]; }}
+            onClick={(e) => {
+              const [x, y] = pressRef.current || [e.clientX, e.clientY];
+              if (hasStarted && !manualAdvance && Math.hypot(e.clientX - x, e.clientY - y) < 8) next();
+            }}
           >
 
             {opening && (
@@ -487,6 +494,8 @@ export default function StoryViewerPage() {
                         place={plainStage ? '' : stageSet.place}
                         props={stageSet.props}
                         shot={stageSet.shot}
+                        resettable
+                        lockView={lockView}
                         second={second}
                         focus={opening ? null : focus}
                       />

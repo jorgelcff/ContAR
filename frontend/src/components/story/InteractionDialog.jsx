@@ -5,8 +5,8 @@ import PictogramPicker from './PictogramPicker';
 import { useSceneStore } from '../../store/useSceneStore';
 import { RULES } from '../../utils/interactionRules';
 import { END, meetingPoint, spillsOf, toNodes, unevenBranches, validate } from '../../utils/storyGraph';
-import { LANGUAGES, YES_NO_PICTOGRAMS, blankOption, changeKind, forSave, sceneName, setWords } from '../../utils/interactionDraft';
-import { getPictogramConfig, importArasaacPictogram } from '../../api/sceneApi';
+import { LANGUAGES, blankOption, changeKind, forSave, sceneName, setWords } from '../../utils/interactionDraft';
+import { YES_NO, ownPictogram } from '../../utils/ownPictograms';
 import { baseLanguage } from '../../utils/narration';
 
 const field = 'w-full rounded-md border border-gray-600 bg-gray-900 px-2 py-1.5 text-sm text-white placeholder-gray-400 focus:border-cyan-500 focus:outline-none pointer-coarse:min-h-11';
@@ -32,7 +32,6 @@ export default function InteractionDialog({ index, onClose }) {
   // The option whose picture is being chosen, in a step of its own inside the
   // dialog: the search, the results and a licence no longer pile up in the list.
   const [picking, setPicking] = useState('');
-  const [filling, setFilling] = useState(false);
   // Where the answers' scenes go next, while they would run into each other.
   // null until touched: a new question then has its ways meet, and one that
   // already existed stays as its author left it.
@@ -62,26 +61,13 @@ export default function InteractionDialog({ index, onClose }) {
   const pickedAt = options.findIndex((o) => o.optionId === picking);
   const pickedOption = pickedAt >= 0 ? options[pickedAt] : null;
 
-  // Yes or no comes with ARASAAC's tick and cross, so the author only says
-  // where each answer leads. Only a card still without a picture gets one, and
-  // only while the question is still yes or no when the copy arrives.
-  const fillYesNo = async (next) => {
-    const empty = next.options.map((o, i) => [o.optionId, YES_NO_PICTOGRAMS[i]]).filter(([id], i) => id && !next.options[i].pictogram?.url);
-    if (!empty.length || !(await getPictogramConfig())?.arasaac) return;
-    setFilling(true);
-    await Promise.allSettled(empty.map(async ([optionId, ref]) => {
-      const pictogram = await importArasaacPictogram(ref);
-      setDraft((d) => (d.kind !== 'yesno' ? d : {
-        ...d,
-        options: d.options.map((o) => (o.optionId === optionId && !o.pictogram?.url ? { ...o, pictogram } : o)),
-      }));
-    }));
-    setFilling(false);
-  };
+  // Yes or no comes with its pictures, so the author only says where each answer
+  // leads. A card that has one keeps it.
   const pickKind = (k) => {
     const next = changeKind(draft, k);
-    setDraft(next);
-    if (k === 'yesno') fillYesNo(next);
+    setDraft(k !== 'yesno' ? next : {
+      ...next, options: next.options.map((o, i) => (o.pictogram?.url ? o : { ...o, pictogram: ownPictogram(YES_NO[i]) })),
+    });
   };
   const done = () => {
     updateStoryScene(index, 'interaction', forSave(draft));
@@ -200,7 +186,7 @@ export default function InteractionDialog({ index, onClose }) {
                 >
                   {option.pictogram?.url
                     ? <img src={option.pictogram.url} alt="" className="h-full w-full object-contain" />
-                    : <span className="flex flex-col items-center gap-1 text-xs"><Icon name="plus" className="h-5 w-5" />{t(filling && kind === 'yesno' ? 'pictogramWorking' : 'qPictureSlot')}</span>}
+                    : <span className="flex flex-col items-center gap-1 text-xs"><Icon name="plus" className="h-5 w-5" />{t('qPictureSlot')}</span>}
                 </button>
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <div className="flex items-center gap-2">
@@ -223,7 +209,7 @@ export default function InteractionDialog({ index, onClose }) {
             ))}
           </ol>
         )}
-        {kind === 'yesno' && (filling || options.some((o) => o.pictogram?.source === 'arasaac')) && <p className="text-xs text-gray-400">{t('qYesNoPicturesHint')}</p>}
+        {kind === 'yesno' && <p className="text-xs text-gray-400">{t('qYesNoPicturesHint')}</p>}
         {kind === 'choice' && options.length < RULES.maxOptions && (
           <button type="button" onClick={() => setDraft((d) => ({ ...d, options: [...d.options, blankOption()] }))}
             className="self-start rounded-md border border-dashed border-gray-600 px-3 py-1.5 text-sm text-gray-200 hover:border-cyan-500 pointer-coarse:min-h-11">

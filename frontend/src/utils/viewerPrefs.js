@@ -32,6 +32,9 @@ export const DEFAULT_PREFS = {
   // background draws attention away (utils/stageSet.js). Of the device only,
   // not yet of a child's profile, which the consent terms describe.
   plainStage: false,
+  // Nobody turns, nears or drags the stage: a finger resting on it moved the
+  // character away. Of the device only, for the same reason as the one above.
+  lockView: false,
   // Interactive stories (utils/interactionRules.js). null follows calm mode,
   // until someone chooses: a second tap to confirm, and when to ask again.
   confirmChoice: null,
@@ -56,6 +59,7 @@ export function cleanPrefs(stored) {
     calm: typeof from.calm === 'boolean' ? from.calm : null,
     manualAdvance: from.manualAdvance === true,
     plainStage: from.plainStage === true,
+    lockView: from.lockView === true,
     confirmChoice: typeof from.confirmChoice === 'boolean' ? from.confirmChoice : null,
     remindSeconds: RULES.remindChoices.includes(from.remindSeconds) ? from.remindSeconds : null,
   };

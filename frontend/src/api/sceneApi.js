@@ -2,6 +2,7 @@ import axios from 'axios';
 import i18n from '../i18n';
 import { getPlayAccess, playAccessFor } from '../utils/playAccess';
 import { withCanonicalModel } from '../utils/modelUrl';
+import { isOwn, ownFor, ownPictogram } from '../utils/ownPictograms';
 
 // VITE_API_BASE_URL is the backend's origin (e.g. https://host.example.com),
 // not its full API root — every backend route lives under /api (see
@@ -371,10 +372,10 @@ export function getPictogramConfig() {
   return pictogramConfig;
 }
 
-/** [{ ref, keyword, preview }] from ARASAAC, through the server. */
+/** [{ ref, keyword, preview }] from ARASAAC, through the server; our own yes and no ahead of its. */
 export async function searchPictograms(q, lang) {
   const { data } = await api.get('/pictograms/search', { params: { q, lang } });
-  return data.results || [];
+  return [...ownFor(q), ...(data.results || [])];
 }
 
 /** The same address the server gives with a search (backend/utils/arasaac.js), for one known by its number. */
@@ -382,6 +383,7 @@ export const pictogramPreview = (ref) => `https://static.arasaac.org/pictograms/
 
 /** ContAR's own copy of an ARASAAC pictogram: { source, ref, url, license, credit }. */
 export async function importArasaacPictogram(ref) {
+  if (isOwn(ref)) return ownPictogram(ref);
   const { data } = await api.post('/media/pictogram/arasaac', { ref });
   return data;
 }

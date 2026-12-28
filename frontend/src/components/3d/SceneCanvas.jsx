@@ -212,6 +212,7 @@ export default function SceneCanvas({
   textDisplayMode = "bubble",
   // A way back to the first view, once it was turned, zoomed or dragged.
   resettable = false,
+  lockView = false,
   onAvatarClips,
   onJawApi,
   onLipsyncCapability,
@@ -353,6 +354,9 @@ export default function SceneCanvas({
   const viewRef = useRef(null);
   // Another framing is another picture: a view turned for the one before does not fit it.
   useEffect(() => { viewRef.current?.home(); }, [shot]);
+  // Before there is a view on the first run: the stage below reads the ref.
+  const lockRef = useRef(lockView);
+  useEffect(() => { lockRef.current = lockView; viewRef.current?.lock(lockView); }, [lockView]);
   useEffect(() => { shotRef.current = { shot, words: { bubble: 'bubble', subtitle: 'caption' }[textDisplayMode] || '' }; }, [shot, textDisplayMode]);
   const footroomRef = useRef(footroom);
   useEffect(() => { footroomRef.current = footroom; }, [footroom]);
@@ -633,6 +637,7 @@ export default function SceneCanvas({
     controlsRef.current = controls;
     const view = new StageView(camera, controls, setViewMoved);
     viewRef.current = view;
+    view.lock(lockRef.current);
 
     // Lights
     const hemi = new THREE.HemisphereLight(0xffeeb1, 0x080820, 1);
@@ -2141,8 +2146,11 @@ export default function SceneCanvas({
           </ul>
         </div>
       )}
-      {resettable && viewMoved && (
-        <button type="button" onClick={() => viewRef.current?.home()}
+      {resettable && viewMoved && !lockView && (
+        // A tap on the player's stage is "next scene". There it goes where the
+        // words are not: by the feet, or under the scene marks over a caption.
+        <button type="button" onClick={(e) => { e.stopPropagation(); viewRef.current?.home(); }}
+          style={!headroom ? undefined : textDisplayMode === 'subtitle' ? { top: headroom + 12 } : { top: 'auto', bottom: footroom + 12 }}
           className="absolute left-3 top-3 z-20 flex min-h-10 items-center gap-2 rounded-md border border-gray-500 bg-gray-900/90 px-3 text-sm text-gray-100 hover:bg-gray-800">
           <Icon name="refresh" className="h-4 w-4" /> {t('canvasResetView')}
         </button>

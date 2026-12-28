@@ -178,6 +178,7 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
 - **Histórias interativas**: `docs/historias-interativas.md`. A história é um
   grafo; as regras ficam em `utils/storyGraph.js` e `utils/interactionRules.js`,
   e o servidor repete os limites em `backend/utils/storyGraph.js`: mude os dois.
+  "Sim" e "não" são desenho nosso (`utils/ownPictograms.js`, `public/pictograms`): os do ARASAAC leem como certo e errado.
   Pictogramas ARASAAC são **CC BY-NC-SA** (sem uso comercial, crédito
   obrigatório); `ARASAAC_ENABLED=false` no servidor os desliga.
 - **AR**: `pages/ARPage.jsx` (superfície/WebXR), `pages/ar/PseudoARScene.jsx`

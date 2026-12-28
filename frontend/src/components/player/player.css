@@ -57,6 +57,7 @@
 .ajustes-opcoes input:checked + span { background: var(--contar-marfim); color: var(--contar-nanquim); border-color: var(--contar-marfim); font-weight: 700; }
 
 .ajustes-fim { border-top: 1px solid rgb(255 255 255 / 0.18); padding-top: 1rem; font-size: 0.875rem; color: rgb(255 255 255 / 0.75); }
+.ajustes-fim .ajustes-chave { margin-bottom: 1rem; }
 .ajustes-fim button { min-height: 2.75rem; color: #fff; font-weight: 700; text-decoration: underline; text-underline-offset: 0.25em; }
 
 .decisao { display: flex; flex-direction: column; gap: 0.6rem; pointer-events: auto; }

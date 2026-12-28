@@ -44,6 +44,18 @@ describe('the view of the stage', () => {
     expect(camera.position.distanceTo(eye)).toBeLessThan(1e-6);
     expect(controls.target.toArray()).toEqual([0, 1, 0]);
   });
+  it('locked, goes home and takes no more hands', () => {
+    const { camera, controls, view, frame } = open();
+    const eye = camera.position.clone();
+    camera.position.set(2, 2, 2);
+    frame();
+    view.lock(true);
+    frame();
+    expect(camera.position.distanceTo(eye)).toBeLessThan(1e-6);
+    expect(controls.enabled).toBe(false);
+    view.lock(false);
+    expect(controls.enabled).toBe(true);
+  });
   it('finds a crop as if nothing had been dragged', () => {
     const { camera, controls, view, frame } = open();
     camera.position.x += 1;

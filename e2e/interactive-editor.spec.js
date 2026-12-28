@@ -125,9 +125,9 @@ test.describe('Making a question in the editor', () => {
       return saved.flow;
     }, { timeout: 20000 }).toBe('branching');
     const saved = await (await request.get(`${API_BASE}/api/story/${storyId}`, { headers: auth })).json();
-    expect(saved.scenes[0].interaction.options.map((o) => [o.label.pt.text, o.pictogram.source, o.pictogram.ref])).toEqual([
-      ['Sim', 'arasaac', '5584'],
-      ['Não', 'arasaac', '5526'],
+    expect(saved.scenes[0].interaction.options.map((o) => [o.label.pt.text, o.pictogram.source, new URL(o.pictogram.url).pathname])).toEqual([
+      ['Sim', 'upload', '/pictograms/yes.svg'],
+      ['Não', 'upload', '/pictograms/no.svg'],
     ]);
   });
 

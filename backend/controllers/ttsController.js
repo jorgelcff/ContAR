@@ -69,12 +69,15 @@ function buildSentenceTimeline(rawSentences) {
 
 /**
  * Voices that are one of Azure's with another pitch. Azure has no boy's voice in
- * any language, only girls': these are those, lowered as far as the Brazilian one
- * still sounded natural by ear (docs/registro-de-pesquisa.md, 2026-12-28).
+ * any language, only girls': these are those, lowered. The Brazilian one as far as
+ * it still sounded natural by ear; the others until they are about as low as it,
+ * for the same -15% left the English one at 256 Hz, where the Brazilian is at 229
+ * saying the same sentence (docs/registro-de-pesquisa.md, 2026-12-28).
  * The ids are also in frontend/src/utils/ttsVoices.js: change both.
  */
-const PITCHED = Object.fromEntries(['pt-BR-LeticiaNeural', 'en-US-AnaNeural', 'es-MX-MarinaNeural', 'fr-FR-EloiseNeural']
-  .map((voice) => [`${voice}:boy`, { voice, pitch: '-15%' }]));
+const PITCHED = Object.fromEntries(Object.entries({
+  'pt-BR-LeticiaNeural': '-15%', 'en-US-AnaNeural': '-25%', 'es-MX-MarinaNeural': '-15%', 'fr-FR-EloiseNeural': '-20%',
+}).map(([voice, pitch]) => [`${voice}:boy`, { voice, pitch }]));
 
 const escapeXml = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 

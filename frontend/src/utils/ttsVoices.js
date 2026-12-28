@@ -35,7 +35,7 @@ export const TTS_VOICES = [
   { id: 'pt-BR-JulioNeural', name: 'Julio', gender: 'm', locale: 'pt-BR' },
   { id: 'pt-BR-NicolauNeural', name: 'Nicolau', gender: 'm', locale: 'pt-BR' },
   { id: 'pt-BR-ValerioNeural', name: 'Valerio', gender: 'm', locale: 'pt-BR' },
-  // The `:boy` ones are not in Azure's catalogue: a girl's voice, 15% lower. The server makes them
+  // The `:boy` ones are not in Azure's catalogue: a girl's voice, 15 to 25% lower. The server makes them
   // (backend/controllers/ttsController.js, PITCHED), as no language has a boy's voice.
   { id: 'pt-BR-LeticiaNeural:boy', name: 'Menino (Leticia mais grave)', gender: 'm', locale: 'pt-BR' },
   { id: 'pt-PT-RaquelNeural', name: 'Raquel', gender: 'f', locale: 'pt-PT' },

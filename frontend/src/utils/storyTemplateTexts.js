@@ -81,6 +81,39 @@ const pt = {
     ],
     ending: ['A minha vez', 'Chamam o meu nome. Eu entro na sala para a minha consulta.'],
   },
+  turn: {
+    name: 'Esperar a minha vez', practises: 'Perguntar quando é a vez, jogar junto ou fazer outra coisa enquanto espera.',
+    opening: ['Uma bola só', ['Oi! Meu nome é Caio. Eu estou no parquinho.', other('“Eu estou jogando a bola na cesta.”'), 'Eu também quero jogar. Só tem uma bola.']],
+    question: 'O que eu posso fazer?',
+    answers: [
+      ['Perguntar quando é a minha vez', 'pergunta', 'Eu pergunto', ['“Quando vai ser a minha vez?”', other('“Eu vou jogar mais três vezes. Depois é você.”'), 'Eu conto: um, dois, três. Outra pessoa pode responder de outro jeito.']],
+      ['Pedir para jogar junto', 'bola', 'Nós dois', ['“Posso jogar junto com você?”', other('“Pode. Eu vou jogar a bola para você.”'), 'Outra pessoa pode responder de outro jeito.']],
+      ['Sentar e esperar', 'sentar', 'Eu espero', ['Eu sento no banco. Eu olho as árvores enquanto espero.', other('“Eu ainda estou jogando.”')]],
+    ],
+    ending: ['Hora de ir embora', 'É hora de ir embora do parquinho. Eu bebo água antes de sair.'],
+  },
+  change: {
+    name: 'Lidar com uma mudança de planos', practises: 'Perguntar o que vai acontecer, dizer o que sente ou pedir um tempo.',
+    opening: ['A chuva', ['Oi! Meu nome é Lia. Hoje eu ia ao parque com a minha tia.', other('“Está chovendo. Hoje nós não vamos ao parque.”'), 'O plano mudou, e eu queria ir ao parque.']],
+    question: 'O que eu posso fazer?',
+    answers: [
+      ['Perguntar o que vai acontecer', 'pergunta', 'O novo plano', ['“O que nós vamos fazer agora?”', other('“Nós vamos ficar em casa. Às quatro horas nós vamos lanchar.”'), 'Agora eu sei o novo plano. Outra pessoa pode responder de outro jeito.']],
+      ['Dizer o que eu sinto', 'falar', 'Eu digo', ['“Eu não gosto quando o plano muda.”', other('“Eu entendi. Você queria ir ao parque.”'), 'Outra pessoa pode responder de outro jeito.']],
+      ['Pedir um tempo no meu quarto', 'quarto', 'Um tempo', ['“Eu quero ficar um tempo no meu quarto.”', other('“Tá bom. Eu vou estar aqui na sala.”'), 'Outra pessoa pode responder de outro jeito.']],
+    ],
+    ending: ['O fim do dia', 'O dia termina. Eu olho no calendário o plano de amanhã.'],
+  },
+  unclear: {
+    name: 'Dizer que não entendi', practises: 'Pedir para repetir, para mostrar ou para escrever.',
+    opening: ['As bandejas', ['Oi! Meu nome é Rute. Eu trabalho no refeitório.', other('“Separe as bandejas antes do segundo turno.”'), 'Eu não entendi o que é para fazer.']],
+    question: 'O que eu posso dizer?',
+    answers: [
+      ['Pedir para repetir', 'conversar', 'Outra vez', ['“Eu não entendi. Você pode falar de novo?”', other('“Posso. Separe as bandejas limpas das sujas, antes do meio-dia.”'), 'Outra pessoa pode responder de outro jeito.']],
+      ['Pedir para mostrar', 'mostrar', 'Como se faz', ['“Você pode me mostrar como faz?”', other('“Posso. As bandejas limpas ficam deste lado.”'), 'Outra pessoa pode responder de outro jeito.']],
+      ['Pedir para escrever', 'escrever', 'Por escrito', ['“Você pode escrever para mim?”', other('“Posso. Eu vou escrever neste papel.”'), 'Outra pessoa pode responder de outro jeito.']],
+    ],
+    ending: ['Fim do trabalho', 'O meu horário termina. Eu guardo o avental e vou para casa.'],
+  },
 };
 
 const en = {
@@ -149,6 +182,39 @@ const en = {
       ['Say I want quiet', 'silence', 'Quiet', ['“Good morning. I would rather be quiet now.”', other('“Okay. I am going back to my desk.”'), 'I wait without talking. Another person may answer in another way.']],
     ],
     ending: ['My turn', 'Someone calls my name. I go into the room for my appointment.'],
+  },
+  turn: {
+    name: 'Waiting for my turn', practises: 'Asking when my turn is, playing together or doing something else while I wait.',
+    opening: ['Only one ball', ['Hi! My name is Max. I am at the playground.', other('“I am throwing the ball into the basket.”'), 'I want to play too. There is only one ball.']],
+    question: 'What can I do?',
+    answers: [
+      ['Ask when my turn is', 'question', 'I ask', ['“When is my turn?”', other('“I am going to throw three more times. Then it is you.”'), 'I count: one, two, three. Another person may answer in another way.']],
+      ['Ask to play together', 'ball', 'The two of us', ['“Can I play with you?”', other('“Yes. I am going to throw the ball to you.”'), 'Another person may answer in another way.']],
+      ['Sit and wait', 'sit', 'I wait', ['I sit on the bench. I look at the trees while I wait.', other('“I am still playing.”')]],
+    ],
+    ending: ['Time to leave', 'It is time to leave the playground. I drink some water before I go.'],
+  },
+  change: {
+    name: 'Dealing with a change of plans', practises: 'Asking what will happen, saying how I feel or asking for some time.',
+    opening: ['The rain', ['Hi! My name is Zoe. Today I was going to the park with my aunt.', other('“It is raining. We are not going to the park today.”'), 'The plan changed, and I wanted to go to the park.']],
+    question: 'What can I do?',
+    answers: [
+      ['Ask what will happen', 'question', 'The new plan', ['“What are we going to do now?”', other('“We are going to stay at home. At four o’clock we are going to have a snack.”'), 'Now I know the new plan. Another person may answer in another way.']],
+      ['Say how I feel', 'talk', 'I say it', ['“I do not like it when the plan changes.”', other('“I understand. You wanted to go to the park.”'), 'Another person may answer in another way.']],
+      ['Ask for time in my room', 'bedroom', 'Some time', ['“I want to stay in my room for a while.”', other('“Okay. I am going to be here in the living room.”'), 'Another person may answer in another way.']],
+    ],
+    ending: ['The end of the day', 'The day ends. I look at the calendar to see the plan for tomorrow.'],
+  },
+  unclear: {
+    name: 'Saying that I did not understand', practises: 'Asking someone to say it again, to show me or to write it down.',
+    opening: ['The trays', ['Hi! My name is Ruth. I work in the cafeteria.', other('“Sort the trays before the second shift.”'), 'I did not understand what I have to do.']],
+    question: 'What can I say?',
+    answers: [
+      ['Ask to hear it again', 'conversation', 'Once more', ['“I did not understand. Can you say it again?”', other('“Yes. Put the clean trays and the dirty trays apart, before noon.”'), 'Another person may answer in another way.']],
+      ['Ask to be shown', 'show', 'How it is done', ['“Can you show me how to do it?”', other('“Yes. The clean trays go on this side.”'), 'Another person may answer in another way.']],
+      ['Ask for it in writing', 'write', 'In writing', ['“Can you write it down for me?”', other('“Yes. I am going to write it on this paper.”'), 'Another person may answer in another way.']],
+    ],
+    ending: ['The end of work', 'My shift ends. I put my apron away and go home.'],
   },
 };
 
@@ -219,6 +285,39 @@ const es = {
     ],
     ending: ['Mi turno', 'Alguien dice mi nombre. Entro en la sala para mi consulta.'],
   },
+  turn: {
+    name: 'Esperar mi turno', practises: 'Preguntar cuándo me toca, jugar juntos o hacer otra cosa mientras espero.',
+    opening: ['Una sola pelota', ['¡Hola! Me llamo Bruno. Estoy en el parque.', other('“Estoy tirando la pelota a la canasta.”'), 'Yo también quiero jugar. Hay una sola pelota.']],
+    question: '¿Qué puedo hacer?',
+    answers: [
+      ['Preguntar cuándo me toca', 'pregunta', 'Pregunto', ['“¿Cuándo me toca a mí?”', other('“Voy a tirar tres veces más. Después te toca a ti.”'), 'Cuento: uno, dos, tres. Otra persona puede responder de otra manera.']],
+      ['Pedir jugar juntos', 'pelota', 'Los dos', ['“¿Puedo jugar contigo?”', other('“Sí. Voy a tirarte la pelota.”'), 'Otra persona puede responder de otra manera.']],
+      ['Sentarme y esperar', 'sentarse', 'Espero', ['Me siento en el banco. Miro los árboles mientras espero.', other('“Todavía estoy jugando.”')]],
+    ],
+    ending: ['Hora de irnos', 'Es hora de irnos del parque. Bebo agua antes de salir.'],
+  },
+  change: {
+    name: 'Cuando cambia el plan', practises: 'Preguntar qué va a pasar, decir lo que siento o pedir un rato.',
+    opening: ['La lluvia', ['¡Hola! Me llamo Vera. Hoy yo iba al parque con mi tía.', other('“Está lloviendo. Hoy no vamos al parque.”'), 'El plan cambió, y yo quería ir al parque.']],
+    question: '¿Qué puedo hacer?',
+    answers: [
+      ['Preguntar qué va a pasar', 'pregunta', 'El nuevo plan', ['“¿Qué vamos a hacer ahora?”', other('“Vamos a quedarnos en casa. A las cuatro vamos a merendar.”'), 'Ahora sé cuál es el nuevo plan. Otra persona puede responder de otra manera.']],
+      ['Decir lo que siento', 'hablar', 'Lo digo', ['“No me gusta cuando cambia el plan.”', other('“Entiendo. Tú querías ir al parque.”'), 'Otra persona puede responder de otra manera.']],
+      ['Pedir un rato en mi cuarto', 'habitación', 'Un rato', ['“Quiero estar un rato en mi cuarto.”', other('“Está bien. Yo voy a estar aquí en la sala.”'), 'Otra persona puede responder de otra manera.']],
+    ],
+    ending: ['El fin del día', 'El día termina. Miro en el calendario el plan de mañana.'],
+  },
+  unclear: {
+    name: 'Decir que no entendí', practises: 'Pedir que lo repitan, que me lo muestren o que lo escriban.',
+    opening: ['Las bandejas', ['¡Hola! Me llamo Ruth. Trabajo en el comedor.', other('“Separa las bandejas antes del segundo turno.”'), 'No entendí lo que tengo que hacer.']],
+    question: '¿Qué puedo decir?',
+    answers: [
+      ['Pedir que lo repita', 'conversar', 'Otra vez', ['“No entendí. ¿Lo puedes decir otra vez?”', other('“Sí. Separa las bandejas limpias de las sucias, antes del mediodía.”'), 'Otra persona puede responder de otra manera.']],
+      ['Pedir que me lo muestre', 'mostrar', 'Cómo se hace', ['“¿Me puedes mostrar cómo se hace?”', other('“Sí. Las bandejas limpias van de este lado.”'), 'Otra persona puede responder de otra manera.']],
+      ['Pedir que lo escriba', 'escribir', 'Por escrito', ['“¿Me lo puedes escribir?”', other('“Sí. Lo voy a escribir en este papel.”'), 'Otra persona puede responder de otra manera.']],
+    ],
+    ending: ['Fin del trabajo', 'Mi turno termina. Guardo el delantal y voy a casa.'],
+  },
 };
 
 const fr = {
@@ -287,6 +386,39 @@ const fr = {
       ['Dire que je veux du calme', 'silence', 'Le calme', ['« Bonjour. Je préfère ne pas parler maintenant. »', other('« D’accord. Je retourne à mon bureau. »'), 'J’attends sans parler. Une autre personne peut répondre autrement.']],
     ],
     ending: ['Mon tour', 'Quelqu’un dit mon nom. J’entre dans la salle pour mon rendez-vous.'],
+  },
+  turn: {
+    name: 'Attendre mon tour', practises: 'Demander quand c’est mon tour, jouer ensemble ou faire autre chose en attendant.',
+    opening: ['Un seul ballon', ['Bonjour ! Je m’appelle Tom. Je suis au parc.', other('« Je lance le ballon dans le panier. »'), 'Je veux jouer aussi. Il y a un seul ballon.']],
+    question: 'Qu’est-ce que je peux faire ?',
+    answers: [
+      ['Demander quand c’est mon tour', 'question', 'Je demande', ['« C’est quand, mon tour ? »', other('« Je vais lancer encore trois fois. Après, c’est toi. »'), 'Je compte : un, deux, trois. Une autre personne peut répondre autrement.']],
+      ['Demander à jouer ensemble', 'ballon', 'Tous les deux', ['« Je peux jouer avec toi ? »', other('« Oui. Je vais te lancer le ballon. »'), 'Une autre personne peut répondre autrement.']],
+      ['M’asseoir et attendre', 's’asseoir', 'J’attends', ['Je m’assois sur le banc. Je regarde les arbres et j’attends.', other('« Je joue encore. »')]],
+    ],
+    ending: ['L’heure de partir', 'C’est l’heure de quitter le parc. Je bois de l’eau avant de partir.'],
+  },
+  change: {
+    name: 'Quand le programme change', practises: 'Demander ce qui va se passer, dire ce que je ressens ou demander un moment.',
+    opening: ['La pluie', ['Bonjour ! Je m’appelle Zoé. Aujourd’hui, je devais aller au parc avec ma tante.', other('« Il pleut. Aujourd’hui, nous n’allons pas au parc. »'), 'Le programme a changé, et je voulais aller au parc.']],
+    question: 'Qu’est-ce que je peux faire ?',
+    answers: [
+      ['Demander ce qui va se passer', 'question', 'Le nouveau programme', ['« Qu’est-ce que nous allons faire maintenant ? »', other('« Nous allons rester à la maison. À quatre heures, nous allons goûter. »'), 'Maintenant, je connais le nouveau programme. Une autre personne peut répondre autrement.']],
+      ['Dire ce que je ressens', 'parler', 'Je le dis', ['« Je n’aime pas quand le programme change. »', other('« Je comprends. Tu voulais aller au parc. »'), 'Une autre personne peut répondre autrement.']],
+      ['Demander un moment dans ma chambre', 'chambre', 'Un moment', ['« Je veux rester un moment dans ma chambre. »', other('« D’accord. Je vais être ici, dans le salon. »'), 'Une autre personne peut répondre autrement.']],
+    ],
+    ending: ['La fin de la journée', 'La journée est finie. Je regarde le programme de demain sur le calendrier.'],
+  },
+  unclear: {
+    name: 'Dire que je n’ai pas compris', practises: 'Demander de répéter, de me montrer ou de l’écrire.',
+    opening: ['Les plateaux', ['Bonjour ! Je m’appelle Ruth. Je travaille à la cantine.', other('« Triez les plateaux avant le deuxième service. »'), 'Je n’ai pas compris ce que je dois faire.']],
+    question: 'Qu’est-ce que je peux dire ?',
+    answers: [
+      ['Demander de répéter', 'conversation', 'Encore une fois', ['« Je n’ai pas compris. Vous pouvez répéter ? »', other('« Oui. Mettez les plateaux propres d’un côté et les sales de l’autre, avant midi. »'), 'Une autre personne peut répondre autrement.']],
+      ['Demander de me montrer', 'montrer', 'Comment faire', ['« Vous pouvez me montrer comment faire ? »', other('« Oui. Les plateaux propres vont de ce côté. »'), 'Une autre personne peut répondre autrement.']],
+      ['Demander de l’écrire', 'écrire', 'Par écrit', ['« Vous pouvez l’écrire pour moi ? »', other('« Oui. Je vais l’écrire sur ce papier. »'), 'Une autre personne peut répondre autrement.']],
+    ],
+    ending: ['La fin du travail', 'Mon service est fini. Je range mon tablier et je rentre à la maison.'],
   },
 };
 

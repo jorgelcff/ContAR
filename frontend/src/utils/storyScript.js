@@ -1,4 +1,6 @@
 import { blankOption, freshNodeId } from './interactionDraft';
+import { dialogueForSave, newSecond } from './dialogueDraft';
+import { FACING_DEG, GAP } from './dialoguePlacement';
 import { stageForSave } from './stageSet';
 
 /**
@@ -10,10 +12,17 @@ import { stageForSave } from './stageSet';
 /** The scenes in story order: the opening, one per answer, the ending. */
 export const scenesOf = (script) => [script.opening, ...script.answers.map((a) => a.scene), script.ending];
 
+/**
+ * What is said in a scene, in order, and by whom: its lines where two are on
+ * stage, its one text otherwise. A line the author emptied is not said.
+ */
+export const linesOf = (scene) => (scene.lines || [{ speaker: 0, text: scene.text }])
+  .map((l) => ({ ...l, text: l.text.trim() })).filter((l) => l.text);
+
 /** Ready to become a story: nothing the player needs is blank. */
 export const isWhole = (script) => Boolean(script.question.trim())
   && script.answers.length >= 2 && script.answers.every((a) => a.label.trim())
-  && scenesOf(script).every((s) => s.text.trim());
+  && scenesOf(script).every((s) => linesOf(s).length > 0);
 
 /**
  * What a change asked of the AI touched, field by field, so the author rereads
@@ -34,25 +43,46 @@ export function changedParts(before, after) {
 /**
  * What one scene saves: the character standing still, saying its words. A
  * template's scene brings how it looks too (`stage`, utils/storyTemplates.js).
+ * One with lines has a second character, turned to the first (`other`), and a
+ * recording for each line (`recordings`, in the order of linesOf).
  */
-export const sceneToSave = (scene, { modelUrl, language, voice, recording = {} }) => ({
-  metadata: { title: scene.title.trim() || scene.text.trim().slice(0, 40), theme: '' },
-  content: {
-    avatar: {
-      modelUrl, posePreset: scene.stage?.posePreset || 'idle', animSpeed: 1, animLoopOnce: false, vrmaUrl: '',
-      ...(scene.stage?.face ? { face: scene.stage.face } : {}),
-      // Kept, so that a text changed later is said again by the same voice.
-      ...(voice ? { voices: { [language]: voice } } : {}),
-      transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+export const sceneToSave = (scene, { modelUrl, language, voice, other, recordings = [] }) => {
+  const said = linesOf(scene);
+  const two = scene.lines && other ? talk(scene, said, { language, voice, other, recordings }) : null;
+  const recording = (!two && recordings[0]) || {};
+  return {
+    metadata: { title: scene.title.trim() || (said[0]?.text || '').slice(0, 40), theme: '' },
+    content: {
+      avatar: {
+        modelUrl, posePreset: scene.stage?.posePreset || 'idle', animSpeed: 1, animLoopOnce: false, vrmaUrl: '',
+        ...(scene.stage?.face ? { face: scene.stage.face } : {}),
+        // Kept, so that a text changed later is said again by the same voice.
+        ...(voice ? { voices: { [language]: voice } } : {}),
+        transform: { position: [two ? -GAP / 2 : 0, 0, 0], rotation: [0, two ? (FACING_DEG * Math.PI) / 180 : 0, 0], scale: [1, 1, 1] },
+      },
+      narrative: {
+        text: two ? '' : said.map((l) => l.text).join(' '), language, translations: {}, displayMode: 'bubble', bubbleStyle: { color: '#ffffff', fontSize: 14 },
+        audioUrl: recording.audioUrl || '', mouth: recording.mouth || '', sentenceTimeline: recording.sentenceTimeline || [],
+      },
+      timeline: { duration: 10, blocks: [] },
+      ...stageForSave({ place: '', props: [], shot: '', ...scene.stage }),
+      ...two,
     },
-    narrative: {
-      text: scene.text.trim(), language, translations: {}, displayMode: 'bubble', bubbleStyle: { color: '#ffffff', fontSize: 14 },
-      audioUrl: recording.audioUrl || '', mouth: recording.mouth || '', sentenceTimeline: recording.sentenceTimeline || [],
+  };
+};
+
+/** The second character and the lines, through what the editor itself saves with. */
+function talk(scene, said, { language, voice, other, recordings }) {
+  const { avatar2, dialogue } = dialogueForSave({
+    second: {
+      ...newSecond(other.modelUrl), ...(scene.stage?.otherFace ? { face: scene.stage.otherFace } : {}),
+      transform: { ...newSecond().transform, positionX: GAP / 2, rotationY: -FACING_DEG },
     },
-    timeline: { duration: 10, blocks: [] },
-    ...stageForSave({ place: '', props: [], shot: '', ...scene.stage }),
-  },
-});
+    lines: said.map(({ speaker, text }, i) => ({ speaker, line: { [language]: { text, audioUrl: recordings[i]?.audioUrl || '', mouth: recordings[i]?.mouth || '' } } })),
+    voices: [{ [language]: voice }, { [language]: other.voice }],
+  });
+  return { avatar2, dialogue };
+}
 
 /**
  * The story's entries: the question after the opening, each answer to its own

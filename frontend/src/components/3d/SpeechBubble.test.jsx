@@ -50,7 +50,8 @@ describe('SpeechBubble', () => {
     await screen.findByTestId('narration-bubble');
     const box = container.firstChild;
     expect(parseFloat(box.style.top) + 16).toBe(560 - 90);
-    expect(parseFloat(box.style.left)).toBe(180);
+    // The tail is 16 px wide; the bubble's own place needs a browser (e2e/story-script.spec.js).
+    expect(parseFloat(screen.getByTestId('narration-tail').style.left) + 8).toBe(180);
   });
 
   it('in AR, still shows when the narrator is behind the phone', async () => {

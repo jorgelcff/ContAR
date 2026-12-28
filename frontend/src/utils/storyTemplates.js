@@ -16,6 +16,12 @@ const STAGE = {
   answer: { face: 'neutral', shot: 'waist' },
   ending: { face: 'warmth', shot: '' },
 };
+/**
+ * Who the story happens with, where it happens between two people: said by one
+ * voice alone, "my cousin asks me" was a report of a conversation, not one.
+ * Its face is the same in every scene, for the same reason as above.
+ */
+const withOther = (character) => ({ other: character, otherFace: 'neutral' });
 const at = (id, x, z) => ({ id, x, z });
 
 /**
@@ -26,13 +32,13 @@ const at = (id, x, z) => ({ id, x, z });
 export const TEMPLATES = [
   { id: 'join', character: 'child-pink-top', place: 'playground', face: 'warmth', props: [at('ball', -0.75, 0.15)], pictures: [9840, 6564, 23392] },
   { id: 'noise', character: 'child-blue-sweater', place: 'classroom', face: 'worry', props: [at('backpack', 0.75, 0.15)], pictures: [6517, 37857, 16643] },
-  { id: 'return', character: 'child-green-dress', place: 'classroom', face: 'neutral', props: [at('table', 0.75, 0.15), at('books', 0.75, 0.15)], pictures: [40022, 36914, 6555] },
+  { id: 'return', character: 'child-green-dress', place: 'classroom', face: 'neutral', props: [at('table', 1.2, -0.3), at('books', 1.2, -0.3)], ...withOther('child-blue-sweater'), pictures: [40022, 36914, 6555] },
   // For "no" there is a red cross or a sad face: either would call this answer the wrong one.
-  { id: 'decline', character: 'child-orange-tshirt', place: 'home', face: 'neutral', props: [at('blocks', -0.75, 0.15)], pictures: [6517, 4935, 32488] },
+  { id: 'decline', character: 'child-orange-tshirt', place: 'home', face: 'neutral', props: [at('blocks', -1.1, 0.15)], ...withOther('child-pink-top'), pictures: [6517, 4935, 32488] },
   // Two adults: autism does not end with childhood, and neither do these moments.
-  { id: 'help', character: 'gray-polo', place: 'cafeteria', face: 'neutral', props: [at('table', 0.75, 0.15), at('lunch', 0.75, 0.15)], pictures: [32648, 7020, 4610] },
+  { id: 'help', character: 'gray-polo', place: 'cafeteria', face: 'neutral', props: [at('table', 1.2, -0.3), at('lunch', 1.2, -0.3)], ...withOther('blue-shirt'), pictures: [32648, 7020, 4610] },
   // The one answer that is a gesture shows it; every other scene stands and talks.
-  { id: 'greet', character: 'gray-tshirt', place: 'clinic', face: 'neutral', props: [], pictures: [38568, 6522, 6071], poses: { 1: 'wave' } },
+  { id: 'greet', character: 'gray-tshirt', place: 'clinic', face: 'neutral', props: [], ...withOther('white-coat-tie'), pictures: [38568, 6522, 6071], poses: { 1: 'wave' } },
 ];
 
 /** What the list shows of a template. */
@@ -43,9 +49,13 @@ export const about = (id, language) => {
 
 /** A template as the script the review edits, each scene with how it looks (utils/storyScript.js). */
 export function templateScript(id, language) {
-  const { place, props, face, pictures, poses = {} } = TEMPLATES.find((m) => m.id === id);
+  const { place, props, face, pictures, otherFace, poses = {} } = TEMPLATES.find((m) => m.id === id);
   const words = (TEXTS[language] || TEXTS.pt)[id];
-  const scene = ([title, text], look) => ({ title, text, stage: { place, props, posePreset: 'idle', ...look } });
+  const scene = ([title, said], look) => {
+    const stage = { place, props, posePreset: 'idle', ...look };
+    if (typeof said === 'string') return { title, text: said, stage };
+    return { title, lines: said.map((l) => (l.other ? { speaker: 1, text: l.other } : { speaker: 0, text: l })), stage: { ...stage, otherFace } };
+  };
   return {
     opening: scene(words.opening, { ...STAGE.opening, face }),
     question: words.question,

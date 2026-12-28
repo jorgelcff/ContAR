@@ -211,6 +211,63 @@ test.describe('A story begun from a template', () => {
     await expect.poll(() => spoken.at(-1), { timeout: 15000 }).toMatchObject({ text: 'O que eu faço agora?', voiceId: 'pt-BR-LeticiaNeural' });
   });
 
+  test('between two people becomes a dialogue, each with their voice', async ({ page, request }) => {
+    test.setTimeout(120_000);
+    const spoken = [];
+    let recorded = 0;
+    const { story, scene: getScene } = await open(page, request, { on: false });
+    await page.route('**/api/tts/generate', (r) => { spoken.push(r.request().postDataJSON()); return r.fulfill({ json: { audioBase64: 'AAAA', visemeTimeline: [], sentenceTimeline: [] } }); });
+    await page.route('**/api/media/audio**', (r) => { recorded += 1; return r.fulfill({ json: { url: `https://audio.e2e.test/${recorded}.mp3` } }); });
+    await page.route('https://audio.e2e.test/**', (r) => r.fulfill({ status: 404 }));
+    await templates(page).click();
+    const dialog = page.getByRole('dialog', { name: 'Começar com um modelo' });
+    await dialog.locator(`[data-template="${process.env.TEMPLATE || 'decline'}"]`).click();
+    await expect(dialog.getByLabel('Quem responde')).toHaveCount(4);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/two-review.png` });
+    if (!process.env.TEMPLATE) await dialog.getByLabel('Quem responde').first().fill('“Quer brincar de pega-pega?”');
+    await dialog.getByRole('button', { name: 'Criar 5 cenas' }).click();
+    await expect(dialog).toBeHidden({ timeout: 20000 });
+    await expect.poll(async () => (await story()).scenes.length, { timeout: 15000 }).toBe(5);
+    const saved = (await story()).scenes;
+    if (!process.env.TEMPLATE) {
+      const { content } = await getScene(saved[0].sceneId);
+      expect(content.dialogue.map((l) => [l.speaker, l.line.pt.text])).toEqual([
+        [0, 'Oi! Meu nome é Leo. Eu estou em casa com a minha prima.'], [1, '“Quer brincar de pega-pega?”'], [0, 'Eu não quero brincar de pega-pega.'],
+      ]);
+      expect(content.dialogue.map((l) => l.line.pt.voice)).toEqual(['pt-BR-LeticiaNeural:boy', 'pt-BR-LeticiaNeural', 'pt-BR-LeticiaNeural:boy']);
+      expect(content.dialogue.every((l) => /audio\.e2e\.test/.test(l.line.pt.audioUrl))).toBe(true);
+      expect((await getScene(saved[4].sceneId)).content).not.toHaveProperty('avatar2');
+      // Said in all three answers, asked of the voice service once.
+      expect(spoken.filter((s) => s.text === 'Outra pessoa pode responder de outro jeito.')).toHaveLength(1);
+    }
+    const { storyId } = await story();
+    // Both on the bench, and an autosave of the editor keeps them.
+    await expect(page.locator('[data-face]').first()).toHaveAttribute('data-face', /,/, { timeout: 40000 });
+    if (process.env.SHOTS) {
+      await page.waitForTimeout(2500); await page.screenshot({ path: `${process.env.SHOTS}/two-stage.png` });
+      await page.locator('[data-scene-card]').nth(1).getByRole('button').first().click();
+      await page.waitForTimeout(6000); await page.screenshot({ path: `${process.env.SHOTS}/two-answer.png` });
+    }
+
+    // On a phone each stands near an edge, and the words of both are read whole.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/story/${storyId}`);
+    await page.getByRole('button', { name: 'Começar' }).click({ timeout: 30000 });
+    const bubble = page.getByTestId('narration-bubble');
+    const tails = [];
+    for (const words of [/^Oi!/, /^“/]) {
+      await expect(bubble).toHaveText(words, { timeout: 30000 });
+      const box = await bubble.boundingBox();
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+      tails.push((await page.getByTestId('narration-tail').boundingBox()).x);
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/two-play${tails.length}.png` });
+    }
+    // Still over who speaks: the first on the left, the other on the right.
+    expect(tails[0]).toBeLessThan(195);
+    expect(tails[1]).toBeGreaterThan(195);
+  });
+
   test('can be put back for another, and fits a phone', async ({ page, request }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await open(page, request, { on: false });

@@ -11,7 +11,7 @@ describe('the catalogue', () => {
   });
 
   it('only holds ids the backend will accept', () => {
-    const rejected = TTS_VOICES.filter((v) => !VOICE_ID_RE.test(v.id) && v.id !== 'pt-BR-LeticiaNeural:boy');
+    const rejected = TTS_VOICES.filter((v) => !VOICE_ID_RE.test(v.id) && !['pt-BR-Leticia', 'en-US-Ana', 'es-MX-Marina', 'fr-FR-Eloise'].includes(v.id.replace('Neural:boy', '')));
     expect(rejected).toEqual([]);
   });
 

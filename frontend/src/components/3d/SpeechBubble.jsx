@@ -18,7 +18,13 @@ import * as THREE from 'three';
  *                (AR: the phone turns, and the narrator leaves the frame or
  *                goes behind it; the words should not leave with it). Off
  *                when not given, as in the viewer, where the head is framed.
+ *
+ * Sideways the bubble is always kept on the stage, its tail still under the
+ * head: with two characters each stands near an edge of a phone, and the bubble
+ * centred on one of them lost the first words of every line.
  */
+const EDGE = 8;
+
 export default function SpeechBubble({ text, avatarRef, camera, renderer, headroom = 0, above = 0.12, insideTop = headroom, insideBottom }) {
   const [pos, setPos] = useState(null);
 
@@ -56,8 +62,6 @@ export default function SpeechBubble({ text, avatarRef, camera, renderer, headro
         const h = canvas.clientHeight;
         // Behind the camera the projection is mirrored: low and centred instead.
         if (ndc.z >= 1) { x = w / 2; y = h; }
-        const half = Math.min(320, w - 24) / 2;
-        x = Math.min(Math.max(x, half + 12), w - half - 12);
         // Room for two lines under whatever covers the top.
         y = Math.min(Math.max(y, insideTop + 72), h - insideBottom);
       }
@@ -71,18 +75,23 @@ export default function SpeechBubble({ text, avatarRef, camera, renderer, headro
 
   if (!text || !pos) return null;
 
+  const stageWidth = renderer.domElement.clientWidth;
+  // Not past the round corners, which a tail would stick out of.
+  const tail = Math.min(Math.max(pos.x, EDGE + 24), stageWidth - EDGE - 24);
   return (
+    <>
     <div
       style={{
         position: 'absolute',
-        left: pos.x,
+        left: 0,
         top: pos.y - 16,
-        transform: 'translate(-50%, -100%)',
+        // The percentages are of the bubble itself, whose width its words decide.
+        transform: `translate(max(${EDGE}px, min(${pos.x}px - 50%, ${stageWidth - EDGE}px - 100%)), -100%)`,
         pointerEvents: 'none',
         zIndex: 10,
         // Wide rather than tall: above the head is where room is short.
         width: 'max-content',
-        maxWidth: Math.min(320, renderer.domElement.clientWidth - 24),
+        maxWidth: Math.min(320, stageWidth - 24),
       }}
     >
       {/* Bubble body — bg-white + text-black (not text-gray-900): the light-theme
@@ -107,20 +116,23 @@ export default function SpeechBubble({ text, avatarRef, camera, renderer, headro
       >
         {text}
       </div>
-      {/* Tail */}
-      <div
-        style={{
-          position: 'absolute',
-          bottom: -8,
-          left: '50%',
-          transform: 'translateX(-50%)',
-          width: 0,
-          height: 0,
-          borderLeft: '8px solid transparent',
-          borderRight: '8px solid transparent',
-          borderTop: '8px solid white',
-        }}
-      />
     </div>
+    {/* Tail */}
+    <div
+      data-testid="narration-tail"
+      style={{
+        position: 'absolute',
+        left: tail - 8,
+        top: pos.y - 16,
+        width: 0,
+        height: 0,
+        pointerEvents: 'none',
+        zIndex: 10,
+        borderLeft: '8px solid transparent',
+        borderRight: '8px solid transparent',
+        borderTop: '8px solid white',
+      }}
+    />
+    </>
   );
 }

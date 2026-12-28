@@ -35,7 +35,7 @@ export const TTS_VOICES = [
   { id: 'pt-BR-JulioNeural', name: 'Julio', gender: 'm', locale: 'pt-BR' },
   { id: 'pt-BR-NicolauNeural', name: 'Nicolau', gender: 'm', locale: 'pt-BR' },
   { id: 'pt-BR-ValerioNeural', name: 'Valerio', gender: 'm', locale: 'pt-BR' },
-  // Not in Azure's catalogue: Leticia, a girl's voice, 15% lower. The server makes it
+  // The `:boy` ones are not in Azure's catalogue: a girl's voice, 15% lower. The server makes them
   // (backend/controllers/ttsController.js, PITCHED), as no language has a boy's voice.
   { id: 'pt-BR-LeticiaNeural:boy', name: 'Menino (Leticia mais grave)', gender: 'm', locale: 'pt-BR' },
   { id: 'pt-PT-RaquelNeural', name: 'Raquel', gender: 'f', locale: 'pt-PT' },
@@ -69,6 +69,7 @@ export const TTS_VOICES = [
   { id: 'en-US-JacobNeural', name: 'Jacob', gender: 'm', locale: 'en-US' },
   { id: 'en-US-RogerNeural', name: 'Roger', gender: 'm', locale: 'en-US' },
   { id: 'en-US-SteffanNeural', name: 'Steffan', gender: 'm', locale: 'en-US' },
+  { id: 'en-US-AnaNeural:boy', name: 'Boy (Ana, lower)', gender: 'm', locale: 'en-US' },
   { id: 'en-GB-SoniaNeural', name: 'Sonia', gender: 'f', locale: 'en-GB' },
   { id: 'en-GB-LibbyNeural', name: 'Libby', gender: 'f', locale: 'en-GB' },
   { id: 'en-GB-AbbiNeural', name: 'Abbi', gender: 'f', locale: 'en-GB' },
@@ -114,6 +115,7 @@ export const TTS_VOICES = [
   { id: 'es-MX-LucianoNeural', name: 'Luciano', gender: 'm', locale: 'es-MX' },
   { id: 'es-MX-PelayoNeural', name: 'Pelayo', gender: 'm', locale: 'es-MX' },
   { id: 'es-MX-YagoNeural', name: 'Yago', gender: 'm', locale: 'es-MX' },
+  { id: 'es-MX-MarinaNeural:boy', name: 'Niño (Marina más grave)', gender: 'm', locale: 'es-MX' },
   { id: 'fr-FR-DeniseNeural', name: 'Denise', gender: 'f', locale: 'fr-FR' },
   { id: 'fr-FR-BrigitteNeural', name: 'Brigitte', gender: 'f', locale: 'fr-FR' },
   { id: 'fr-FR-CelesteNeural', name: 'Celeste', gender: 'f', locale: 'fr-FR' },
@@ -128,6 +130,7 @@ export const TTS_VOICES = [
   { id: 'fr-FR-JeromeNeural', name: 'Jerome', gender: 'm', locale: 'fr-FR' },
   { id: 'fr-FR-MauriceNeural', name: 'Maurice', gender: 'm', locale: 'fr-FR' },
   { id: 'fr-FR-YvesNeural', name: 'Yves', gender: 'm', locale: 'fr-FR' },
+  { id: 'fr-FR-EloiseNeural:boy', name: 'Garçon (Eloise plus grave)', gender: 'm', locale: 'fr-FR' },
   { id: 'fr-CA-SylvieNeural', name: 'Sylvie', gender: 'f', locale: 'fr-CA' },
   { id: 'fr-CA-JeanNeural', name: 'Jean', gender: 'm', locale: 'fr-CA' },
   { id: 'fr-CA-AntoineNeural', name: 'Antoine', gender: 'm', locale: 'fr-CA' },

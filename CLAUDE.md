@@ -206,7 +206,7 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   A revisão é o fluxograma, com os textos editáveis nas caixas; `changedParts` marca o que a IA mudou a pedido. O autor revisa antes de criar; o texto digitado não é guardado nem vai para o log.
 - **Histórias prontas** (modelos): cenas em `utils/storyTemplates.js`, textos nos quatro idiomas em `utils/storyTemplateTexts.js`, na mesma tela do roteiro (`from="templates"`), sem IA.
   Modelo com `other` é conversa: o texto da cena vira lista de falas (`lines`), e entre aspas fica o que um diz ao outro.
-  As cenas das respostas têm a mesma aparência, para nenhuma parecer a certa (há teste). A voz inicial de cada personagem pronto está em `utils/characterVoice.js`; a escolhida fica em `voices[0]` da cena.
+  O rosto de quem conta muda só na abertura (`felt`). As cenas das respostas têm a mesma aparência, para nenhuma parecer a certa (há teste). A voz inicial de cada personagem pronto está em `utils/characterVoice.js`; a escolhida fica em `voices[0]` da cena.
 - **Diálogo** (dois personagens em turnos): `docs/historias-interativas.md`,
   seção 5. Um personagem é um `components/3d/AvatarActor.js`; o segundo e os
   turnos ficam em `components/3d/DialogueStage.js` (2D) e `ARDialogue` em

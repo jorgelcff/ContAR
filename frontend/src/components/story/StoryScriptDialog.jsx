@@ -14,6 +14,8 @@ import { baseLanguage } from '../../utils/narration';
 import { voiceForCharacter } from '../../utils/characterVoice';
 import { READY_CHARACTERS, readyCharacter, readyModelUrl } from '../../utils/readyCharacters';
 import { changedParts, entriesOf, isWhole, linesOf, sceneToSave, scenesOf } from '../../utils/storyScript';
+import '../../i18nStage';
+import { FACES } from '../../utils/faceMood';
 import { PLACES } from '../../utils/stageSet';
 import { TEMPLATES, about, templateScript } from '../../utils/storyTemplates';
 import { secondVoiceFor } from '../../utils/ttsVoices';
@@ -63,6 +65,7 @@ function SceneWords({ label, scene, faces, rows, onChange, ...rest }) {
           <div className="min-w-0 flex-1">
             <Words label={t(l.speaker ? 'smOther' : 'smTeller')} value={l.text} {...rest}
               onChange={(text) => onChange({ ...scene, lines: scene.lines.map((x, k) => (k === i ? { ...x, text } : x)) })} />
+            {l.face && <p className="mt-1 text-xs text-gray-400">{t('fcShort')}: {t(FACES.find((f) => f.id === l.face).labelKey)}</p>}
           </div>
         </div>
       ))}

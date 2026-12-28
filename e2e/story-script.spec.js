@@ -225,6 +225,7 @@ test.describe('A story begun from a template', () => {
     await expect(dialog.getByLabel('Quem responde')).toHaveCount(4);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/two-review.png` });
     if (!process.env.TEMPLATE) await dialog.getByLabel('Quem responde').first().fill('“Quer brincar de pega-pega?”');
+    await expect(dialog.getByText('Expressão: Sorriso leve')).toHaveCount(1);
     await dialog.getByRole('button', { name: 'Criar 5 cenas' }).click();
     await expect(dialog).toBeHidden({ timeout: 20000 });
     await expect.poll(async () => (await story()).scenes.length, { timeout: 15000 }).toBe(5);
@@ -234,6 +235,7 @@ test.describe('A story begun from a template', () => {
       expect(content.dialogue.map((l) => [l.speaker, l.line.pt.text])).toEqual([
         [0, 'Oi! Meu nome é Leo. Eu estou em casa com a minha prima.'], [1, '“Quer brincar de pega-pega?”'], [0, 'Eu não quero brincar de pega-pega.'],
       ]);
+      expect(content.dialogue.map((l) => l.face)).toEqual(['warmth', undefined, 'neutral']);
       expect(content.dialogue.map((l) => l.line.pt.voice)).toEqual(['pt-BR-LeticiaNeural:boy', 'pt-BR-LeticiaNeural', 'pt-BR-LeticiaNeural:boy']);
       expect(content.dialogue.every((l) => /audio\.e2e\.test/.test(l.line.pt.audioUrl))).toBe(true);
       expect((await getScene(saved[4].sceneId)).content).not.toHaveProperty('avatar2');
@@ -258,6 +260,8 @@ test.describe('A story begun from a template', () => {
     for (const words of [/^Oi!/, /^“/]) {
       await expect(bubble).toHaveText(words, { timeout: 30000 });
       const box = await bubble.boundingBox();
+      // Glad to say hello, and still so while the other speaks.
+      await expect(page.locator('[data-face]')).toHaveAttribute('data-face', 'warmth,');
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(390);
       tails.push((await page.getByTestId('narration-tail').boundingBox()).x);

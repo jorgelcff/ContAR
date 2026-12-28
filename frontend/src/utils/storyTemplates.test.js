@@ -42,6 +42,10 @@ describe.each(every.filter(([id]) => TEMPLATES.find((m) => m.id === id).other))(
     });
     expect(ending.lines).toBeUndefined();
   });
+  it('has a feeling on the face only before the question, and only on who tells it', () => {
+    expect(opening.lines.map((l) => l.face)).toEqual(['warmth', undefined, ['return', 'help'].includes(id) ? 'worry' : 'neutral']);
+    answers.forEach((a) => a.scene.lines.forEach((l) => expect(l).not.toHaveProperty('face')));
+  });
   it('puts between quotation marks all the other says, for it is said aloud', () => {
     [opening, ...answers.map((a) => a.scene)].flatMap((s) => s.lines).filter((l) => l.speaker === 1)
       .forEach((l) => expect(l.text).toMatch(language === 'fr' ? /^« .+ »$/ : /^“.+”$/));
@@ -72,6 +76,7 @@ describe('the templates', () => {
     const recordings = opening.lines.map((_, i) => ({ audioUrl: `https://x/${i}.mp3`, mouth: '' }));
     const { content } = sceneToSave(opening, { modelUrl: 'https://x/a.glb', language: 'pt', voice: 'v', other: { modelUrl: 'https://x/b.glb', voice: 'w' }, recordings });
     expect(content.dialogue.map((l) => [l.speaker, l.line.pt.audioUrl, l.line.pt.voice])).toEqual([[0, 'https://x/0.mp3', 'v'], [1, 'https://x/1.mp3', 'w'], [0, 'https://x/2.mp3', 'v']]);
+    expect(content.dialogue.map((l) => l.face)).toEqual(['warmth', undefined, 'neutral']);
     expect(content.avatar2).toMatchObject({ modelUrl: 'https://x/b.glb', face: 'neutral', voices: { pt: 'w' } });
     expect(content.avatar.transform.position[0]).toBe(-content.avatar2.transform.position[0]);
     expect(content.avatar.transform.rotation[1]).toBeCloseTo(-content.avatar2.transform.rotation[1]);

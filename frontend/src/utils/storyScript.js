@@ -78,7 +78,7 @@ function talk(scene, said, { language, voice, other, recordings }) {
       ...newSecond(other.modelUrl), ...(scene.stage?.otherFace ? { face: scene.stage.otherFace } : {}),
       transform: { ...newSecond().transform, positionX: GAP / 2, rotationY: -FACING_DEG },
     },
-    lines: said.map(({ speaker, text }, i) => ({ speaker, line: { [language]: { text, audioUrl: recordings[i]?.audioUrl || '', mouth: recordings[i]?.mouth || '' } } })),
+    lines: said.map(({ speaker, text, face }, i) => ({ speaker, ...(face ? { face } : {}), line: { [language]: { text, audioUrl: recordings[i]?.audioUrl || '', mouth: recordings[i]?.mouth || '' } } })),
     voices: [{ [language]: voice }, { [language]: other.voice }],
   });
   return { avatar2, dialogue };

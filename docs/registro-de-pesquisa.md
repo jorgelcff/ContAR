@@ -149,6 +149,7 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 28/12/2026 | Os objetos da cena aparecem em realidade aumentada, em volta do personagem como no editor. O lugar continua fora. Muda a decisão de 27/12 | O objeto faz parte da história (a bola que se pede emprestada); o lugar ali é o de verdade | Decisão de projeto |
 | 28/12/2026 | Em RA todo personagem com medida de pessoa (0,7 a 2,4 m no arquivo) aparece na mesma proporção, 1,2 vez o tamanho natural. Antes cada um era esticado para 2,2 m | Uma criança de 1,43 m aparecia do tamanho de um adulto | Medido nos arquivos, 28/12/2026. O 1,2 mantém o personagem padrão como era; se deveria ser tamanho natural, **falta decidir** com teste em aparelho |
 | 28/12/2026 | Na AR Rápida, com dois personagens ou com objetos, a cena fica centrada e recua até caber na imagem, no máximo a 4 m. Um personagem só fica onde sempre ficou, a 1,8 m | Com o celular em pé, a câmera mostra 1,2 m de largura a essa distância, e o segundo personagem ficava fora mesmo falando | Cálculo pelo campo de visão usado, confirmado em capturas de tela |
+| 28/12/2026 | Nas histórias prontas de dois personagens, o rosto de quem conta muda só na abertura: sorriso leve ao se apresentar e preocupação onde algo falta (o lápis, o pote fechado). Recusar um convite e receber um cumprimento seguem neutros. A outra pessoa fica neutra a história toda | Um rosto que muda depois de uma resposta diria qual é a certa. Se a prima sorrisse ao convidar e ficasse neutra depois do não, pareceria desaprovação | Decisão de projeto, **a validar com especialistas** |
 
 ### O criador diante das 17 diretrizes de Zhang et al.
 
@@ -334,7 +335,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - 28/12/2026, vista de quem assiste, branch `feat/vista-travada`, Chromium sem GPU, em 390 px. **Defeito achado e corrigido:** arrastar a imagem com o mouse pulava para a próxima cena, porque soltar o botão conta como clique. O teste falha sem a correção. **Não testado** com dedo em celular real.
 - 28/12/2026, uma voz para a história toda, commit `3827ac4`, Chromium sem GPU, serviço de voz simulado: cinco cenas de diálogo, com o serviço recusando no meio. Só mudaram as falas do personagem escolhido, e continuar refez apenas o que faltava. **Não testado** com o serviço real nem com história publicada.
 - 28/12/2026, expressão por fala, commit `126c2ba`, Chromium sem GPU: num diálogo de quatro falas, os dois rostos passaram pelas quatro combinações esperadas no navegador e na AR Rápida, lidas das formas do rosto. A troca de rosto não recomeça o movimento do corpo, por leitura do código. **Não testado** em celular real nem na AR de superfície. Visto na captura da AR Rápida em tela em pé (390 px): o segundo personagem fica quase todo fora da imagem, mesmo quando fala.
-- 28/12/2026, RA com objetos, dois personagens e criança, branch `feat/ra-dois-e-objetos`, Chromium sem GPU com câmera simulada, 390 × 844 e 844 × 390: os dois personagens e os objetos ficam na imagem, e a criança sozinha aparece menor que o adulto. Com o celular deitado, o painel de controles cobria o botão de começar e a legenda cobria os rostos; os dois foram corrigidos. **Não testado** em celular real nem na AR de superfície.
+- 28/12/2026, RA com objetos, dois personagens e criança, commit `3845aaf`, Chromium sem GPU com câmera simulada, 390 × 844 e 844 × 390: os dois personagens e os objetos ficam na imagem, e a criança sozinha aparece menor que o adulto. Com o celular deitado, o painel de controles cobria o botão de começar e a legenda cobria os rostos; os dois foram corrigidos. **Não testado** em celular real nem na AR de superfície.
+- 28/12/2026, expressões nas histórias prontas, branch `feat/rosto-nas-historias-prontas`, Chromium sem GPU: na história do convite, o sorriso de quem conta aparece ao se apresentar e continua enquanto a outra pessoa fala. As quatro histórias, nos quatro idiomas, têm as mesmas expressões nas mesmas falas (teste unitário).
 - 28/12/2026, voz de menino pela Azure real, `15fe5ce`, uma frase por idioma: 259 Hz em inglês (304 sem ajuste), 221 em espanhol (259) e 239 em francês (281). O inglês fica no tom da menina em português (257). Tempos de boca e de frase iguais aos da voz sem ajuste. O som ainda não foi julgado.
 
 ## Em aberto
@@ -427,7 +429,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 28/12/2026 | Vista que volta ou fica travada para quem assiste, e figuras próprias de sim e não | `426ef1b` |
 | 28/12/2026 | Uma voz para um personagem na história toda | `3827ac4` |
 | 28/12/2026 | Expressão por fala nos diálogos, no editor, no navegador e nas duas RAs | `126c2ba` |
-| 28/12/2026 | Objetos, dois personagens na imagem e tamanho de criança em RA; AR Rápida com o celular deitado | branch `feat/ra-dois-e-objetos` |
+| 28/12/2026 | Objetos, dois personagens na imagem e tamanho de criança em RA; AR Rápida com o celular deitado | `3845aaf` |
+| 28/12/2026 | Expressões por fala nas histórias prontas de dois personagens | branch `feat/rosto-nas-historias-prontas` |
 
 ## Como manter
 

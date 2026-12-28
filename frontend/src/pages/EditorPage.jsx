@@ -868,15 +868,19 @@ export default function EditorPage() {
     try {
       // The words of questions and options get a voice before the save, so the
       // player can say them. Best effort: what fails is read by the device's
-      // own voice in the player. The scene keeps no record of the voice its
-      // narration was made with, so each language's default voice says these.
+      // own voice in the player. Said by the voice of the scene they belong to.
       await storySave.settle();
       let entries = useSceneStore.getState().storyScenes;
       const missing = missingAudio(entries).slice(0, 40);
       if (missing.length) {
+        const voicesOf = {};
+        await Promise.all([...new Set(missing.map((m) => entries[m.entry].sceneId))].map(async (id) => {
+          const { currentSceneId: onBench, voices: here } = useSceneStore.getState();
+          voicesOf[id] = id === onBench ? here?.[0] : (await getScene(id).catch(() => null))?.content?.avatar?.voices;
+        }));
         const made = await Promise.all(missing.map(async (m) => {
           try {
-            const { audioBase64 } = await generateTTS(m.text, defaultVoiceFor(m.language));
+            const { audioBase64 } = await generateTTS(m.text, voicesOf[entries[m.entry].sceneId]?.[m.language] || defaultVoiceFor(m.language));
             const bytes = Uint8Array.from(atob(audioBase64), (c) => c.charCodeAt(0));
             return { ...m, url: await uploadAudio(new Blob([bytes], { type: 'audio/mpeg' })) };
           } catch {

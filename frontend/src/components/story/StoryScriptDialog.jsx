@@ -8,6 +8,7 @@ import {
 } from '../../api/sceneApi';
 import { useSceneStore } from '../../store/useSceneStore';
 import { packCues } from '../../utils/mouthCues';
+import { missingAudio, withAudio } from '../../utils/interactionDraft';
 import { baseLanguage } from '../../utils/narration';
 import { voiceForCharacter } from '../../utils/characterVoice';
 import { READY_CHARACTERS, readyModelUrl } from '../../utils/readyCharacters';
@@ -208,10 +209,14 @@ export default function StoryScriptDialog({ from = 'ai', onClose, onCreated }) {
       ]);
       const saved = await Promise.all(scenes.map((s, i) => saveScene(sceneToSave(s, { modelUrl: who, language, voice, recording: recordings[i] || {} }))));
       const ids = saved.map((s) => s.sceneId);
+      const entries = entriesOf(script, ids, { language, pictograms });
+      // By the same voice as the scenes: unrecorded, the question was read by the
+      // device's own, and another person seemed to have come in.
+      const cues = await Promise.all(missingAudio(entries).map(async (m) => ({ ...m, url: (await record(m.text, voice))?.audioUrl })));
       onCreated({
-        entries: entriesOf(script, ids, { language, pictograms }),
+        entries: withAudio(entries, cues),
         titles: Object.fromEntries(ids.map((id, i) => [id, scenes[i].title.trim()])),
-        message: t(recordings.every(Boolean) ? 'scReady' : 'scNoVoice'),
+        message: t(recordings.every(Boolean) && cues.every((c) => c.url) ? 'scReady' : 'scNoVoice'),
       });
     } catch {
       setError(t('scCreateFailed'));
@@ -313,7 +318,8 @@ export default function StoryScriptDialog({ from = 'ai', onClose, onCreated }) {
                 {before && <button type="button" className={SECONDARY} disabled={Boolean(busy)} onClick={undo}>{t('scUndo')}</button>}
               </div>
             </form>}
-            <fieldset>
+            {/* A fieldset is as wide as its content unless told otherwise: the row pushed the whole review sideways. */}
+            <fieldset className="min-w-0">
               <legend className={`${LABEL} mb-1`}>{t('scWho')}</legend>
               <div className="flex gap-2 overflow-x-auto pb-2">
                 {people.map((c) => {

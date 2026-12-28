@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { storyIsUnsaved, storySignature, storyToOpen } from './storyDraft';
+import { storyIsUnsaved, storyPayload, storySignature, storyToOpen } from './storyDraft';
 
 const scene = (sceneId, more) => ({ sceneId, transitionText: '', durationSeconds: 8, nodeId: `node${sceneId}`, ...more });
 const saved = (state, version = 3) => ({ ...state, storySaved: { storyId: state.currentStoryId, version, signature: storySignature(state) } });
@@ -29,5 +29,13 @@ describe('which copy to open', () => {
   it('takes the server’s when nothing here is unsent, or for another story', () => {
     expect(storyToOpen(story, 'A', 9)).toBe('server');
     expect(storyToOpen(edited, 'B', 3)).toBe('server');
+  });
+});
+
+describe('the language a story is sent with', () => {
+  it('is the one of the scene on the bench, not always English, and is no edit by itself', () => {
+    expect(storyPayload({ ...story, narrationLanguage: 'es' }, 'x').metadata.language).toBe('es');
+    expect(storyPayload(story, 'x').metadata.language).toBe('pt');
+    expect(storyIsUnsaved({ ...story, narrationLanguage: 'fr' })).toBe(false);
   });
 });

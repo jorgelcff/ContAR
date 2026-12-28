@@ -1,5 +1,6 @@
 import { forSave } from './interactionDraft';
 import { normalizeAdvanceOn } from './sceneAdvance';
+import { baseLanguage } from './narration';
 
 /**
  * The story as it is sent, and whether what is on screen has been sent.
@@ -9,10 +10,10 @@ import { normalizeAdvanceOn } from './sceneAdvance';
  * on 2026-12-27: five scenes and a question on screen, none on the server, and
  * a note gone after a reload.
  */
-export function storyPayload({ currentStoryId, storyTitle, storyDescription, storyScenes }, untitled) {
+export function storyPayload({ currentStoryId, storyTitle, storyDescription, storyScenes, narrationLanguage }, untitled) {
   return {
     storyId: currentStoryId || undefined,
-    metadata: { title: storyTitle || untitled, description: storyDescription || '', language: 'en' },
+    metadata: { title: storyTitle || untitled, description: storyDescription || '', language: baseLanguage(narrationLanguage) || 'pt' },
     scenes: (storyScenes || []).map((item, index) => ({
       sceneId: item.sceneId,
       order: index,
@@ -28,7 +29,10 @@ export function storyPayload({ currentStoryId, storyTitle, storyDescription, sto
 
 /** What tells two states of a story apart. Ids given on the way are not an edit. */
 export function storySignature(state) {
-  const { storyId, metadata, scenes } = storyPayload(state, '');
+  // The language is the one of the scene on the bench: going to another scene is
+  // no edit. Fixed at what it always was, or every story saved before would look unsent.
+  const { storyId, metadata: { title, description }, scenes } = storyPayload(state, '');
+  const metadata = { title, description, language: 'en' };
   const linked = new Set(scenes.flatMap((s) => [s.interaction?.next, ...(s.interaction?.options || []).map((o) => o.next)]).filter(Boolean));
   return JSON.stringify([storyId, metadata, scenes.map((s) => ({ ...s, nodeId: linked.has(s.nodeId) ? s.nodeId : '' }))]);
 }

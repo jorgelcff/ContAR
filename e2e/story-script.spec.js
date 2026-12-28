@@ -152,9 +152,12 @@ test.describe('A story begun from a template', () => {
   test('is read first, then has its place, expression and voice', async ({ page, request }) => {
     test.setTimeout(90_000);
     const spoken = [];
+    let recorded = 0;
     // The AI is off here, as in production: templates do not depend on it.
     const { asked, story, scene: getScene, scenes } = await open(page, request, { on: false });
-    await page.route('**/api/tts/generate', (r) => { spoken.push(r.request().postDataJSON()); return r.fulfill({ status: 503, json: { error: 'off' } }); });
+    await page.route('**/api/tts/generate', (r) => { spoken.push(r.request().postDataJSON()); return r.fulfill({ json: { audioBase64: 'AAAA', visemeTimeline: [], sentenceTimeline: [] } }); });
+    await page.route('**/api/media/audio**', (r) => { recorded += 1; return r.fulfill({ json: { url: `https://audio.e2e.test/${recorded}.mp3` } }); });
+    await page.route('https://audio.e2e.test/**', (r) => r.fulfill({ status: 404 }));
     await templates(page).click();
     const dialog = page.getByRole('dialog', { name: 'Começar com um modelo' });
     await expect(dialog.locator('[data-template]')).toHaveCount(6);
@@ -165,6 +168,8 @@ test.describe('A story begun from a template', () => {
     // Nothing on this screen speaks of an AI that had no part in it.
     await expect(dialog.getByText(/\bIA\b|OpenAI/)).toHaveCount(0);
     await expect(dialog.getByLabel('O que deve mudar?')).toHaveCount(0);
+    // Nothing pushes the review sideways: the row of characters did.
+    expect(await dialog.locator('[data-script-flow]').evaluate((f) => f.parentElement.scrollWidth - f.parentElement.clientWidth)).toBeLessThanOrEqual(0);
     await expect(dialog.getByRole('button', { name: 'Blusa rosa', exact: false }).first()).toHaveAttribute('aria-pressed', 'true');
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/template.png` });
     await dialog.getByLabel('Palavras do cartão').first().fill('Pedir para jogar');
@@ -182,6 +187,10 @@ test.describe('A story begun from a template', () => {
     expect(content.avatar.modelUrl).toMatch(/child-pink-top\.glb$/);
     expect(new Set(spoken.map((s) => s.voiceId))).toEqual(new Set(['pt-BR-LeticiaNeural']));
     expect(asked).toEqual([]);
+    // The question and its cards too: unrecorded, the device's own voice read them.
+    expect(spoken.map((s) => s.text)).toEqual(expect.arrayContaining(['O que eu posso fazer?', 'Pedir para jogar', 'Olhar o jogo primeiro']));
+    expect([saved[0].interaction.prompt, ...saved[0].interaction.options.map((o) => o.label)].every((w) => /audio\.e2e\.test/.test(w.pt.audioUrl))).toBe(true);
+    expect((await story()).metadata.language).toBe('pt');
 
     // On the bench: the place is drawn, and the Fala tab keeps the character's voice.
     await expect(page.locator('[data-face]').first()).toHaveAttribute('data-face', /^warmth/, { timeout: 30000 });
@@ -189,6 +198,17 @@ test.describe('A story begun from a template', () => {
     await page.locator('[data-tour="tab-fala"]').click();
     await expect(page.getByRole('combobox', { name: 'Voz' }).first()).toHaveValue('pt-BR-LeticiaNeural', { timeout: 15000 });
     await expect(templates(page)).toHaveCount(0);
+
+    // A question changed later, from another scene's bench, is still said by its own scene's voice.
+    await page.locator('[data-scene-card]').nth(1).getByRole('button').first().click();
+    await expect(page).toHaveURL(new RegExp(saved[1].sceneId));
+    await page.locator('[data-question-button]').first().click();
+    const question = page.getByRole('dialog', { name: 'No fim desta cena' });
+    await question.getByLabel('A pergunta, dita depois da narração').fill('O que eu faço agora?');
+    await question.getByRole('button', { name: 'Pronto' }).click();
+    await page.locator('[data-tour="tab-historia"]').click();
+    await page.getByRole('button', { name: /atualizar história|salvar história/i }).click();
+    await expect.poll(() => spoken.at(-1), { timeout: 15000 }).toMatchObject({ text: 'O que eu faço agora?', voiceId: 'pt-BR-LeticiaNeural' });
   });
 
   test('can be put back for another, and fits a phone', async ({ page, request }) => {

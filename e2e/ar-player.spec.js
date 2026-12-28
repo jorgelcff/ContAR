@@ -32,6 +32,20 @@ async function publishStory(request, scenes) {
 }
 
 test.describe('A story in quick AR', () => {
+  test('can be begun with the phone on its side', async ({ page, request }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 844, height: 390 });
+    const { storyId } = await publishStory(request, [{ text: 'Primeira fala', advanceOn: 'time', durationSeconds: 60 }]);
+    await page.goto(`/ar?mode=pseudo&storyId=${storyId}`);
+    // The controls lay over this button.
+    await page.getByRole('button', { name: /iniciar história/i }).click();
+    await expect(page.getByText('Primeira fala', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: /encerrar ar/i })).toBeVisible();
+    // The words are under the character's face, not over it.
+    expect((await page.getByText('Primeira fala', { exact: true }).boundingBox()).y).toBeGreaterThan(240);
+    if (process.env.SHOTS) { await page.waitForTimeout(1500); await page.screenshot({ path: `${process.env.SHOTS}/ar-on-its-side.png` }); }
+  });
+
   test('moves on by itself, and a pause holds it', async ({ page, request }) => {
     test.setTimeout(90_000);
     const { storyId } = await publishStory(request, [

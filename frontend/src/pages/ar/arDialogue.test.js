@@ -13,6 +13,29 @@ const raw = (x, { z = 0, yaw = 0, scale = 1 } = {}) => ({
   transform: { position: [x, 0, z], rotation: [0, yaw, 0], scale: [scale, scale, scale] },
 });
 
+describe('the things of a scene in AR', () => {
+  it('stand around the first character as in the editor, and stay when it changes', () => {
+    const root = new THREE.Group();
+    const dialogue = new ARDialogue({ modelRoot: root, loader: { load: () => {} } });
+    const first = new THREE.Group();
+    first.scale.setScalar(1.2);
+    root.add(first);
+    dialogue.setScene({ first: raw(-0.4), second: null, motion: {} });
+    dialogue.setProps([{ id: 'table', x: 0.6, z: 0.5 }]);
+    root.updateMatrixWorld(true);
+    const table = root.getObjectByName('stage_set').children[0].getWorldPosition(new THREE.Vector3());
+    expect(table.x).toBeCloseTo(1.2);
+    expect(table.y).toBeCloseTo(0);
+    expect(table.z).toBeCloseTo(0.6);
+    expect(dialogue.primary()).toBe(first);
+    expect(dialogue.spread().map((i) => i.x)).toEqual([0, 1.2]);
+    dialogue.setProps([]);
+    expect(dialogue.spread()).toHaveLength(1);
+    dialogue.dispose();
+    expect(root.getObjectByName('stage_set')).toBeUndefined();
+  });
+});
+
 describe('the second character in AR', () => {
   it('keeps the editor’s gap and relative size at the first one’s AR scale, on the floor', () => {
     const primary = new THREE.Group();

@@ -167,7 +167,7 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   senão apaga a emoção. `data-face` só diz a emoção que as formas mostram de verdade (`FaceMood.shown`).
 - **Cenário e objetos**: `utils/stageSet.js` (listas, limites, lugares no palco; o servidor repete em `backend/utils/stageSet.js`: mude os dois),
   formas por código em `components/3d/stageShapes.js`, no palco por `StageSet.js`. Sem cenário é o padrão, e nada é gravado. O meio fica livre: em tela em pé
-  os lados se aproximam (`fit`, há teste). Miniaturas em `public/stage`. Não aparece em RA, na capa nem na abertura.
+  os lados se aproximam (`fit`, há teste). Miniaturas em `public/stage`. Não aparece na capa nem na abertura. Em RA vão só os objetos (`ARDialogue.setProps`).
 - **Nome de cena**: sempre por `utils/sceneLabel.js`, que não mostra id nem "Untitled Scene". O tutorial (`WalkthroughTour.jsx`) segue a ordem de criar uma história.
 - **Editor**: a aba Personagens escolhe e posiciona os dois; a aba Fala só tem vozes e falas.
 - **Editor no celular**: nas abas Personagens e Cena, o palco fica acima
@@ -183,7 +183,7 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   obrigatório); `ARASAAC_ENABLED=false` no servidor os desliga.
 - **AR**: `pages/ARPage.jsx` (superfície/WebXR), `pages/ar/PseudoARScene.jsx`
   (AR Rápida, a opção para iPhone). A AR Rápida espera a primeira cena antes da
-  câmera (`LoadNotice`, `utils/loadProgress.js`). AR de marcador desligado em `utils/features.js`.
+  câmera (`LoadNotice`, `utils/loadProgress.js`). Tamanho dos personagens em RA e distância em que a cena cabe na AR Rápida: `utils/arFraming.js`. AR de marcador desligado em `utils/features.js`.
 - **Vozes**: `utils/ttsVoices.js`, gerado do catálogo real da Azure (região eastus). As de menino (`…:boy`, uma por idioma) são as de menina mais graves, feitas em `PITCHED` no `ttsController.js`: mude os dois.
   Uma voz na história toda: `utils/storyVoice.js` e `components/story/StoryVoiceDialog.jsx`. Gravação sem `mouth` é do autor e não se troca. A cena aberta muda pelo editor, as outras direto no servidor.
 - **Mediação** (papéis, grupos, convites): `docs/mediacao.md`. O acesso é decidido

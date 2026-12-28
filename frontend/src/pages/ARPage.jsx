@@ -15,6 +15,7 @@ import useAudio from '../hooks/useAudio';
 import usePlayback from '../hooks/usePlayback';
 import { voiceFromAudio } from '../hooks/narrationVoice';
 import { useCalm, useViewerPrefs } from '../store/useViewerPrefs';
+import { stageFromContent } from '../utils/stageSet';
 import { faceOf } from '../utils/faceMood';
 import { calmPreset, captionMode } from '../utils/viewerPrefs';
 import PlayerSettings from '../components/player/PlayerSettings';
@@ -55,7 +56,7 @@ const SceneCanvas = lazy(() => import('../components/3d/SceneCanvas'));
 // every render would retrigger the narration-timeline effect for no reason.
 const EMPTY_SENTENCE_TIMELINE = [];
 
-function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language = '', narrativeAudioUrl, narrativeText, narrativeMouth = '', narrativeIsFallback, posePreset, face = '', displayMode, onBack }) {
+function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language = '', narrativeAudioUrl, narrativeText, narrativeMouth = '', narrativeIsFallback, posePreset, face = '', displayMode, alone = null, onBack }) {
   const { t } = useTranslation();
   const containerRef = useRef(null);
   // Root handed to WebXR as the dom-overlay: transparent and click-through, so
@@ -116,7 +117,7 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
     ready: arActive && !loadingModel && (avatarPlaced || Boolean(error)) && (!secondWanted || secondWanted === secondSettled),
     language,
   });
-  const dialogue = useARDialogue(story, storyId);
+  const dialogue = useARDialogue(story, storyId, alone);
   if (secondWanted !== dialogue.secondUrl) setSecondWanted(dialogue.secondUrl);
   focusRef.current = dialogue.focus;
   const effectiveModelUrl = resolveSceneAvatarUrl(story, storyId, modelUrl);
@@ -610,6 +611,8 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [supported, dialogue.secondUrl, secondPose, viewer.calm, JSON.stringify(dialogue.second?.transform), JSON.stringify(dialogue.first?.transform)]);
   useEffect(() => { dialogueRef.current?.feel(dialogue.secondFace); }, [dialogue.secondFace]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { dialogueRef.current?.setProps(dialogue.props); }, [supported, JSON.stringify(dialogue.props)]);
   useEffect(() => {
     dialogueRef.current?.setMotion(motionRef.current);
   }, [motionRef, viewer.calm]);
@@ -1030,6 +1033,7 @@ export default function ARPage() {
         posePreset={effectivePosePreset}
         face={effectiveFace}
         displayMode={effectiveTextDisplayMode}
+        alone={fetchedScene?.content}
         onBack={backToChooser}
       />
     );
@@ -1054,6 +1058,7 @@ export default function ARPage() {
         posePreset={effectivePosePreset}
         face={effectiveFace}
         displayMode={effectiveTextDisplayMode}
+        alone={fetchedScene?.content}
         onBack={backToChooser}
       />
     );
@@ -1393,6 +1398,10 @@ function ThreeJsFallbackScene({ modelUrl, storyId, language = '', narrativeAudio
     () => (dialogue.second ? secondBesideCentre(dialogue.first, dialogue.second, scale) : null),
     [dialogue.first, dialogue.second, scale],
   );
+  const propsHere = useMemo(() => {
+    const [x = 0, , z = 0] = dialogue.first?.transform?.position || [];
+    return stageFromContent(currentScene?.content).props.map((p) => ({ ...p, x: p.x - x, z: p.z - z }));
+  }, [dialogue.first, currentScene]);
 
   return (
     <div className="relative flex flex-col h-dvh bg-gray-950 text-white overflow-hidden">
@@ -1465,6 +1474,7 @@ function ThreeJsFallbackScene({ modelUrl, storyId, language = '', narrativeAudio
               lipSyncConfig={audio.lipSyncConfig}
               onAvatarStatus={(status, url) => setAvatarReport({ status, url })}
               second={secondHere}
+              props={propsHere}
               focus={dialogue.focus}
             />
           </ErrorBoundary>

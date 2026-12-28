@@ -146,6 +146,9 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 28/12/2026 | Quem assiste ganha "Voltar à vista inicial" e a opção "Travar a vista". Começa destravada | Um dedo apoiado na tela tirava o personagem de vista, sem volta. Travar por padrão tiraria de quem gosta de girar | Decisão de projeto. Só do aparelho, como o fundo simples: o perfil da criança depende do termo de consentimento |
 | 28/12/2026 | A voz de um personagem pode ser trocada em todas as cenas da história de uma vez, com a pergunta e os cartões. O que o autor gravou ou enviou não é trocado | Trocar a voz de duas histórias exigiu abrir dez cenas, e a pergunta só era regravada se o texto mudasse | Uso real, 28/12/2026. Reconhece-se a gravação própria por não ter os tempos da boca, que só o serviço de voz dá; gravações do serviço anteriores a eles também ficam, e a tela diz quantas |
 | 28/12/2026 | Cada fala de um diálogo pode ter a sua expressão. Ela começa na fala e fica no rosto daquele personagem até a próxima fala dele; sem escolha, vale a da cena | Uma expressão por cena não mostra a mudança que uma conversa traz. Se o rosto voltasse ao da cena quando o outro responde, quem acabou de dizer que está triste ficaria neutro de repente | Decisão de projeto, **a validar com especialistas**: também o quanto a mudança de rosto ajuda ou distrai |
+| 28/12/2026 | Os objetos da cena aparecem em realidade aumentada, em volta do personagem como no editor. O lugar continua fora. Muda a decisão de 27/12 | O objeto faz parte da história (a bola que se pede emprestada); o lugar ali é o de verdade | Decisão de projeto |
+| 28/12/2026 | Em RA todo personagem com medida de pessoa (0,7 a 2,4 m no arquivo) aparece na mesma proporção, 1,2 vez o tamanho natural. Antes cada um era esticado para 2,2 m | Uma criança de 1,43 m aparecia do tamanho de um adulto | Medido nos arquivos, 28/12/2026. O 1,2 mantém o personagem padrão como era; se deveria ser tamanho natural, **falta decidir** com teste em aparelho |
+| 28/12/2026 | Na AR Rápida, com dois personagens ou com objetos, a cena fica centrada e recua até caber na imagem, no máximo a 4 m. Um personagem só fica onde sempre ficou, a 1,8 m | Com o celular em pé, a câmera mostra 1,2 m de largura a essa distância, e o segundo personagem ficava fora mesmo falando | Cálculo pelo campo de visão usado, confirmado em capturas de tela |
 
 ### O criador diante das 17 diretrizes de Zhang et al.
 
@@ -330,7 +333,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - 28/12/2026, histórias com dois personagens, branch `feat/modelos-com-dois`, Chromium sem GPU, em 1280 e em 390 px: criar as quatro e conferir falas, quem diz cada uma, vozes pedidas e posição. As quatro foram vistas em imagem, na abertura, em uma resposta e tocando no celular. **Defeito achado e corrigido, também nas histórias que já existiam:** no celular, o balão centrado em quem fala saía da tela e escondia o começo das frases. Agora ele fica inteiro na tela, com a ponta sobre quem fala. O serviço de voz foi simulado. **Não testado** em celular real nem em RA com aparelho.
 - 28/12/2026, vista de quem assiste, branch `feat/vista-travada`, Chromium sem GPU, em 390 px. **Defeito achado e corrigido:** arrastar a imagem com o mouse pulava para a próxima cena, porque soltar o botão conta como clique. O teste falha sem a correção. **Não testado** com dedo em celular real.
 - 28/12/2026, uma voz para a história toda, commit `3827ac4`, Chromium sem GPU, serviço de voz simulado: cinco cenas de diálogo, com o serviço recusando no meio. Só mudaram as falas do personagem escolhido, e continuar refez apenas o que faltava. **Não testado** com o serviço real nem com história publicada.
-- 28/12/2026, expressão por fala, branch `feat/expressao-por-fala`, Chromium sem GPU: num diálogo de quatro falas, os dois rostos passaram pelas quatro combinações esperadas no navegador e na AR Rápida, lidas das formas do rosto. A troca de rosto não recomeça o movimento do corpo, por leitura do código. **Não testado** em celular real nem na AR de superfície. Visto na captura da AR Rápida em tela em pé (390 px): o segundo personagem fica quase todo fora da imagem, mesmo quando fala.
+- 28/12/2026, expressão por fala, commit `126c2ba`, Chromium sem GPU: num diálogo de quatro falas, os dois rostos passaram pelas quatro combinações esperadas no navegador e na AR Rápida, lidas das formas do rosto. A troca de rosto não recomeça o movimento do corpo, por leitura do código. **Não testado** em celular real nem na AR de superfície. Visto na captura da AR Rápida em tela em pé (390 px): o segundo personagem fica quase todo fora da imagem, mesmo quando fala.
+- 28/12/2026, RA com objetos, dois personagens e criança, branch `feat/ra-dois-e-objetos`, Chromium sem GPU com câmera simulada, 390 × 844 e 844 × 390: os dois personagens e os objetos ficam na imagem, e a criança sozinha aparece menor que o adulto. Com o celular deitado, o painel de controles cobria o botão de começar e a legenda cobria os rostos; os dois foram corrigidos. **Não testado** em celular real nem na AR de superfície.
 - 28/12/2026, voz de menino pela Azure real, `15fe5ce`, uma frase por idioma: 259 Hz em inglês (304 sem ajuste), 221 em espanhol (259) e 239 em francês (281). O inglês fica no tom da menina em português (257). Tempos de boca e de frase iguais aos da voz sem ajuste. O som ainda não foi julgado.
 
 ## Em aberto
@@ -352,7 +356,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - [ ] Observar terapeutas e professores usando o criador: se entendem as abas, os controles e os nomes das silhuetas
 - [x] Levar o criador para dentro do editor e permitir reabrir um personagem salvo para mudar (27/12/2026)
 - [ ] Detalhes de caimento a melhorar: pontas do véu levantam nos ombros, a barriga passa um pouco da cintura da saia no corpo maior, e um resto de sombra aparece no tornozelo sob a saia
-- [ ] Em RA, um personagem criança sozinho aparece do mesmo tamanho que um adulto; com dois, a diferença se mantém
+- [x] Em RA, um personagem criança sozinho aparecia do mesmo tamanho que um adulto (corrigido em 28/12/2026)
+- [ ] Conferir em celular real o tamanho dos personagens e dos objetos em RA, e o recuo com dois personagens
 - [ ] Personagens do Rocketbox: ver em celular real, em RA e com voz real; validar com especialistas quais profissões faltam. O capacete de bombeiro e alguns uniformes são de fora do Brasil
 - [x] Decidir qual corpo fica no criador: o do MakeHuman (25/12/2026)
 - [ ] Ver o corpo novo em celular real, em RA e com voz real, agora que é o único do criador
@@ -421,7 +426,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 28/12/2026 | Histórias prontas com dois personagens, e balão de fala inteiro na tela do celular | `15fe5ce` |
 | 28/12/2026 | Vista que volta ou fica travada para quem assiste, e figuras próprias de sim e não | `426ef1b` |
 | 28/12/2026 | Uma voz para um personagem na história toda | `3827ac4` |
-| 28/12/2026 | Expressão por fala nos diálogos, no editor, no navegador e nas duas RAs | branch `feat/expressao-por-fala` |
+| 28/12/2026 | Expressão por fala nos diálogos, no editor, no navegador e nas duas RAs | `126c2ba` |
+| 28/12/2026 | Objetos, dois personagens na imagem e tamanho de criança em RA; AR Rápida com o celular deitado | branch `feat/ra-dois-e-objetos` |
 
 ## Como manter
 

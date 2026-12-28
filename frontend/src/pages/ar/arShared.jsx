@@ -23,8 +23,11 @@ import { VRMLoaderPlugin } from '@pixiv/three-vrm';
 import { LipSyncController } from '../../controllers/LipSyncController';
 import { injectSyntheticJaw } from '../../utils/syntheticJaw';
 import { AvatarActor } from '../../components/3d/AvatarActor';
+import { StageSet } from '../../components/3d/StageSet';
 import { DialogueStage } from '../../components/3d/DialogueStage';
 import { createSpeechMouth, SHUT } from '../../utils/speechMouth';
+import { AR_PER_METRE, arScale } from '../../utils/arFraming';
+import { PROPS, stageFromContent } from '../../utils/stageSet';
 import { faceOf } from '../../utils/faceMood';
 import { secondCharacter } from '../../utils/dialogue';
 import { useDialogueEnabled } from '../../hooks/useAppConfig';
@@ -83,15 +86,10 @@ export function fitModelToGround(model) {
   const box = new THREE.Box3().setFromObject(model);
   if (box.isEmpty()) return;
   const center = box.getCenter(new THREE.Vector3());
-  const size = box.getSize(new THREE.Vector3());
-  model.position.x -= center.x;
-  model.position.z -= center.z;
-  model.position.y -= box.min.y;
-  const maxDimension = Math.max(size.x, size.y, size.z);
-  if (maxDimension > 0) {
-    const baseScale = 1 / maxDimension;
-    model.scale.setScalar(baseScale * 2.2);
-  }
+  const k = arScale(box.getSize(new THREE.Vector3()));
+  model.scale.multiplyScalar(k);
+  // What it is off by grows with it.
+  model.position.set(-center.x * k, -box.min.y * k, -center.z * k);
 }
 
 // When playing a story, each scene can specify its own avatar — falls back
@@ -146,9 +144,10 @@ export function ARNarration({ mode, text }) {
     );
   }
 
-  // subtitle (default)
+  // subtitle (default). On a phone on its side that height is the faces': just
+  // above the minimized controls instead.
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-44 z-20 flex justify-center px-4">
+    <div className="pointer-events-none absolute inset-x-0 bottom-44 [@media(max-height:500px)]:bottom-20 z-20 flex justify-center px-4">
       <div className="max-w-lg rounded-lg bg-gray-900/70 px-4 py-2 text-center text-sm font-medium text-white backdrop-blur-sm">
         {text}
       </div>
@@ -254,13 +253,16 @@ export function useARViewer(poseRigRef, { posePreset, displayMode }) {
 // ── A dialogue in AR (docs/historias-interativas.md, section 5) ─────────────
 // The scene's second character, unless the server has dialogue off, and
 // whether the first one is listening now.
-export function useARDialogue(story, storyId) {
+export function useARDialogue(story, storyId, alone = null) {
   const enabled = useDialogueEnabled();
-  const content = storyId ? story.currentScene?.content : null;
-  const second = secondCharacter(content, { enabled });
+  const content = storyId ? story.currentScene?.content : alone;
+  // A scene opened by itself has one narrator here.
+  const second = secondCharacter(storyId ? content : null, { enabled });
   const secondUrl = second ? normalizeAvatarUrl(second.modelUrl) : '';
   return {
     first: content?.avatar || null,
+    // The scene's things come along; its place does not: the real one is there.
+    props: stageFromContent(content).props,
     second: secondUrl ? second : null,
     secondUrl,
     secondFace: story.lineFaces?.[1] || faceOf(second),
@@ -329,6 +331,8 @@ export class ARDialogue {
     this.first = null;
     this.secondRaw = null;
     this.mouth = createSpeechMouth();
+    this.things = null;
+    this.props = [];
     this.stage = new DialogueStage({
       parent: modelRoot,
       loader,
@@ -349,10 +353,49 @@ export class ARDialogue {
     this.secondRaw = second;
     const url = second ? normalizeAvatarUrl(second.modelUrl) : '';
     this.stage.setSecond(url ? { modelUrl: url, posePreset: posePreset || second.posePreset || 'idle', face } : null, { motion });
+    this._placeProps();
   }
 
-  /** The first character has (re)arrived: stand the second beside it again. */
-  primaryArrived() { this.stage.replace(); }
+  /** The scene's things, standing around the first character as in the editor. */
+  setProps(props) {
+    this.props = props;
+    if (!this.things) {
+      if (!props.length) return;
+      this.things = new StageSet(this.root);
+      this.things.group.userData.dialogueStage = true;
+    }
+    this.things.set('', props);
+    this._placeProps();
+  }
+
+  /** How many AR metres one of the editor's is: the first character's measure. */
+  _measure() {
+    const primary = this.primary();
+    return (primary?.scale.x || AR_PER_METRE) / offsetOf(this.first).scale;
+  }
+
+  _placeProps() {
+    if (!this.things) return;
+    const k = this._measure();
+    const { x, z } = offsetOf(this.first);
+    this.things.group.scale.setScalar(k);
+    this.things.group.position.set(-x * k, 0, -z * k);
+  }
+
+  /** What stands here, for utils/arFraming.js, at 100%. */
+  spread() {
+    const k = this._measure();
+    const a = offsetOf(this.first);
+    const at = (p, half) => ({ x: (p.x - a.x) * k, z: (p.z - a.z) * k, half });
+    return [
+      { x: 0, z: 0, half: 0.4 },
+      ...(this.stage.model ? [at(offsetOf(this.secondRaw), 0.4)] : []),
+      ...this.props.map((p) => at(p, (PROPS.find((q) => q.id === p.id)?.reach?.[0] || 0.2) * k)),
+    ];
+  }
+
+  /** The first character has (re)arrived: stand the rest around it again. */
+  primaryArrived() { this.stage.replace(); this._placeProps(); }
 
   /** Before asking for the same second character again. */
   forgetSecond() { this.stage.forget(); }
@@ -368,7 +411,7 @@ export class ARDialogue {
     this.stage.frame({ delta, primary: primaryRig, focus: this.stage.actor ? focus : null, mouth, still });
   }
 
-  dispose() { this.stage.dispose(); }
+  dispose() { this.stage.dispose(); this.things?.dispose(); this.things = null; }
 }
 
 // ── Story player overlay (shared UI across modes) ─────────────────────────────
@@ -434,8 +477,8 @@ export function StoryOverlay({ story, storyId, compact = false, bare = false, ba
 
   if (!story.hasStarted) {
     return (
-      <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-gray-900/65 backdrop-blur-sm">
-        <div className="mx-6 w-full max-w-sm rounded-2xl border border-white/10 bg-gray-900/90 p-6 text-center">
+      <div className="pointer-events-auto absolute inset-0 z-30 flex justify-center overflow-y-auto bg-gray-900/65 py-3 backdrop-blur-sm">
+        <div className="mx-6 my-auto w-full max-w-sm rounded-2xl border border-white/10 bg-gray-900/90 p-6 text-center">
           <p className="text-xs uppercase tracking-[0.2em] text-cyan-300 mb-2">{t('arStoryInAr')}</p>
           <h2 className="text-xl font-bold text-white mb-1">{story.story?.metadata?.title}</h2>
           <p className="text-sm text-gray-400 mb-5">{t('arScenesCount', { count: story.scenes.length })}</p>

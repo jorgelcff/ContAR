@@ -37,6 +37,7 @@ const EMPTY_SENTENCE_TIMELINE = [];
 import { enterFullscreen, exitFullscreen } from '../../utils/fullscreen';
 import { calmPreset } from '../../utils/viewerPrefs';
 // The dialogue's names apart from the import above, which other work touches.
+import { standBack } from '../../utils/arFraming';
 import { ARDialogue, LoadNotice, useARDialogue } from './arShared';
 import useAfter from '../../hooks/useAfter';
 import { loadPercent } from '../../utils/loadProgress';
@@ -59,7 +60,7 @@ function useHeight() {
   return [ref, height];
 }
 
-export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, language = '', narrativeAudioUrl, narrativeText, narrativeMouth = '', narrativeIsFallback, posePreset, face = '', displayMode, onBack }) {
+export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, language = '', narrativeAudioUrl, narrativeText, narrativeMouth = '', narrativeIsFallback, posePreset, face = '', displayMode, alone = null, onBack }) {
   const { t } = useTranslation();
   const containerRef = useRef(null);
   const videoRef = useRef(null);
@@ -70,6 +71,8 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
   const loaderRef = useRef(null);
   const streamRef = useRef(null);
   const scaleRef = useRef(initialScale);
+  // Which way the camera looked when the scene was put in front of it.
+  const anchorRef = useRef(null);
   // Pose / animation rig (matches the editor's poses & animation clips)
   const poseRigRef = useRef(null);
   const clockRef = useRef(new THREE.Clock());
@@ -119,7 +122,7 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
   // A dialogue's second character (ARDialogue in ./arShared.jsx).
   const dialogueRef = useRef(null);
   const focusRef = useRef(null);
-  const dialogue = useARDialogue(story, storyId);
+  const dialogue = useARDialogue(story, storyId, alone);
   if (secondWanted !== dialogue.secondUrl) setSecondWanted(dialogue.secondUrl);
   focusRef.current = dialogue.focus;
   // The bubble goes over whoever says the line.
@@ -218,6 +221,26 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
     return before && step(before) === step({ loaded, total }) ? was : { ...was, [url]: { loaded, total } };
   });
 
+  // Stands the scene where it was anchored, as far back as it needs to be all
+  // in the picture (utils/arFraming.js). Not by the size slider: stepping back
+  // as it grows would undo what the slider was moved for.
+  const stand = () => {
+    const camera = cameraRef.current;
+    const modelRoot = modelRootRef.current;
+    const forward = anchorRef.current;
+    if (!camera || !modelRoot || !forward) return;
+    const { middle, distance } = standBack(dialogueRef.current?.spread() || [], { aspect: camera.aspect, fov: camera.fov, near: PLACEMENT_DISTANCE });
+    // Facing the viewer, its right is the viewer's too.
+    modelRoot.rotation.y = Math.atan2(-forward.x, -forward.z);
+    modelRoot.position.set(
+      camera.position.x + forward.x * distance + forward.z * middle,
+      camera.position.y - CAMERA_HEIGHT,
+      camera.position.z + forward.z * distance - forward.x * middle,
+    );
+  };
+  const standRef = useRef(stand);
+  useEffect(() => { standRef.current = stand; });
+
   // Re-anchors the avatar in front of wherever the camera is currently facing.
   const placeInFront = () => {
     const camera = cameraRef.current;
@@ -227,15 +250,8 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
     forward.y = 0;
     if (forward.lengthSq() < 1e-6) forward.set(0, 0, -1);
     forward.normalize();
-    modelRoot.position.set(
-      camera.position.x + forward.x * PLACEMENT_DISTANCE,
-      camera.position.y - CAMERA_HEIGHT,
-      camera.position.z + forward.z * PLACEMENT_DISTANCE
-    );
-    modelRoot.rotation.y = Math.atan2(
-      camera.position.x - modelRoot.position.x,
-      camera.position.z - modelRoot.position.z
-    );
+    anchorRef.current = forward;
+    stand();
     modelRoot.visible = true;
   };
 
@@ -397,6 +413,7 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       renderer.setSize(width, height);
+      standRef.current(); // a phone turned on its side sees more across
     });
     resizeObserver.observe(container);
 
@@ -526,6 +543,12 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
   }, [attempt, dialogue.secondUrl, secondPose, viewer.calm, JSON.stringify(dialogue.second?.transform), JSON.stringify(dialogue.first?.transform)]);
   useEffect(() => { dialogueRef.current?.feel(dialogue.secondFace); }, [dialogue.secondFace]);
   useEffect(() => {
+    dialogueRef.current?.setProps(dialogue.props);
+    stand();
+  // And again once each character is there, since they are what is measured.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(dialogue.props), firstSettled, secondSettled, dialogue.secondUrl]);
+  useEffect(() => {
     dialogueRef.current?.setMotion(motionRef.current);
   }, [motionRef, viewer.calm]);
 
@@ -623,7 +646,9 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
         </div>
       )}
 
-      <div ref={panelRef} className={`absolute z-30 rounded-2xl border border-white/10 bg-black/80 backdrop-blur-sm md:left-1/2 md:right-auto md:w-130 md:-translate-x-1/2 ${controlsMin ? 'bottom-3 left-3 right-3 p-2' : 'bottom-4 left-4 right-4 p-3'}`}>
+      {/* On a phone on its side the panel lay over the card's start button, and
+          the story could not be begun: there it waits for the start. */}
+      <div ref={panelRef} className={`${storyId && !story.hasStarted ? '[@media(max-height:500px)]:hidden' : ''} absolute z-30 rounded-2xl border border-white/10 bg-black/80 backdrop-blur-sm md:left-1/2 md:right-auto md:w-130 md:-translate-x-1/2 ${controlsMin ? 'bottom-3 left-3 right-3 p-2' : 'bottom-4 left-4 right-4 p-3'}`}>
         {/* Minimized it is one row, the toggle beside the button that ends
             the AR: a row of its own for the word "Controls" cost a third of
             the panel's 120 px. */}

@@ -47,6 +47,9 @@ export const TEMPLATES = [
   { id: 'help', character: 'gray-polo', place: 'cafeteria', face: 'neutral', props: [at('table', 1.2, -0.3), at('lunch', 1.2, -0.3)], ...withOther('blue-shirt'), felt: IN_NEED, pictures: [32648, 7020, 4610] },
   // The one answer that is a gesture shows it; every other scene stands and talks.
   { id: 'greet', character: 'gray-tshirt', place: 'clinic', face: 'neutral', props: [], ...withOther('white-coat-tie'), felt: HELLO, pictures: [38568, 6522, 6071], poses: { 1: 'wave' } },
+  { id: 'turn', character: 'child-blue-sweater', place: 'playground', face: 'neutral', props: [at('ball', 1.1, 0.15)], ...withOther('child-green-dress'), felt: HELLO, pictures: [7217, 31892, 25083] },
+  { id: 'change', character: 'child-pink-top', place: 'home', face: 'neutral', props: [], ...withOther('blue-shirt'), felt: IN_NEED, pictures: [7217, 6517, 5988] },
+  { id: 'unclear', character: 'red-sweater', place: 'cafeteria', face: 'neutral', props: [at('table', 1.2, -0.3)], ...withOther('floral-shirt'), felt: IN_NEED, pictures: [36398, 16823, 2380] },
 ];
 
 /** What the list shows of a template. */

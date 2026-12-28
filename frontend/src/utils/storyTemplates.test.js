@@ -43,7 +43,7 @@ describe.each(every.filter(([id]) => TEMPLATES.find((m) => m.id === id).other))(
     expect(ending.lines).toBeUndefined();
   });
   it('has a feeling on the face only before the question, and only on who tells it', () => {
-    expect(opening.lines.map((l) => l.face)).toEqual(['warmth', undefined, ['return', 'help'].includes(id) ? 'worry' : 'neutral']);
+    expect(opening.lines.map((l) => l.face)).toEqual(['warmth', undefined, ['return', 'help', 'change', 'unclear'].includes(id) ? 'worry' : 'neutral']);
     answers.forEach((a) => a.scene.lines.forEach((l) => expect(l).not.toHaveProperty('face')));
   });
   it('puts between quotation marks all the other says, for it is said aloud', () => {

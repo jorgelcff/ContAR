@@ -160,7 +160,7 @@ test.describe('A story begun from a template', () => {
     await page.route('https://audio.e2e.test/**', (r) => r.fulfill({ status: 404 }));
     await templates(page).click();
     const dialog = page.getByRole('dialog', { name: 'Começar com um modelo' });
-    await expect(dialog.locator('[data-template]')).toHaveCount(6);
+    await expect(dialog.locator('[data-template]')).toHaveCount(9);
     if (process.env.SHOTS) { await page.waitForTimeout(800); await page.screenshot({ path: `${process.env.SHOTS}/list.png` }); }
     await dialog.getByRole('button', { name: /^Entrar numa brincadeira/ }).click();
 
@@ -284,7 +284,7 @@ test.describe('A story begun from a template', () => {
     expect(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(0);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/phone-template.png` });
     await dialog.getByRole('button', { name: 'Outros modelos' }).click();
-    await expect(dialog.locator('[data-template]')).toHaveCount(6);
+    await expect(dialog.locator('[data-template]')).toHaveCount(9);
   });
 });
 

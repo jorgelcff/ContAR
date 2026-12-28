@@ -1129,7 +1129,7 @@ export default function EditorPage() {
                   // Not while a character is chosen on a phone: in half a stage
                   // the words were cut at the top, and they are not what is looked at.
                   textDisplayMode={stageShared ? 'none' : textDisplayMode}
-                  showRigTools
+                  resettable
                   onAvatarClips={setAvatarClips}
                   onJawApi={setJawApi}
                   onLipsyncCapability={setLipsyncCapability}

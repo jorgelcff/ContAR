@@ -12,6 +12,8 @@ import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { CloseShot } from './CloseShot';
+import { StageView } from './StageView';
+import Icon from '../ui/Icon';
 import { fitAcross, frameAsking, framePlaying } from '../../utils/stageFraming';
 import { capTexturesPlugin } from '../../utils/capTextures';
 import { VRMLoaderPlugin } from '@pixiv/three-vrm';
@@ -208,10 +210,8 @@ export default function SceneCanvas({
   // The face the author chose, or '' for the pose's own (utils/faceMood.js).
   face = '',
   textDisplayMode = "bubble",
-  // Rigging aids (bone-mapping panel and its toggle) are authoring tools —
-  // off unless the editor asks for them, so they never surface in the public
-  // viewer or in AR.
-  showRigTools = false,
+  // A way back to the first view, once it was turned, zoomed or dragged.
+  resettable = false,
   onAvatarClips,
   onJawApi,
   onLipsyncCapability,
@@ -350,6 +350,9 @@ export default function SceneCanvas({
   useEffect(() => { headroomRef.current = headroom; }, [headroom]);
   // What the picture has to know besides: how close, and where the words go.
   const shotRef = useRef({ shot, words: '' });
+  const viewRef = useRef(null);
+  // Another framing is another picture: a view turned for the one before does not fit it.
+  useEffect(() => { viewRef.current?.home(); }, [shot]);
   useEffect(() => { shotRef.current = { shot, words: { bubble: 'bubble', subtitle: 'caption' }[textDisplayMode] || '' }; }, [shot, textDisplayMode]);
   const footroomRef = useRef(footroom);
   useEffect(() => { footroomRef.current = footroom; }, [footroom]);
@@ -485,7 +488,7 @@ export default function SceneCanvas({
     resolvedCount: 0,
   });
   // Controls visibility of the bone-override panel for regular users
-  const [showBoneMapperPanel, setShowBoneMapperPanel] = useState(false);
+  const [viewMoved, setViewMoved] = useState(false);
 
   const mergedLipSyncConfig = useMemo(
     () => ({
@@ -621,17 +624,15 @@ export default function SceneCanvas({
       0.1,
       100,
     );
-    camera.position.set(0, 1.6, 3.5);
     cameraRef.current = camera;
 
     // Orbit controls
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, 1, 0);
     controls.enableDamping = true;
     controls.dampingFactor = 0.05;
-    controls.minDistance = 0.5;
-    controls.maxDistance = 20;
     controlsRef.current = controls;
+    const view = new StageView(camera, controls, setViewMoved);
+    viewRef.current = view;
 
     // Lights
     const hemi = new THREE.HemisphereLight(0xffeeb1, 0x080820, 1);
@@ -682,6 +683,7 @@ export default function SceneCanvas({
     let closeness = 0;
     let closeView = null;
     const closeShot = new CloseShot();
+    controls.addEventListener('start', () => { if (shotRef.current.shot) view.aim(closeShot.middle()); });
     const set = new StageSet(scene);
     set.fit(container.clientWidth / (container.clientHeight || 1));
     setRef.current = set;
@@ -706,6 +708,7 @@ export default function SceneCanvas({
       const wanted = shotRef.current.shot;
       if (!openness && !covered && !asking && !pair && !wanted && !closeness) {
         container.dataset.shot = '';
+        controls.panSpeed = 1;
         if (camera.view?.enabled) camera.clearViewOffset();
         return;
       }
@@ -748,7 +751,7 @@ export default function SceneCanvas({
       const actors = [actorRef.current, stageRef.current?.actor].filter((a) => a?.model);
       const next = closeShot.view({
         ...shotRef.current,
-        actors, camera, delta, cut, covered,
+        actors, camera: view.undragged(), delta, cut, covered,
         distance: STAGE_DISTANCE, width: w, height: h, foot: lastFootroom * asking, plainWidth: plain.width,
       });
       // Between one character and the next there is nobody to look at: it stays.
@@ -762,6 +765,8 @@ export default function SceneCanvas({
       const near = closeView ? closeness * (1 - openness) : 0;
       const mix = (k) => (near ? THREE.MathUtils.lerp(plain[k], closeView[k], near) : plain[k]);
       camera.setViewOffset(w, h, mix('x'), mix('y'), mix('width'), mix('height'));
+      // So that what is dragged stays under the finger in a crop as well.
+      controls.panSpeed = mix('width') / w;
     };
 
     // Photographs the narrator from the chest up for the story's cover. Drawn
@@ -1199,6 +1204,7 @@ export default function SceneCanvas({
       }
 
       controls.update();
+      view.update();
       composeStage(delta);
       // For the tests: the feeling on each face.
       const feeling = actorRef.current ? [actorRef.current, stageRef.current?.actor].map((a) => a?.mood.shown || '').join() : '';
@@ -2135,76 +2141,10 @@ export default function SceneCanvas({
           </ul>
         </div>
       )}
-      {/* ── Bone mapper panel — accessible to all users without ?dev ── */}
-      {/* Panel height is capped against the canvas, not the viewport: at 70vh it
-          grew up past the top of the 3D view and its header ended up out of
-          reach underneath the toolbar. */}
-      {showRigTools && !showDevTools && showBoneMapperPanel && boneCatalogSnapshot.length > 0 && (
-        <div className="absolute left-3 bottom-3 z-20 w-72 max-h-[calc(100%-1.5rem)] overflow-y-auto rounded-md border border-gray-700/70 bg-gray-950/95 px-3 py-2 text-xs text-gray-100 shadow-xl">
-          <div className="flex items-center justify-between mb-2">
-            <p className="font-semibold text-gray-300 uppercase tracking-wide text-xs">
-              🦴 Mapeamento de Ossos
-            </p>
-            <button
-              onClick={() => setShowBoneMapperPanel(false)}
-              className="text-gray-500 hover:text-gray-200 text-base leading-none transition-colors"
-              title="Fechar"
-            >
-              ×
-            </button>
-          </div>
-          <p className="text-xs text-gray-400 mb-2">
-            Esqueleto detectado:{" "}
-            <span className="text-cyan-300 font-medium">{boneMapperInfo.source}</span>
-            {" "}({boneMapperInfo.resolvedCount} ossos mapeados automaticamente)
-          </p>
-          <p className="text-xs text-gray-500 mb-2">
-            Se as poses estiverem incorretas, associe manualmente cada parte do corpo ao osso correto. "Auto" usa a detecção automática como fallback.
-          </p>
-          {STANDARD_BONES.map((standard) => (
-            <div key={standard} className="flex items-center gap-1 mt-1">
-              <span className="w-28 shrink-0 text-gray-400">
-                {BONE_LABELS[standard] ?? standard}
-              </span>
-              <select
-                value={boneOverrides[standard] ?? ""}
-                onChange={(e) =>
-                  setBoneOverrides((prev) => ({
-                    ...prev,
-                    [standard]: e.target.value,
-                  }))
-                }
-                className="flex-1 rounded border border-gray-700 bg-gray-900 px-1 py-0.5 text-xs text-gray-100 focus:outline-none focus:border-cyan-500"
-              >
-                <option value="">Auto</option>
-                {boneCatalogSnapshot.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ))}
-          {Object.values(boneOverrides).some(Boolean) && (
-            <button
-              onClick={() => setBoneOverrides({})}
-              className="mt-3 w-full rounded border border-red-700 bg-red-950/60 px-2 py-1 text-xs text-red-300 hover:bg-red-900/60 transition-colors"
-            >
-              Restaurar detecção automática
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Bone mapper toggle button. Not on a phone: its panel is as wide as the
-          stage there, and it is a repair tool, not a step of making a scene. */}
-      {showRigTools && !showDevTools && !showBoneMapperPanel && boneCatalogSnapshot.length > 0 && (
-        <button
-          onClick={() => setShowBoneMapperPanel(true)}
-          className="absolute left-3 top-3 z-20 max-md:hidden rounded-md border border-gray-600/60 bg-gray-900/80 px-2 py-1 text-xs text-gray-400 hover:text-gray-200 hover:border-gray-500 transition-colors backdrop-blur-sm"
-          title="Configurar mapeamento de ossos (corrige poses incorretas)"
-        >
-          🦴 Ossos
+      {resettable && viewMoved && (
+        <button type="button" onClick={() => viewRef.current?.home()}
+          className="absolute left-3 top-3 z-20 flex min-h-10 items-center gap-2 rounded-md border border-gray-500 bg-gray-900/90 px-3 text-sm text-gray-100 hover:bg-gray-800">
+          <Icon name="refresh" className="h-4 w-4" /> {t('canvasResetView')}
         </button>
       )}
       {mergedLipSyncConfig.showBlendshapeDebug && (

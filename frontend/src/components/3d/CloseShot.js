@@ -44,6 +44,12 @@ export class CloseShot {
     };
   }
 
+  /** The middle of the heads, or null while nobody is there. */
+  middle() {
+    if (!this.heads.length) return null;
+    return this.heads.reduce((sum, h) => sum.add(h.at), new THREE.Vector3()).divideScalar(this.heads.length);
+  }
+
   /** @returns {{x, y, width, height} | null} null while nobody is there, or when it would not be closer. */
   view({ shot, actors, camera, distance, width, height, covered, foot, words, plainWidth, delta, cut }) {
     if (!shot || !actors.length) return null;

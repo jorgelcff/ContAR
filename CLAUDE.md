@@ -162,6 +162,7 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   personagens que não cabem lado a lado, recua e desliza só o necessário (`fitAcross`).
   O enquadramento da cena (`shot`: cintura ou rosto, `SHOTS`; o servidor repete em `backend/utils/stageSet.js`) é um recorte da mesma imagem
   (`frameClose`), que acha a cabeça em `components/3d/CloseShot.js`. `data-shot` no palco diz ao e2e quando chegou. Não vale em RA nem na abertura.
+  Zoom, giro e arrasto de quem olha: `components/3d/StageView.js` (limites, volta ao início, e a câmera sem o arrasto, com que o recorte é achado). O ajuste de ossos só existe com `?dev`.
 - **Emoção e boca dividem o rosto**: quem escreve nas formas do rosto depois do `AvatarActor.update` precisa de `mood.lift()` antes e `mood.lay()` depois,
   senão apaga a emoção. `data-face` só diz a emoção que as formas mostram de verdade (`FaceMood.shown`).
 - **Cenário e objetos**: `utils/stageSet.js` (listas, limites, lugares no palco; o servidor repete em `backend/utils/stageSet.js`: mude os dois),

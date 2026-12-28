@@ -77,3 +77,25 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['wide', { w
     }
   });
 }
+
+test('a view turned, zoomed and dragged in the editor comes back with one tap', async ({ page, request }) => {
+  test.setTimeout(90_000);
+  const { sceneId } = await setUp(page, request, [{ avatar: { modelUrl: MODEL }, narrative: said('none'), shot: 'waist', place: 'home' }]);
+  await page.goto(`/editor?sceneId=${sceneId}`);
+  const stage = page.locator('[data-face]');
+  await expect(stage).toHaveAttribute('data-shot', 'waist', { timeout: 60_000 });
+  // The bone tool used to sit there, over the picture.
+  await expect(page.getByRole('button', { name: /Ossos/ })).toHaveCount(0);
+  const back = page.getByRole('button', { name: 'Voltar à vista inicial' });
+  await expect(back).toHaveCount(0);
+  const { x, y, width, height } = await stage.boundingBox();
+  await page.mouse.move(x + width / 2, y + height / 2);
+  for (let i = 0; i < 5; i++) await page.mouse.wheel(0, -200);
+  await page.mouse.down();
+  await page.mouse.move(x + width / 2 + 120, y + height / 2 - 120, { steps: 5 });
+  await page.mouse.up();
+  await expect(back).toBeVisible();
+  await back.click();
+  await expect(back).toHaveCount(0);
+  await expect(stage).toHaveAttribute('data-shot', 'waist');
+});

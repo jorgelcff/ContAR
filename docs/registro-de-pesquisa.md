@@ -150,6 +150,9 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 28/12/2026 | Em RA todo personagem com medida de pessoa (0,7 a 2,4 m no arquivo) aparece na mesma proporção, 1,2 vez o tamanho natural. Antes cada um era esticado para 2,2 m | Uma criança de 1,43 m aparecia do tamanho de um adulto | Medido nos arquivos, 28/12/2026. O 1,2 mantém o personagem padrão como era; se deveria ser tamanho natural, **falta decidir** com teste em aparelho |
 | 28/12/2026 | Na AR Rápida, com dois personagens ou com objetos, a cena fica centrada e recua até caber na imagem, no máximo a 4 m. Um personagem só fica onde sempre ficou, a 1,8 m | Com o celular em pé, a câmera mostra 1,2 m de largura a essa distância, e o segundo personagem ficava fora mesmo falando | Cálculo pelo campo de visão usado, confirmado em capturas de tela |
 | 28/12/2026 | Nas histórias prontas de dois personagens, o rosto de quem conta muda só na abertura: sorriso leve ao se apresentar e preocupação onde algo falta (o lápis, o pote fechado). Recusar um convite e receber um cumprimento seguem neutros. A outra pessoa fica neutra a história toda | Um rosto que muda depois de uma resposta diria qual é a certa. Se a prima sorrisse ao convidar e ficasse neutra depois do não, pareceria desaprovação | Decisão de projeto, **a validar com especialistas** |
+| 28/12/2026 | Três histórias prontas novas, todas de dois personagens: esperar a vez, mudança de planos e dizer que não entendi. São nove ao todo, e três são de adultos | As três situações foram escolhidas pelo projeto. Seguem as regras das outras: toda resposta é aceita, a cena das respostas tem a mesma aparência, nada promete como a outra pessoa vai reagir, e a voz de quem responde é diferente da de quem conta | Decisão de projeto. Situações, textos e figuras **a validar com especialistas** |
+| 28/12/2026 | A voz de menino baixa 25% em inglês e 20% em francês; em português e espanhol segue em 15% | A mesma queda partia de vozes de menina de alturas diferentes: com 15%, a inglesa e a francesa ainda ficavam mais agudas que a portuguesa já aceita. O alvo foi a altura da portuguesa, não a mesma porcentagem | Medição própria (abaixo). Não foi julgada de ouvido por falantes: **a validar** |
+| 28/12/2026 | O arquivo do palco 3D foi dividido por assunto (enquadramento, boca, mandíbula, arquivos, capa, painel de ossos), sem mudar o que aparece | Com cerca de 2.460 linhas, enquadramento e boca só podiam ser testados abrindo a página inteira. A boca passou a ter testes próprios | Manutenção |
 
 ### O criador diante das 17 diretrizes de Zhang et al.
 
@@ -336,7 +339,11 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - 28/12/2026, uma voz para a história toda, commit `3827ac4`, Chromium sem GPU, serviço de voz simulado: cinco cenas de diálogo, com o serviço recusando no meio. Só mudaram as falas do personagem escolhido, e continuar refez apenas o que faltava. **Não testado** com o serviço real nem com história publicada.
 - 28/12/2026, expressão por fala, commit `126c2ba`, Chromium sem GPU: num diálogo de quatro falas, os dois rostos passaram pelas quatro combinações esperadas no navegador e na AR Rápida, lidas das formas do rosto. A troca de rosto não recomeça o movimento do corpo, por leitura do código. **Não testado** em celular real nem na AR de superfície. Visto na captura da AR Rápida em tela em pé (390 px): o segundo personagem fica quase todo fora da imagem, mesmo quando fala.
 - 28/12/2026, RA com objetos, dois personagens e criança, commit `3845aaf`, Chromium sem GPU com câmera simulada, 390 × 844 e 844 × 390: os dois personagens e os objetos ficam na imagem, e a criança sozinha aparece menor que o adulto. Com o celular deitado, o painel de controles cobria o botão de começar e a legenda cobria os rostos; os dois foram corrigidos. **Não testado** em celular real nem na AR de superfície.
-- 28/12/2026, expressões nas histórias prontas, branch `feat/rosto-nas-historias-prontas`, Chromium sem GPU: na história do convite, o sorriso de quem conta aparece ao se apresentar e continua enquanto a outra pessoa fala. As quatro histórias, nos quatro idiomas, têm as mesmas expressões nas mesmas falas (teste unitário).
+- 28/12/2026, expressões nas histórias prontas, `a8eb7aa`, Chromium sem GPU: na história do convite, o sorriso de quem conta aparece ao se apresentar e continua enquanto a outra pessoa fala. As quatro histórias, nos quatro idiomas, têm as mesmas expressões nas mesmas falas (teste unitário).
+- 28/12/2026, altura das vozes de menino, branch `feat/quatro-evolucoes`, arquivos gerados na Azure (região eastus), mediana da frequência da voz: português com 15% a menos, 216 e 229 Hz em duas frases. Inglês: 256 Hz com 15%, 239 com 20%, 225 com 25%, 216 com 28%. Francês: 246 Hz com 15%, 229 com 20%. Espanhol: 219 Hz com 15%. A altura não diz se a voz soa natural; em português, 18% já tinha soado robotizado ao autor do projeto.
+- 28/12/2026, histórias prontas novas, branch `feat/quatro-evolucoes`, Chromium sem GPU: as três foram criadas pela tela, salvas e tocadas em 390 px, com o balão sobre quem fala. Voz falsa no teste; as vozes reais não foram ouvidas com esses textos.
+- 28/12/2026, três testes de tela que falhavam desde 23/12, branch `feat/quatro-evolucoes`: nos três o site estava certo e o teste era antigo. O visitante em francês agora escolhe em que idioma ouvir; o fim só aparece depois de a última cena tocar; a caixa de segundos continua numa cena com narração, com outra explicação.
+- 28/12/2026, palco 3D dividido, branch `feat/quatro-evolucoes`, Chromium sem GPU: 221 testes de tela e 866 testes de unidade do site passaram depois da divisão, sem mudar o que eles conferem do palco. O painel de ajuste de ossos (`?dev`), que não tem teste, foi conferido à mão, com a mandíbula posta por um toque na boca. Não testado num celular real nem em RA de superfície.
 - 28/12/2026, voz de menino pela Azure real, `15fe5ce`, uma frase por idioma: 259 Hz em inglês (304 sem ajuste), 221 em espanhol (259) e 239 em francês (281). O inglês fica no tom da menina em português (257). Tempos de boca e de frase iguais aos da voz sem ajuste. O som ainda não foi julgado.
 
 ## Em aberto
@@ -367,7 +374,7 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - [x] Escolher a expressão do rosto separada da pose (27/12/2026)
 - [ ] Mão que ainda entra na saia ao correr e dançar
 - [ ] Avaliar os roteiros da IA com especialistas antes de ligar o recurso, e citar a OpenAI na página de privacidade
-- [ ] Levar os textos e as figuras das seis histórias prontas a especialistas, e ouvir as vozes
+- [ ] Levar os textos e as figuras das nove histórias prontas a especialistas, e ouvir as vozes
 - [ ] No roteiro com IA e na busca do editor, a primeira figura para "não" é uma cruz vermelha, e outras palavras trazem figuras erradas: decidir como evitar
 - [ ] Trocar o modelo do mapeamento de ossos até 14/01/2027 (`OPENAI_MODEL`)
 - [ ] Validar com especialistas os cenários e objetos: quais faltam, se são reconhecidos e se atrapalham. Medir a fluidez num celular real
@@ -430,7 +437,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 28/12/2026 | Uma voz para um personagem na história toda | `3827ac4` |
 | 28/12/2026 | Expressão por fala nos diálogos, no editor, no navegador e nas duas RAs | `126c2ba` |
 | 28/12/2026 | Objetos, dois personagens na imagem e tamanho de criança em RA; AR Rápida com o celular deitado | `3845aaf` |
-| 28/12/2026 | Expressões por fala nas histórias prontas de dois personagens | branch `feat/rosto-nas-historias-prontas` |
+| 28/12/2026 | Expressões por fala nas histórias prontas de dois personagens | `a8eb7aa` |
+| 28/12/2026 | Três histórias prontas novas, vozes de menino em inglês e francês, palco 3D dividido em partes, três testes antigos corrigidos | branch `feat/quatro-evolucoes` |
 
 ## Como manter
 

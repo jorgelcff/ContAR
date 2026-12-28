@@ -83,7 +83,7 @@ const pt = {
   },
   turn: {
     name: 'Esperar a minha vez', practises: 'Perguntar quando é a vez, jogar junto ou fazer outra coisa enquanto espera.',
-    opening: ['Uma bola só', ['Oi! Meu nome é Caio. Eu estou no parquinho.', other('“Eu estou jogando a bola na cesta.”'), 'Eu também quero jogar. Só tem uma bola.']],
+    opening: ['Uma bola só', ['Oi! Meu nome é Caio. Eu estou no parquinho.', other('“Eu estou brincando com a bola.”'), 'Eu também quero jogar. Só tem uma bola.']],
     question: 'O que eu posso fazer?',
     answers: [
       ['Perguntar quando é a minha vez', 'pergunta', 'Eu pergunto', ['“Quando vai ser a minha vez?”', other('“Eu vou jogar mais três vezes. Depois é você.”'), 'Eu conto: um, dois, três. Outra pessoa pode responder de outro jeito.']],
@@ -185,7 +185,7 @@ const en = {
   },
   turn: {
     name: 'Waiting for my turn', practises: 'Asking when my turn is, playing together or doing something else while I wait.',
-    opening: ['Only one ball', ['Hi! My name is Max. I am at the playground.', other('“I am throwing the ball into the basket.”'), 'I want to play too. There is only one ball.']],
+    opening: ['Only one ball', ['Hi! My name is Max. I am at the playground.', other('“I am playing with the ball.”'), 'I want to play too. There is only one ball.']],
     question: 'What can I do?',
     answers: [
       ['Ask when my turn is', 'question', 'I ask', ['“When is my turn?”', other('“I am going to throw three more times. Then it is you.”'), 'I count: one, two, three. Another person may answer in another way.']],
@@ -287,7 +287,7 @@ const es = {
   },
   turn: {
     name: 'Esperar mi turno', practises: 'Preguntar cuándo me toca, jugar juntos o hacer otra cosa mientras espero.',
-    opening: ['Una sola pelota', ['¡Hola! Me llamo Bruno. Estoy en el parque.', other('“Estoy tirando la pelota a la canasta.”'), 'Yo también quiero jugar. Hay una sola pelota.']],
+    opening: ['Una sola pelota', ['¡Hola! Me llamo Bruno. Estoy en el parque.', other('“Estoy jugando con la pelota.”'), 'Yo también quiero jugar. Hay una sola pelota.']],
     question: '¿Qué puedo hacer?',
     answers: [
       ['Preguntar cuándo me toca', 'pregunta', 'Pregunto', ['“¿Cuándo me toca a mí?”', other('“Voy a tirar tres veces más. Después te toca a ti.”'), 'Cuento: uno, dos, tres. Otra persona puede responder de otra manera.']],
@@ -389,7 +389,7 @@ const fr = {
   },
   turn: {
     name: 'Attendre mon tour', practises: 'Demander quand c’est mon tour, jouer ensemble ou faire autre chose en attendant.',
-    opening: ['Un seul ballon', ['Bonjour ! Je m’appelle Tom. Je suis au parc.', other('« Je lance le ballon dans le panier. »'), 'Je veux jouer aussi. Il y a un seul ballon.']],
+    opening: ['Un seul ballon', ['Bonjour ! Je m’appelle Tom. Je suis au parc.', other('« Je joue avec le ballon. »'), 'Je veux jouer aussi. Il y a un seul ballon.']],
     question: 'Qu’est-ce que je peux faire ?',
     answers: [
       ['Demander quand c’est mon tour', 'question', 'Je demande', ['« C’est quand, mon tour ? »', other('« Je vais lancer encore trois fois. Après, c’est toi. »'), 'Je compte : un, deux, trois. Une autre personne peut répondre autrement.']],

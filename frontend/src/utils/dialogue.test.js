@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dialogueLanguages, dialogueLines, hasDialogue, headTurnToward, secondCharacter, stagedTransform, turnGapMs } from './dialogue';
+import { dialogueLanguages, dialogueLines, facesAt, hasDialogue, headTurnToward, secondCharacter, stagedTransform, turnGapMs } from './dialogue';
 
 const two = {
   narrative: { language: 'pt' },
@@ -22,9 +22,16 @@ describe('dialogue', () => {
     expect(language).toBe('en');
     expect(isFallback).toBe(false);
     expect(lines).toEqual([
-      { speaker: 0, text: 'Hi, Lia!', audioUrl: '', mouth: '', voice: '' },
-      { speaker: 1, text: '', audioUrl: 'https://a/2en.mp3', mouth: '', voice: '' },
+      { speaker: 0, face: '', text: 'Hi, Lia!', audioUrl: '', mouth: '', voice: '' },
+      { speaker: 1, face: '', text: '', audioUrl: 'https://a/2en.mp3', mouth: '', voice: '' },
     ]);
+  });
+
+  it('keeps a line’s face on whoever said it until their next line', () => {
+    const lines = [{ speaker: 0, face: 'sadness' }, { speaker: 1, face: '' }, { speaker: 1, face: 'warmth' }, { speaker: 0, face: '' }];
+    expect(lines.map((_, turn) => facesAt(lines, turn).join())).toEqual(['sadness,', 'sadness,', 'sadness,warmth', ',warmth']);
+    expect(facesAt([], 0)).toEqual(['', '']);
+    expect(facesAt(lines, -1)).toEqual(['', '']);
   });
 
   it('falls back to a language the whole conversation has, and says so', () => {

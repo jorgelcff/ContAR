@@ -214,6 +214,7 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
   a palavra, pausado também) e `speaker` (só tocando, para a boca). O servidor
   valida em `backend/utils/dialogue.js` e o grava inteiro a cada save: o editor
   manda sempre `avatar2`/`dialogue`, senão o autosave os apaga.
+  Uma fala pode ter `face`: `facesAt` (`utils/dialogue.js`) diz o rosto de cada um a cada fala, e só o rosto muda, sem recomeçar a pose.
   `DIALOGUE_ENABLED=false` desliga sem rebuild; `/teste/fps` mede o aparelho.
 
 ## Estado em 2026-12-24

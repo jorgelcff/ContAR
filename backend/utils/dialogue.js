@@ -5,7 +5,8 @@
  *   content.avatar    the first character, as always
  *   content.avatar2   optional, the second: { modelUrl, posePreset, transform, voices }
  *   content.dialogue  optional, the lines in order:
- *                     [{ speaker: 0 | 1, line: { pt: { text, audioUrl, mouth, voice }, … } }]
+ *                     [{ speaker: 0 | 1, face, line: { pt: { text, audioUrl, mouth, voice }, … } }]
+ *                     face is optional: the speaker's, from this line on (./face.js)
  *
  * Like narrative.translations these are free-form in the schema, so this is
  * where they are checked. A scene with neither plays exactly as before: both
@@ -120,7 +121,7 @@ function sanitizeDialogue(content) {
     }
     const line = lineWords(entry.line);
     // A line in no language says nothing: an empty row the editor opened.
-    if (Object.keys(line).length) dialogue.push({ speaker, line });
+    if (Object.keys(line).length) dialogue.push({ speaker, ...(cleanFace(entry.face) ? { face: entry.face } : {}), line });
   }
   return { avatar2, dialogue };
 }

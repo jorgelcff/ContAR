@@ -1,3 +1,4 @@
+import { faceOf } from './faceMood';
 import { baseLanguage } from './narration';
 
 /**
@@ -37,7 +38,7 @@ export function dialogueLanguages(content) {
 }
 
 /**
- * The lines in one language, in order: [{ speaker, text, audioUrl, mouth, voice }],
+ * The lines in one language, in order: [{ speaker, face, text, audioUrl, mouth, voice }],
  * and which language that turned out to be. A visitor whose language the
  * conversation lacks hears the first one it has, and is told (isFallback).
  *
@@ -59,6 +60,7 @@ export function dialogueLines(content, language, { twoOnStage = true } = {}) {
       const words = entry.line[chosen];
       return {
         speaker: second ? entry.speaker : 0,
+        face: faceOf(entry),
         text: String(words?.text || ''),
         audioUrl: String(words?.audioUrl || ''),
         mouth: String(words?.mouth || ''),
@@ -66,6 +68,16 @@ export function dialogueLines(content, language, { twoOnStage = true } = {}) {
       };
     }),
   };
+}
+
+/**
+ * The faces the lines have put on the two characters by this turn, each '' for
+ * the one the scene gives it. A line's face stays on whoever said it until
+ * their next line: a character who has just said they are sad would otherwise
+ * go blank the moment the other one answers.
+ */
+export function facesAt(lines, turn) {
+  return [0, 1].map((who) => lines.slice(0, turn + 1).filter((l) => l.speaker === who).pop()?.face || '');
 }
 
 /** The second character to put on stage, or null. */

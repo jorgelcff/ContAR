@@ -113,10 +113,10 @@ export function resolveScenePosePreset(story, storyId, fallback) {
   return fallback || 'idle';
 }
 
-/** And for the face chosen apart from it ('' leaves it to the pose). */
+/** And for the face chosen apart from it ('' leaves it to the pose), a line's before the scene's. */
 export function resolveSceneFace(story, storyId, fallback) {
   const avatar = storyId && story.currentScene?.content?.avatar;
-  return avatar ? faceOf(avatar) : fallback || '';
+  return avatar ? story.lineFaces?.[0] || faceOf(avatar) : fallback || '';
 }
 
 // How narration text is shown ('bubble' | 'subtitle' | 'none'): a story scene's
@@ -263,6 +263,7 @@ export function useARDialogue(story, storyId) {
     first: content?.avatar || null,
     second: secondUrl ? second : null,
     secondUrl,
+    secondFace: story.lineFaces?.[1] || faceOf(second),
     listening: Boolean(secondUrl) && story.focus === 1,
     focus: secondUrl && story.hasStarted ? story.focus : null,
   };
@@ -343,11 +344,11 @@ export class ARDialogue {
 
   get model() { return this.stage.model; }
 
-  setScene({ first, second, motion, posePreset }) {
+  setScene({ first, second, motion, posePreset, face = faceOf(second) }) {
     this.first = first;
     this.secondRaw = second;
     const url = second ? normalizeAvatarUrl(second.modelUrl) : '';
-    this.stage.setSecond(url ? { modelUrl: url, posePreset: posePreset || second.posePreset || 'idle', face: faceOf(second) } : null, { motion });
+    this.stage.setSecond(url ? { modelUrl: url, posePreset: posePreset || second.posePreset || 'idle', face } : null, { motion });
   }
 
   /** The first character has (re)arrived: stand the second beside it again. */
@@ -359,6 +360,8 @@ export class ARDialogue {
   setMotion(motion) { this.stage.setMotion(motion); }
 
   setLine(text) { this.stage.setLine(text); }
+
+  feel(face) { this.stage.feel(face); }
 
   frame({ delta, primaryRig, focus, audio, analyser, words, still }) {
     const mouth = focus === 1 && this.stage.actor ? this.mouth.read(audio, analyser, words) : SHUT;

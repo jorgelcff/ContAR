@@ -31,6 +31,7 @@ import { DEFAULT_MODEL } from '../utils/defaultModel';
 import { faceOf } from '../utils/faceMood';
 import { stageFromContent } from '../utils/stageSet';
 import { dialogueFromContent, storedSecond } from '../utils/dialogueDraft';
+import { facesAt } from '../utils/dialogue';
 import { postKeepingAlive } from '../api/sessionsApi';
 import { useEditingClaim } from '../hooks/useEditingClaim';
 
@@ -83,6 +84,7 @@ export default function EditorPage() {
     face,
     second,
     dialogueLines,
+    lineOnStage,
     voices,
     place,
     props,
@@ -90,6 +92,9 @@ export default function EditorPage() {
   } = useSceneStore();
   // The second character of a dialogue, standing beside the first in the preview.
   const previewSecond = useMemo(() => storedSecond(second), [second]);
+  // While a line's face is being chosen, the stage shows the faces of that moment.
+  const lineFaces = useMemo(() => facesAt(second ? dialogueLines : dialogueLines.map((l) => ({ ...l, speaker: 0 })),
+    dialogueLines.findIndex((l) => l.id === lineOnStage)), [second, dialogueLines, lineOnStage]);
 
   // Persists newly generated/uploaded/recorded narration audio to Cloudinary,
   // and points the scene's narrativeAudioUrl at it. The previous file is the
@@ -1125,6 +1130,7 @@ export default function EditorPage() {
                   animSpeed={animSpeed}
                   animLoopOnce={animLoopOnce}
                   face={face}
+                  lineFaces={lineFaces}
                   onFaces={onFaces}
                   // Not while a character is chosen on a phone: in half a stage
                   // the words were cut at the top, and they are not what is looked at.

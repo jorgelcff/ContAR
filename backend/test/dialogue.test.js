@@ -35,6 +35,13 @@ describe('a scene with two characters', () => {
     ]);
   });
 
+  it('keeps a line’s face when it is one a character can have', async () => {
+    const user = await createAuthedUser();
+    const res = await save(user, scene({ avatar2: second, dialogue: [{ ...line(0, 'Oi'), face: 'joy' }, { ...line(1, 'Oi'), face: 'evil' }, line(0, 'Tchau')] }));
+    const { content } = await stored(res.body.sceneId);
+    expect(content.dialogue.map((l) => l.face)).toEqual(['joy', undefined, undefined]);
+  });
+
   it('keeps when each sound is said, only whole and only beside its recording', async () => {
     const user = await createAuthedUser();
     const words = (mouth, audioUrl = 'https://cdn.example/a.mp3') => ({ text: 'Oi', audioUrl, mouth });

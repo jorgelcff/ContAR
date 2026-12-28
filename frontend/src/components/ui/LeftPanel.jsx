@@ -879,7 +879,7 @@ export default function LeftPanel({
               </>)}
             </div>
 
-            {falaMode === 'dialogue' && <DialoguePanel language={editingLanguage} uploading={secondUploading} onSetup={(view) => { openSecond(view); goToTab('avatar'); }} onStoryVoice={takeStoryVoice} />}
+            {falaMode === 'dialogue' && <DialoguePanel language={editingLanguage} faces={faces} uploading={secondUploading} onSetup={(view) => { openSecond(view); goToTab('avatar'); }} onStoryVoice={takeStoryVoice} />}
 
             {falaMode === 'narration' && audio && (
               <AudioPanel

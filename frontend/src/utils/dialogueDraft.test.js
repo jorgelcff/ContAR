@@ -16,6 +16,15 @@ describe('the dialogue in the editor', () => {
     expect(recorded[0].line.pt.audioUrl).toBe('https://a/2.mp3');
   });
 
+  it('takes each line’s face to the server and back, through edits and recordings', () => {
+    const [sad, plain] = [{ ...line(0, 'Perdi o lápis.'), face: 'sadness' }, line(1, 'Eu ajudo.')];
+    const recorded = withLineAudio([sad, plain], [{ id: sad.id, language: 'pt', text: 'Perdi o lápis.', url: 'https://a/1.mp3' }]);
+    const { avatar2, dialogue } = dialogueForSave({ second: newSecond('https://x/b.glb'), lines: editLine(recorded, plain.id, 'pt', { text: 'Ajudo sim.' }), voices: [{}, {}] });
+    expect(dialogue.map((l) => l.face)).toEqual(['sadness', undefined]);
+    expect('face' in dialogue[1]).toBe(false);
+    expect(dialogueFromContent({ avatar2, dialogue }).lines.map((l) => l.face)).toEqual(['sadness', undefined]);
+  });
+
   it('moves a line within bounds only', () => {
     const lines = [line(0, 'a'), line(1, 'b')];
     expect(moveLine(lines, lines[0].id, 1).map((l) => l.line.pt.text)).toEqual(['b', 'a']);

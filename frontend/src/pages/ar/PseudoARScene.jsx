@@ -384,6 +384,9 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
       const said = speechMouth.read(story.audioRef.current, story.analyserRef.current, wordsRef.current);
       poseRigRef.current?.say(listening ? SHUT : said, delta);
       showSound(container, listening ? 1 : 0, said);
+      // For the tests, as in the 3D view: the feeling on each face.
+      const feeling = [poseRigRef.current, dialogueRef.current?.stage.actor].map((a) => a?.mood.shown || '').join();
+      if (container.dataset.face !== feeling) container.dataset.face = feeling;
 
       renderer.render(scene, camera);
     });
@@ -495,10 +498,11 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
   // Re-apply the pose when the scene's pose changes without the model changing
   // (e.g. advancing to a story scene that reuses the same avatar).
   useEffect(() => {
-    poseRigRef.current?.feel(effectiveFace);
     poseRigRef.current?.apply(effectivePosePreset);
     poseRigRef.current?.usePreset(effectivePosePreset);
-  }, [effectivePosePreset, effectiveFace]);
+  }, [effectivePosePreset]);
+  // Apart from the pose: a line's face must not start the body over.
+  useEffect(() => { poseRigRef.current?.feel(effectiveFace); }, [effectiveFace]);
 
   // ── Narration text (drives the speaker gesture layer's sentence-by-sentence
   // accents — see AnimationController.setNarrationText) ───────────────────
@@ -515,10 +519,12 @@ export default function PseudoARScene({ modelUrl, initialScale = 1, storyId, lan
       second: dialogue.second,
       motion: motionRef.current,
       posePreset: viewer.calm ? calmPreset(secondPose) : secondPose,
+      face: dialogue.secondFace,
     });
   // Keyed on what changes the stage, not on the scene object's identity.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [attempt, dialogue.secondUrl, secondPose, dialogue.second?.face, viewer.calm, JSON.stringify(dialogue.second?.transform), JSON.stringify(dialogue.first?.transform)]);
+  }, [attempt, dialogue.secondUrl, secondPose, viewer.calm, JSON.stringify(dialogue.second?.transform), JSON.stringify(dialogue.first?.transform)]);
+  useEffect(() => { dialogueRef.current?.feel(dialogue.secondFace); }, [dialogue.secondFace]);
   useEffect(() => {
     dialogueRef.current?.setMotion(motionRef.current);
   }, [motionRef, viewer.calm]);

@@ -165,6 +165,8 @@ function buildNarrative(state) {
 const createDialogueSlice = (set) => ({
   second: null,
   dialogueLines: [],
+  // The line whose face is being chosen, by id: the stage shows it meanwhile.
+  lineOnStage: null,
   // One map of language → voice per character: the first's, then the second's.
   voices: [{}, {}],
   setSecond: (patch) => set((state) => ({
@@ -185,6 +187,11 @@ const createDialogueSlice = (set) => ({
   setLineSpeaker: (id, speaker) => set((state) => ({
     dialogueLines: state.dialogueLines.map((l) => (l.id === id ? { ...l, speaker: speaker === 1 ? 1 : 0 } : l)),
   })),
+  setLineFace: (id, face) => set((state) => ({
+    // Without the key, not empty: that is a line that says nothing of the face.
+    dialogueLines: state.dialogueLines.map(({ face: was, ...l }) => (l.id === id ? { ...l, ...(face ? { face } : {}) } : { ...l, ...(was ? { face: was } : {}) })),
+  })),
+  showLine: (id) => set({ lineOnStage: id }),
   moveLine: (id, by) => set((state) => ({ dialogueLines: moveLine(state.dialogueLines, id, by) })),
   removeLine: (id) => set((state) => ({ dialogueLines: state.dialogueLines.filter((l) => l.id !== id) })),
   setDialogueLines: (lines) => set((state) => ({

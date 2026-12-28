@@ -6,7 +6,7 @@ import { LANGUAGES } from './dialogue';
 // section 5), and the shape the server stores (backend/utils/dialogue.js).
 //
 //   second: { modelUrl, posePreset, transform: { positionX, …, rotationY (degrees), scale } } | null
-//   lines:  [{ id, speaker: 0 | 1, line: { [language]: { text, audioUrl, mouth } } }]
+//   lines:  [{ id, speaker: 0 | 1, face?, line: { [language]: { text, audioUrl, mouth } } }]
 //   voices: [{ [language]: voiceId }, { [language]: voiceId }]  (one per character)
 
 export const MAX_LINES = 40;
@@ -97,7 +97,7 @@ export function dialogueForSave({ second, lines, voices }) {
     if (!Object.keys(line).length) continue;
     // Without a second character every line is the first one's: the server
     // refuses speaker 1 then, and a save must not fail over it.
-    dialogue.push({ speaker: avatar2 ? l.speaker : 0, line });
+    dialogue.push({ speaker: avatar2 ? l.speaker : 0, ...(faceOf(l) ? { face: l.face } : {}), line });
   }
   return { avatar2, dialogue: dialogue.slice(0, MAX_LINES), firstVoices: cleanVoices(voices?.[0]) };
 }
@@ -136,7 +136,7 @@ export function dialogueFromContent(content) {
       const words = l?.line?.[language];
       if (words) line[language] = { text: str(words.text), audioUrl: str(words.audioUrl), mouth: str(words.mouth) };
     }
-    return { id: newId(), speaker: l?.speaker === 1 ? 1 : 0, line };
+    return { id: newId(), speaker: l?.speaker === 1 ? 1 : 0, ...(faceOf(l) ? { face: l.face } : {}), line };
   });
   return { second, lines, voices: [cleanVoices(content?.avatar?.voices), cleanVoices(raw?.voices)] };
 }

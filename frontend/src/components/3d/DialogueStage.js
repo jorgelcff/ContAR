@@ -94,6 +94,12 @@ export class DialogueStage {
     });
   }
 
+  /** Only the face: the body goes on with what it was doing. */
+  feel(face) {
+    this.face = face || '';
+    this.actor?.feel(this.face);
+  }
+
   /** Lets go of the second character, so the next setSecond loads it anew: trying again after a failure. */
   forget() {
     this.loadId += 1;

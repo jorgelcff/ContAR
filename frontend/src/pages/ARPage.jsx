@@ -583,10 +583,11 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
 
   // Re-apply the pose when the scene's pose changes without the model changing.
   useEffect(() => {
-    poseRigRef.current?.feel(effectiveFace);
     poseRigRef.current?.apply(effectivePosePreset);
     poseRigRef.current?.usePreset(effectivePosePreset);
-  }, [effectivePosePreset, effectiveFace]);
+  }, [effectivePosePreset]);
+  // Apart from the pose: a line's face must not start the body over.
+  useEffect(() => { poseRigRef.current?.feel(effectiveFace); }, [effectiveFace]);
 
   // ── Narration text (drives the speaker gesture layer's sentence-by-sentence
   // accents — see AnimationController.setNarrationText) ───────────────────
@@ -603,10 +604,12 @@ function SurfaceARScene({ modelUrl, initialScale = 1, storyId, sceneId, language
       second: dialogue.second,
       motion: motionRef.current,
       posePreset: viewer.calm ? calmPreset(secondPose) : secondPose,
+      face: dialogue.secondFace,
     });
   // Keyed on what changes the stage, not on the scene object's identity.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [supported, dialogue.secondUrl, secondPose, dialogue.second?.face, viewer.calm, JSON.stringify(dialogue.second?.transform), JSON.stringify(dialogue.first?.transform)]);
+  }, [supported, dialogue.secondUrl, secondPose, viewer.calm, JSON.stringify(dialogue.second?.transform), JSON.stringify(dialogue.first?.transform)]);
+  useEffect(() => { dialogueRef.current?.feel(dialogue.secondFace); }, [dialogue.secondFace]);
   useEffect(() => {
     dialogueRef.current?.setMotion(motionRef.current);
   }, [motionRef, viewer.calm]);
@@ -1449,6 +1452,7 @@ function ThreeJsFallbackScene({ modelUrl, storyId, language = '', narrativeAudio
               transform={transform}
               posePreset={posePreset}
               face={faceOf(currentScene?.content?.avatar)}
+              lineFaces={playback.lineFaces}
               speechText={speechText}
               sentenceTimeline={audio.sentenceTimeline}
               textDisplayMode={captionMode(captions, currentScene?.content?.narrative?.displayMode || 'bubble')}

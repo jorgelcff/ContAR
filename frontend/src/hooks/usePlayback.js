@@ -5,7 +5,7 @@ import { getPublicStory, getScene } from '../api/sceneApi';
 import { preloadPresets } from '../utils/animationLibrary';
 import { baseLanguage, narrationLanguages, pickNarration } from '../utils/narration';
 import { ADVANCE_ON_NARRATION, NARRATION_TAIL_SECONDS, normalizeAdvanceOn, readingSeconds, sceneAdvanceMs } from '../utils/sceneAdvance';
-import { dialogueLanguages, dialogueLines, turnGapMs } from '../utils/dialogue';
+import { dialogueLanguages, dialogueLines, facesAt, turnGapMs } from '../utils/dialogue';
 import { useDialogueEnabled } from './useAppConfig';
 import { classifyViewerError } from '../utils/viewerError';
 import { useCalm, useViewerPrefs } from '../store/useViewerPrefs';
@@ -545,6 +545,9 @@ export default function usePlayback(storyId, {
     // Who has the floor, playing or paused: the listener keeps looking at the
     // speaker during a pause, and the bubble stays over who said the words.
     focus: line ? line.speaker : null,
+    // The faces the lines have put on each character so far, '' for the scene's
+    // own; not before the start, when nobody has said anything yet.
+    lineFaces: facesAt(hasStarted ? talk.lines : [], turn),
     dialogue: inLines ? { turn, count: talk.lines.length, twoOnStage: talk.lines.some((l) => l.speaker === 1) } : null,
   };
 }

@@ -73,7 +73,7 @@ export default function StoryViewerPage() {
     start, restart, next, prev, togglePlay,
     branching, isAsking, isLastScene, steps, question, answer, canPause,
     narration, setNarrationLanguage, offeredLanguages, needsLanguageChoice,
-    focus,
+    focus, lineFaces,
   } = playback;
   // A dialogue's second character, unless this server has dialogue off
   // (DIALOGUE_ENABLED=false): then the first one says every line.
@@ -482,6 +482,7 @@ export default function StoryViewerPage() {
                         animSpeed={sceneData?.content?.avatar?.animSpeed ?? 1}
                         animLoopOnce={Boolean(sceneData?.content?.avatar?.animLoopOnce)}
                         face={faceOf(sceneData?.content?.avatar)}
+                        lineFaces={lineFaces}
                         analyserRef={audio.analyserRef}
                         audioElRef={audio.audioElRef}
                         narrationAudioUrl={audio.audioUrl}

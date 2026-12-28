@@ -7,21 +7,22 @@ import { FACES } from '../../utils/faceMood';
  * same person, so that what tells two apart is only the face.
  *
  * @param moods  which ones this character's face can show; null while unknown.
+ * @param label, noneLabel  for a line of a dialogue, whose own none is another.
  */
-export default function FacePicker({ value, onChange, moods }) {
+export default function FacePicker({ value, onChange, moods, label, noneLabel }) {
   const { t } = useTranslation();
   const none = Array.isArray(moods) && moods.length === 0;
   const can = (id) => !id || id === 'neutral' || !moods || moods.includes(id);
   return (
-    <div className="flex flex-col gap-2" role="group" aria-label={t('fcTitle')}>
-      <span className="text-sm font-semibold text-gray-200">{t('fcTitle')}</span>
+    <div className="flex flex-col gap-2" role="group" aria-label={label || t('fcTitle')}>
+      {!label && <span className="text-sm font-semibold text-gray-200">{t('fcTitle')}</span>}
       {none ? <p className="text-xs text-gray-400">{t('fcNone')}</p> : (
         <>
           <button
             type="button" aria-pressed={!value} onClick={() => onChange('')}
             className={`min-h-10 rounded-lg px-3 text-left text-sm font-medium pointer-coarse:min-h-11 ${value ? 'bg-gray-700 text-gray-200 hover:bg-gray-600' : 'bg-gray-200 text-gray-900'}`}
           >
-            {t('fcPose')}
+            {noneLabel || t('fcPose')}
           </button>
           <div className="grid grid-cols-3 gap-2">
             {FACES.map((f) => (

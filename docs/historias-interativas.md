@@ -132,7 +132,7 @@ O player guarda a **pilha de cenas visitadas**. "Anterior" desempilha: volta à 
 avatar: { ... }                  // o personagem 0, como hoje
 avatar2: { modelUrl, posePreset, transform, ... }   // opcional, o personagem 1
 dialogue: [                      // opcional; se existir, substitui a narração
-  { speaker: 0 | 1, line: { pt: { text, audioUrl, voice }, en: {...} } }
+  { speaker: 0 | 1, face, line: { pt: { text, audioUrl, voice }, en: {...} } }   // face é opcional
 ]
 ```
 - Até **2 personagens** por cena, validado no servidor.
@@ -143,6 +143,7 @@ dialogue: [                      // opcional; se existir, substitui a narração
 - As falas tocam em sequência, uma de cada vez. A próxima começa quando o áudio da anterior acaba, com uma pausa curta (maior no modo calmo).
 - **Quem fala** usa o gesto de fala, mexe a boca e tem o balão. O outro fica em **pose de escuta**: idle, virado para quem fala.
 - O destaque de quem fala: o balão sai da cabeça dele, e um contorno ou luz suave o marca. Sem piscar, e sem animação com `prefers-reduced-motion`.
+- **A expressão de uma fala** fica no rosto de quem a disse até a próxima fala dele. Uma fala sem expressão volta à da cena.
 - Pausar, voltar e o ritmo da fala valem para o diálogo inteiro.
 
 ### Lip sync

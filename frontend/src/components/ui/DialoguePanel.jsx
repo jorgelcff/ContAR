@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import '../../i18nStage';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import FacePicker from './FacePicker';
 import Icon from './Icon';
 import { FIELD, HEADING, ICON_BUTTON, LINK, PRIMARY, SECONDARY, TONE } from './dialogueStyles';
 import { useSceneStore } from '../../store/useSceneStore';
@@ -7,6 +9,7 @@ import { useToast } from '../../context/ToastContext';
 import { generateTTS, uploadAudio } from '../../api/sceneApi';
 import { useDialogueEnabled } from '../../hooks/useAppConfig';
 import { defaultVoiceFor, secondVoiceFor, voicesForLanguage } from '../../utils/ttsVoices';
+import { FACES, faceOf } from '../../utils/faceMood';
 import { modelSource } from '../../utils/modelSource';
 import { MAX_LINES, missingLineAudio, withLineAudio } from '../../utils/dialogueDraft';
 import { packCues } from '../../utils/mouthCues';
@@ -18,16 +21,18 @@ import StoryVoiceButton from '../story/StoryVoiceButton';
  * language the tab is pointed at, like the narration. The second character's
  * model, pose and place are chosen in the Characters tab (SecondCharacterPanel).
  */
-export default function DialoguePanel({ language, uploading, onSetup, onStoryVoice }) {
+export default function DialoguePanel({ language, faces, uploading, onSetup, onStoryVoice }) {
   const { t } = useTranslation();
   const { addToast } = useToast();
   const enabled = useDialogueEnabled();
   const {
     avatarUrl, second, clearDialogue,
-    dialogueLines: lines, addLine, editLine, setLineSpeaker, moveLine, removeLine, setDialogueLines,
+    dialogueLines: lines, addLine, editLine, setLineSpeaker, setLineFace, lineOnStage, showLine, moveLine, removeLine, setDialogueLines,
     voices, setVoice,
   } = useSceneStore();
   const [making, setMaking] = useState(false);
+  // The stage goes back to the scene's own faces when this is left.
+  useEffect(() => () => showLine(null), [showLine]);
   const LANG = language.toUpperCase();
   const who = (speaker) => (speaker === 1 ? t('dlgSecondShort') : t('dlgFirst'));
   const voiceList = voicesForLanguage(language);
@@ -122,6 +127,9 @@ export default function DialoguePanel({ language, uploading, onSetup, onStoryVoi
           {lines.map((l, i) => {
             const words = l.line[language] || { text: '', audioUrl: '' };
             const speaker = second ? l.speaker : 0;
+            const felt = FACES.find((f) => f.id === faceOf(l));
+            const choosing = lineOnStage === l.id;
+            const faceLabel = t('fcLine', { n: i + 1 });
             return (
               <li key={l.id} data-testid="dialogue-line" className={`flex flex-col gap-2 rounded-lg border border-gray-700 border-l-4 p-2.5 ${TONE[speaker].bar}`}>
                 {second ? (
@@ -144,6 +152,17 @@ export default function DialoguePanel({ language, uploading, onSetup, onStoryVoi
                   aria-label={`${t('dlgLineN', { n: i + 1 })}: ${who(speaker)}`}
                   className={`${FIELD} resize-none`}
                 />
+                <button type="button" aria-expanded={choosing} aria-label={`${faceLabel}: ${felt ? t(felt.labelKey) : t('fcScene')}`} onClick={() => showLine(choosing ? null : l.id)} className={`${SECONDARY} justify-start text-xs`}>
+                  {felt && <img src={felt.picture} alt="" width="160" height="140" className="-ml-1.5 h-8 w-9 rounded object-cover" />}
+                  <span className="min-w-0 truncate">{t('fcShort')}: {felt ? t(felt.labelKey) : t('fcScene')}</span>
+                  <Icon name="chevron-right" className={`ml-auto h-4 w-4 shrink-0 ${choosing ? '-rotate-90' : 'rotate-90'}`} />
+                </button>
+                {choosing && (
+                  <>
+                    <p className="text-xs text-gray-400">{t('fcLineHint')}</p>
+                    <FacePicker label={faceLabel} noneLabel={t('fcScene')} value={felt?.id || ''} onChange={(face) => setLineFace(l.id, face)} moods={faces?.[speaker]} />
+                  </>
+                )}
                 <div className="flex items-center gap-1 text-xs">
                   {words.audioUrl ? (
                     <>

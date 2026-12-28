@@ -208,7 +208,10 @@ export default function SceneCanvas({
   animSpeed,
   animLoopOnce,
   // The face the author chose, or '' for the pose's own (utils/faceMood.js).
-  face = '',
+  face: sceneFace = '',
+  // What the lines said so far put on each character, over the scene's own:
+  // [first, second], '' for none (utils/dialogue.js, facesAt).
+  lineFaces = null,
   textDisplayMode = "bubble",
   // A way back to the first view, once it was turned, zoomed or dragged.
   resettable = false,
@@ -256,6 +259,7 @@ export default function SceneCanvas({
   const listening = twoOnStage && focus === 1;
   const posePreset = listening ? 'idle' : authoredPosePreset;
   const speechText = listening ? '' : lineText;
+  const face = lineFaces?.[0] || sceneFace;
   const containerRef = useRef(null);
   const rendererRef = useRef(null);
   const sceneRef = useRef(null);
@@ -1272,7 +1276,7 @@ export default function SceneCanvas({
 
   /* ── The second character, in a dialogue ──────────────────────────── */
   const secondPose = second?.posePreset || 'idle';
-  const secondFace = faceOf(second);
+  const secondFace = lineFaces?.[1] || faceOf(second);
   const secondTransform = useMemo(() => (twoOnStage ? stagedTransform(second) : null), [twoOnStage, second]);
   useEffect(() => {
     secondTransformRef.current = secondTransform;
@@ -1282,9 +1286,11 @@ export default function SceneCanvas({
       motion: { pace, calm },
     });
     if (!secondUrl) secondModelRef.current = null;
-  // pace and calm reach a loaded actor through setMotion above.
+  // pace and calm reach a loaded actor through setMotion above, and the face
+  // through the effect below: put here, each line would start the pose again.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [secondUrl, secondPose, secondFace, secondTransform]);
+  }, [secondUrl, secondPose, secondTransform]);
+  useEffect(() => { stageRef.current?.feel(secondFace); }, [secondFace]);
   // The second character's words, for its gestures, while it has the floor.
   useEffect(() => {
     stageRef.current?.setLine(listening ? lineText : '');

@@ -145,6 +145,7 @@ Nenhuma regra de interação abaixo é resultado de pesquisa: são decisões de 
 | 28/12/2026 | As figuras de "sim" e "não" passam a ser desenho próprio: o mesmo rosto neutro, que acena que sim ou que não, em preto e branco | O desenho das histórias interativas (seção 3.3) já pedia "não" sem vermelho e sem X, mas o editor usava o visto verde e a cruz vermelha do ARASAAC, que leem como certo e errado. As outras do ARASAAC são um rosto que sorri e um triste | Conferidas as nove figuras do ARASAAC para as duas palavras, nos quatro idiomas. Se o desenho é entendido é **a validar**. Perguntas já criadas ficam com a figura que têm |
 | 28/12/2026 | Quem assiste ganha "Voltar à vista inicial" e a opção "Travar a vista". Começa destravada | Um dedo apoiado na tela tirava o personagem de vista, sem volta. Travar por padrão tiraria de quem gosta de girar | Decisão de projeto. Só do aparelho, como o fundo simples: o perfil da criança depende do termo de consentimento |
 | 28/12/2026 | A voz de um personagem pode ser trocada em todas as cenas da história de uma vez, com a pergunta e os cartões. O que o autor gravou ou enviou não é trocado | Trocar a voz de duas histórias exigiu abrir dez cenas, e a pergunta só era regravada se o texto mudasse | Uso real, 28/12/2026. Reconhece-se a gravação própria por não ter os tempos da boca, que só o serviço de voz dá; gravações do serviço anteriores a eles também ficam, e a tela diz quantas |
+| 28/12/2026 | Cada fala de um diálogo pode ter a sua expressão. Ela começa na fala e fica no rosto daquele personagem até a próxima fala dele; sem escolha, vale a da cena | Uma expressão por cena não mostra a mudança que uma conversa traz. Se o rosto voltasse ao da cena quando o outro responde, quem acabou de dizer que está triste ficaria neutro de repente | Decisão de projeto, **a validar com especialistas**: também o quanto a mudança de rosto ajuda ou distrai |
 
 ### O criador diante das 17 diretrizes de Zhang et al.
 
@@ -328,7 +329,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 - 28/12/2026, vista do palco, branch `fix/voz-da-pergunta`, Chromium sem GPU, os mesmos gestos antes e depois. **Causas do "esticado":** a câmera descia abaixo do chão, que é transparente por baixo; e, numa cena enquadrada de perto, o recorte seguia a cabeça até longe do centro da lente, onde a perspectiva deforma. Agora a câmera gira em volta da cabeça e o arrasto move a imagem. **Não testado** com toque em celular real.
 - 28/12/2026, histórias com dois personagens, branch `feat/modelos-com-dois`, Chromium sem GPU, em 1280 e em 390 px: criar as quatro e conferir falas, quem diz cada uma, vozes pedidas e posição. As quatro foram vistas em imagem, na abertura, em uma resposta e tocando no celular. **Defeito achado e corrigido, também nas histórias que já existiam:** no celular, o balão centrado em quem fala saía da tela e escondia o começo das frases. Agora ele fica inteiro na tela, com a ponta sobre quem fala. O serviço de voz foi simulado. **Não testado** em celular real nem em RA com aparelho.
 - 28/12/2026, vista de quem assiste, branch `feat/vista-travada`, Chromium sem GPU, em 390 px. **Defeito achado e corrigido:** arrastar a imagem com o mouse pulava para a próxima cena, porque soltar o botão conta como clique. O teste falha sem a correção. **Não testado** com dedo em celular real.
-- 28/12/2026, uma voz para a história toda, branch `feat/voz-da-historia-toda`, Chromium sem GPU, serviço de voz simulado: cinco cenas de diálogo, com o serviço recusando no meio. Só mudaram as falas do personagem escolhido, e continuar refez apenas o que faltava. **Não testado** com o serviço real nem com história publicada.
+- 28/12/2026, uma voz para a história toda, commit `3827ac4`, Chromium sem GPU, serviço de voz simulado: cinco cenas de diálogo, com o serviço recusando no meio. Só mudaram as falas do personagem escolhido, e continuar refez apenas o que faltava. **Não testado** com o serviço real nem com história publicada.
+- 28/12/2026, expressão por fala, branch `feat/expressao-por-fala`, Chromium sem GPU: num diálogo de quatro falas, os dois rostos passaram pelas quatro combinações esperadas no navegador e na AR Rápida, lidas das formas do rosto. A troca de rosto não recomeça o movimento do corpo, por leitura do código. **Não testado** em celular real nem na AR de superfície. Visto na captura da AR Rápida em tela em pé (390 px): o segundo personagem fica quase todo fora da imagem, mesmo quando fala.
 - 28/12/2026, voz de menino pela Azure real, `15fe5ce`, uma frase por idioma: 259 Hz em inglês (304 sem ajuste), 221 em espanhol (259) e 239 em francês (281). O inglês fica no tom da menina em português (257). Tempos de boca e de frase iguais aos da voz sem ajuste. O som ainda não foi julgado.
 
 ## Em aberto
@@ -418,7 +420,8 @@ As leis consultadas estão em [sessoes-lgpd.md](sessoes-lgpd.md#11-fontes).
 | 28/12/2026 | Voz de menino em português | `5e90b16` |
 | 28/12/2026 | Histórias prontas com dois personagens, e balão de fala inteiro na tela do celular | `15fe5ce` |
 | 28/12/2026 | Vista que volta ou fica travada para quem assiste, e figuras próprias de sim e não | `426ef1b` |
-| 28/12/2026 | Uma voz para um personagem na história toda | branch `feat/voz-da-historia-toda` |
+| 28/12/2026 | Uma voz para um personagem na história toda | `3827ac4` |
+| 28/12/2026 | Expressão por fala nos diálogos, no editor, no navegador e nas duas RAs | branch `feat/expressao-por-fala` |
 
 ## Como manter
 

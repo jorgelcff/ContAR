@@ -157,6 +157,8 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
 - **Player**: a lógica de reprodução é uma só para 2D e AR
   (`hooks/usePlayback.js`), com a interface em `components/player/`. As
   preferências de quem assiste ficam em `store/useViewerPrefs.js`.
+- **Palco 3D**: `components/3d/SceneCanvas.jsx` liga as partes: luz, chão e enquadramento em `StagePicture.js`, boca em `NarratorMouth.js`, ossos da boca em `jawBones.js`,
+  mandíbula feita e seu ajuste em `useSyntheticJaw.js`, arquivos em `avatarFiles.js`, foto da capa em `coverShot.js`, avisos em `StageNotices.jsx`, painéis do `?dev` em `RigPanel.jsx`.
 - **Enquadramento** (`utils/stageFraming.js`): a imagem desce sob as marcas de cena e,
   numa pergunta, mostra os personagens da cintura para cima, acima das respostas. Com dois
   personagens que não cabem lado a lado, recua e desliza só o necessário (`fitAcross`).
@@ -184,7 +186,7 @@ npx playwright test           # e2e: sobe backend com Mongo em memória e
 - **AR**: `pages/ARPage.jsx` (superfície/WebXR), `pages/ar/PseudoARScene.jsx`
   (AR Rápida, a opção para iPhone). A AR Rápida espera a primeira cena antes da
   câmera (`LoadNotice`, `utils/loadProgress.js`). Tamanho dos personagens em RA e distância em que a cena cabe na AR Rápida: `utils/arFraming.js`. AR de marcador desligado em `utils/features.js`.
-- **Vozes**: `utils/ttsVoices.js`, gerado do catálogo real da Azure (região eastus). As de menino (`…:boy`, uma por idioma) são as de menina mais graves, feitas em `PITCHED` no `ttsController.js`: mude os dois.
+- **Vozes**: `utils/ttsVoices.js`, gerado do catálogo real da Azure (região eastus). As de menino (`…:boy`, uma por idioma) são as de menina mais graves, feitas em `PITCHED` no `ttsController.js`: mude os dois. A queda é por voz, para todas chegarem à mesma altura.
   Uma voz na história toda: `utils/storyVoice.js` e `components/story/StoryVoiceDialog.jsx`. Gravação sem `mouth` é do autor e não se troca. A cena aberta muda pelo editor, as outras direto no servidor.
 - **Mediação** (papéis, grupos, convites): `docs/mediacao.md`. O acesso é decidido
   em `backend/middleware/groupAccess.js`; rota nova precisa de uma linha em
@@ -233,6 +235,5 @@ Base: `origin/main` em `fe13a5b`. Para o que mudou depois, use `git log`.
 - **Pendências técnicas:** teste em celular real das histórias interativas e da
   sessão mediada; confirmar se o email de verificação sai na hospedagem atual (o
   Render bloqueava SMTP; o código aceita `SMTP_PORT=465` ou `RESEND_API_KEY`);
-  três e2e relatados como falhas antigas em 23/12 (`multilingual-story`, `story-ending`, `story-scene-card`); lip sync real
-  depende de avatares com formas de boca; `components/3d/SceneCanvas.jsx` tem
-  ~2.500 linhas e precisa ser dividido.
+  lip sync real depende de avatares com formas de boca; em `components/3d/SceneCanvas.jsx`
+  (~1.200 linhas) o carregamento do personagem ainda cabe num arquivo próprio.
